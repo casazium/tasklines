@@ -232,7 +232,7 @@ Anything else (`OR` inside `WHERE`, `LIMIT`, `FLATTEN`, link sources, custom fun
 
 ## Privacy
 
-Tasklines works entirely inside your vault. It makes no network requests, collects no data, and changes notes only when you tick, edit or add a task. It touches the clipboard only when you press **Copy** in select mode, which writes the selected tasks to it, or run **Copy debug info**, which writes versions and settings with no note content; it never reads the clipboard. Turning the plugin off leaves every note and `.base` file as plain, valid Markdown and YAML.
+Tasklines works entirely inside your vault. It makes no network requests, collects no data, and changes notes only when you tick, edit or add a task. It reads only the notes a base's filters return, and only those that contain tasks, skipping the **Excluded folders** in its settings. The one time it lists every file in the vault is **New task base**, which checks the names so the new `.base` file never replaces an existing one. It touches the clipboard only when you press **Copy** in select mode, which writes the selected tasks to it, or run **Copy debug info**, which writes versions and settings with no note content; it never reads the clipboard. Turning the plugin off leaves every note and `.base` file as plain, valid Markdown and YAML.
 
 ## Known limits
 
