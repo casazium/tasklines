@@ -773,7 +773,12 @@ Run on 2026-12-01 on hypatia over Tailscale, with Obsidian 1.15.1 and Tasks 8.6.
   - no console errors in the three bases.
 - [x] A stale ✎ button (its row redrawn by a tick) still opens the right task.
 - [x] With a cell dropdown open, clicking ✎ on another row opens the editor and closes the dropdown.
-- **Not reproduced:** one scripted click on ✎ didn't open the window. It came straight after a script error whose output was hidden. The same click with a cell dropdown open, and after a redraw, both worked.
+- [x] **The ✎ click that once didn't open: ruled out.**
+  - **The miss:** one scripted click didn't open the window. It came straight after a script error whose output was hidden.
+  - **The retry:** a follow-up run on a freshly started Obsidian clicked ✎ 100 times with real mouse events (DevTools `Input.dispatchMouseEvent`) at the button's position. The clicks cycled through the situations around the miss: the first action after start-up, just after a tick redraws the table, after the redraw, just after an undo redraws it, with a cell dropdown open, after leaving select mode, right after a script error, and right after closing the editor.
+  - **Result:** all 100 opened the editor for the right task, within 9 ms. The CRLF note was byte for byte as it started, and no window or stray F2 scope was left.
+  - So the miss was the test script, not Tasklines.
+  - **Note for testers:** Obsidian on Windows also exposes an `about:blank` debug target *before* its own page. A harness that takes the first page drives the blank one. Pick the target whose URL starts with `app://obsidian.md`, and check the page has `app` and the expected rows before trusting any result.
 - **Note for testers:** on this Obsidian the window's close control is a header button, not `.modal-close-button`, and Escape closes only the focused window. Count open windows (`.modal-container`) rather than reading the first one's title, or a leftover window hides the result.
 - [x] **Unit:** a CRLF test in `tests/undo-history.test.ts` covers edits, a tick, an added task and a bulk change on one note, all undone with CRLF kept.
 - [x] **Cleanup:** Obsidian was stopped and the test folder removed. The real `obsidian.json` wasn't touched (last written 20 Nov).
