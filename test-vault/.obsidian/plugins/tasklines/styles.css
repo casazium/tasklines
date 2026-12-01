@@ -410,3 +410,12 @@
 /* A task waiting on another (Tasks' 🆔 / ⛔): a small "Waiting" marker, and hatched bars on the timeline. */
 .tasklines-waiting { flex: none; margin-inline-start: 6px; padding: 0 5px; border-radius: var(--radius-s); border: 1px solid var(--background-modifier-border); color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.4; }
 .tasklines-tl-item.is-waiting { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 4px, transparent 4px 8px); }
+
+/* Dragging a bar's ends (desktop): an invisible grab strip at each end; a milestone drags whole. */
+.tasklines-tl-handle { position: absolute; top: -3px; bottom: -3px; width: 10px; cursor: ew-resize; touch-action: none; }
+.tasklines-tl-handle.is-start { inset-inline-start: -4px; }
+.tasklines-tl-handle.is-end { inset-inline-end: -4px; }
+.tasklines-tl-item.is-milestone.is-draggable { cursor: grab; touch-action: none; }
+.tasklines-tl-item.is-dragging { outline: 2px solid var(--interactive-accent); outline-offset: 1px; z-index: 2; }
+.tasklines-tl-item.is-milestone.is-dragging { cursor: grabbing; }
+.tasklines-tl-menu { flex: none; }

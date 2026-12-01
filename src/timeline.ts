@@ -257,3 +257,109 @@ export function spanLabel(group: string, span: { from: string; to: string }, tod
 	const name = group || '(none)';
 	return span.from === span.to ? `${name}: ${shortDate(span.from, today, locale)}` : `${name}: ${shortDate(span.from, today, locale)} to ${shortDate(span.to, today, locale)}`;
 }
+
+// ---- Changing dates from the timeline (step 3: dragging a bar's ends) ----
+// Every change is one ordinary single-date edit, the same as the calendar's moves: no new kind of
+// write. Finished tasks and tasks with flagged dates can't be changed here (fix those in the note).
+
+export type BarEnd = 'start' | 'end';
+type EditableField = 'start' | 'scheduled' | 'due';
+const EDITABLE: readonly DateKey[] = ['start', 'scheduled', 'due'];
+
+/**
+ * A diamond with one date behind it. A diamond can also be a start and due on the same day: that
+ * one has two dates and drags like a one-day bar (earlier moves the start, later moves the due),
+ * so it can stretch but never cross itself.
+ */
+export function singleDate(bar: Bar): boolean {
+	return bar.shape === 'milestone' && bar.fromField === bar.toField;
+}
+
+/** The task field one end of a bar changes, or null when it can't be dragged. A single-date diamond's two ends are the same date. */
+export function editableField(bar: Bar, end: BarEnd): EditableField | null {
+	if (bar.finished || bar.problems.length) return null;
+	const key = singleDate(bar) ? bar.toField : end === 'start' ? bar.fromField : bar.toField;
+	return EDITABLE.includes(key) ? (key as EditableField) : null;
+}
+
+/** Whole days for a drag of `dx` pixels (in a right-to-left layout, dragging left moves later). */
+export function dragDays(dx: number, dayWidth: number, rtl = false): number {
+	if (!(dayWidth > 0) || !Number.isFinite(dx)) return 0;
+	const days = Math.round((rtl ? -dx : dx) / dayWidth);
+	return days === 0 ? 0 : days; // never -0
+}
+
+/**
+ * The edit for moving one end of a bar by `days`, or null when nothing would change or it can't
+ * be moved. A start never passes its end and an end never passes its start: they stop on the same
+ * day (a milestone), so a drag never creates "starts after it ends".
+ */
+export function dragEdit(bar: Bar, end: BarEnd, days: number): { kind: 'date'; field: EditableField; value: string } | null {
+	const field = editableField(bar, end);
+	if (!field || !Number.isInteger(days) || days === 0) return null;
+	let value: string;
+	if (singleDate(bar)) value = addDays(bar.from, days);
+	else if (end === 'start') {
+		value = addDays(bar.from, days);
+		if (value > bar.to) value = bar.to;
+	} else {
+		value = addDays(bar.to, days);
+		if (value < bar.from) value = bar.from;
+	}
+	const current = singleDate(bar) || end === 'start' ? bar.from : bar.to;
+	if (value === current || !isRealDate(value)) return null;
+	return { kind: 'date', field, value };
+}
+
+/** The edit for setting one end to a picked date, or why it can't be set. */
+export function pickEdit(bar: Bar, end: BarEnd, date: string): { edit: { kind: 'date'; field: EditableField; value: string } } | { refused: string } | null {
+	const field = editableField(bar, end);
+	if (!field) return { refused: 'This task’s dates can only be changed in the note.' };
+	if (!isRealDate(date)) return { refused: 'That isn’t a real date.' };
+	if (!singleDate(bar) && end === 'start' && date > bar.to) return { refused: 'The start would be after the due date.' };
+	if (!singleDate(bar) && end === 'end' && date < bar.from) return { refused: 'The due date would be before the start.' };
+	const current = singleDate(bar) || end === 'start' ? bar.from : bar.to;
+	if (date === current) return null;
+	return { edit: { kind: 'date', field, value: date } };
+}
+
+export interface TimelineChoice {
+	label: string;
+	/** Move this end by this many days. */
+	end: BarEnd;
+	days?: number;
+	/** Or ask for a date. */
+	pick?: true;
+}
+
+const FIELD_NAMES: Record<EditableField, string> = { start: 'Start', scheduled: 'Scheduled', due: 'Due' };
+
+/** The ⋯ menu's date changes for a bar: the same moves a drag makes, for phones and keyboards. */
+export function timelineChoices(bar: Bar): TimelineChoice[] {
+	const out: TimelineChoice[] = [];
+	const add = (label: string, end: BarEnd, days: number) => {
+		if (dragEdit(bar, end, days)) out.push({ label, end, days });
+	};
+	if (singleDate(bar)) {
+		if (!editableField(bar, 'end')) return out;
+		add('One day earlier', 'end', -1);
+		add('One day later', 'end', 1);
+		add('One week later', 'end', 7);
+		out.push({ label: 'Pick a date…', end: 'end', pick: true });
+		return out;
+	}
+	const startField = editableField(bar, 'start');
+	const endField = editableField(bar, 'end');
+	if (startField) {
+		add(`${FIELD_NAMES[startField]} one day earlier`, 'start', -1);
+		add(`${FIELD_NAMES[startField]} one day later`, 'start', 1);
+	}
+	if (endField) {
+		add(`${FIELD_NAMES[endField]} one day earlier`, 'end', -1);
+		add(`${FIELD_NAMES[endField]} one day later`, 'end', 1);
+		add(`${FIELD_NAMES[endField]} one week later`, 'end', 7);
+	}
+	if (startField) out.push({ label: `Pick ${FIELD_NAMES[startField].toLowerCase()} date…`, end: 'start', pick: true });
+	if (endField) out.push({ label: `Pick ${FIELD_NAMES[endField].toLowerCase()} date…`, end: 'end', pick: true });
+	return out;
+}

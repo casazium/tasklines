@@ -2,9 +2,11 @@
 // grouped like the table. Changes nothing by itself; rows offer the same Edit text as other views.
 // Uses only types from Obsidian; the adapter passes callbacks in.
 
+import type { MenuChoice } from './board-view.ts';
+import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { daysBetween, type RowGroup } from './query.ts';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, groupSpan, placeBar, shortDate, spanLabel, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, dragDays, dragEdit, editableField, groupSpan, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
 
@@ -25,6 +27,12 @@ export interface TimelineInput {
 	touch: boolean;
 	/** Words for a task waiting on others, or null. */
 	waiting?: (task: IndexedTask) => string | null;
+	/** Write one date edit, with Undo in the notice (`said` starts the notice). Resolves true if the note changed. */
+	changeDate?: (task: IndexedTask, edit: TaskEdit, said: string) => Promise<boolean>;
+	showMenu?: (anchor: HTMLElement, ev: MouseEvent, choices: MenuChoice[]) => void;
+	pickDate?: (current: string | undefined) => Promise<string | undefined>;
+	/** A short message to the user (a refused pick). */
+	notify?: (message: string) => void;
 }
 
 /** Rows drawn at first, and added by each Show more (like the calendar's paging). */
@@ -188,10 +196,15 @@ export class TaskTimeline {
 			ev.preventDefault();
 			input.openTask(r.task.path, r.task.line, ev.metaKey || ev.ctrlKey);
 		});
-		const edit = name.createEl('button', { cls: 'clickable-icon tasklines-edit-text', text: '✎', attr: { 'aria-label': `Edit text: ${r.task.text}`, 'aria-keyshortcuts': 'F2', 'data-focus-key': 'edit-text' } });
-		edit.addEventListener('click', (ev) => {
+		// One ⋯ menu per row: Edit text first (F2 also opens it), then the date changes a drag makes,
+		// for phones and keyboards, where there is no drag.
+		const menu = name.createEl('button', { cls: 'clickable-icon tasklines-card-menu tasklines-tl-menu', text: '⋯', attr: { 'aria-label': `Actions: ${r.task.text}`, 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
+		menu.addEventListener('click', (ev) => {
 			ev.preventDefault();
-			input.editText(r.task);
+			ev.stopPropagation();
+			const choices: MenuChoice[] = [{ label: 'Edit text…', run: () => input.editText(r.task) }];
+			if (b) for (const c of timelineChoices(b)) choices.push({ label: c.label, run: () => void this.applyChoice(r.task, b, c.end, c.days, c.pick === true, input) });
+			input.showMenu?.(menu, ev, choices);
 		});
 		const track = row.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
 		const waiting = input.waiting?.(r.task) ?? null;
@@ -236,6 +249,102 @@ export class TaskTimeline {
 		const size = b.shape === 'milestone' ? 12 : place.width * px;
 		item.setCssProps({ '--tl-x': `${start}px`, '--tl-w': `${size}px` });
 		drawTint(item, name, input.tint?.(r));
+		if (!input.touch && input.changeDate) this.makeDraggable(item, r.task, b, range, px, input);
+	}
+
+	/** Pointer drags on a bar's ends (or a whole milestone), previewed live, written on release; Escape cancels. */
+	private makeDraggable(item: HTMLElement, task: IndexedTask, b: Bar, range: { from: string; to: string }, px: number, input: TimelineInput): void {
+		// 'auto': a same-day start and due dragged as a diamond; the direction picks which date moves.
+		const ends: Array<{ end: 'start' | 'end' | 'auto'; el: HTMLElement }> = [];
+		if (b.shape === 'milestone') {
+			if (singleDate(b) && editableField(b, 'end')) ends.push({ end: 'end', el: item });
+			else if (!singleDate(b) && editableField(b, 'start') && editableField(b, 'end')) ends.push({ end: 'auto', el: item });
+		} else {
+			for (const end of ['start', 'end'] as const) {
+				if (!editableField(b, end)) continue;
+				ends.push({ end, el: item.createDiv({ cls: `tasklines-tl-handle is-${end}`, attr: { 'aria-hidden': 'true' } }) });
+			}
+		}
+		if (!ends.length) return;
+		item.addClass('is-draggable');
+		for (const { end, el } of ends) {
+			el.addEventListener('pointerdown', (down) => {
+				if (down.button !== 0) return;
+				down.preventDefault();
+				down.stopPropagation();
+				el.setPointerCapture(down.pointerId);
+				const rtl = this.rtl();
+				let days = 0;
+				const which = (): 'start' | 'end' => (end === 'auto' ? (days < 0 ? 'start' : 'end') : end);
+				let done = false;
+				item.addClass('is-dragging');
+				const preview = () => {
+					const e = dragEdit(b, which(), days);
+					const from = e && (singleDate(b) || which() === 'start') ? e.value : b.from;
+					const to = e && (singleDate(b) || which() === 'end') ? e.value : b.to;
+					const place = placeBar({ from, to }, range);
+					// A single-date diamond moves; a bar (or a same-day pair being stretched) is drawn as a bar.
+					if (place && singleDate(b)) item.setCssProps({ '--tl-x': `${place.left * px + px / 2 - 6}px` });
+					else if (place && (b.shape === 'bar' || from !== to)) {
+						item.removeClass('is-milestone');
+						item.setCssProps({ '--tl-x': `${place.left * px}px`, '--tl-w': `${place.width * px}px` });
+					} else if (place) {
+						item.addClass('is-milestone');
+						item.setCssProps({ '--tl-x': `${place.left * px + px / 2 - 6}px` });
+					}
+					this.showDetail(e ? `${e.field === 'due' ? 'Due' : e.field === 'start' ? 'Start' : 'Scheduled'}: ${shortDate(e.value, input.today, input.locale)}` : barLabel(task.text, b, input.today, input.locale));
+				};
+				const finish = (commit: boolean) => {
+					if (done) return;
+					done = true;
+					item.removeClass('is-dragging');
+					el.ownerDocument.removeEventListener('keydown', onKey, true);
+					if (el.hasPointerCapture(down.pointerId)) el.releasePointerCapture(down.pointerId);
+					const e = commit ? dragEdit(b, which(), days) : null;
+					if (e) void input.changeDate?.(task, e, `${e.field === 'due' ? 'Due date' : e.field === 'start' ? 'Start date' : 'Scheduled date'} set to ${shortDate(e.value, input.today, input.locale)}.`);
+					else {
+						days = 0;
+						preview(); // back where it was
+					}
+				};
+				const onKey = (k: KeyboardEvent) => {
+					if (k.key !== 'Escape') return;
+					k.preventDefault();
+					k.stopPropagation();
+					finish(false);
+				};
+				el.ownerDocument.addEventListener('keydown', onKey, true);
+				el.addEventListener('pointermove', (move) => {
+					if (done) return;
+					const next = dragDays(move.clientX - down.clientX, px, rtl);
+					if (next !== days) {
+						days = next;
+						preview();
+					}
+				});
+				el.addEventListener('pointerup', () => finish(true), { once: true });
+				el.addEventListener('pointercancel', () => finish(false), { once: true });
+			});
+			// A drag must not also count as a click on the bar or its track.
+			el.addEventListener('click', (ev) => ev.stopPropagation());
+		}
+	}
+
+	/** A ⋯ menu choice: nudge an end by some days, or pick its date (refused with a reason if it would cross the other end). */
+	private async applyChoice(task: IndexedTask, b: Bar, end: 'start' | 'end', days: number | undefined, pick: boolean, input: TimelineInput): Promise<void> {
+		let edit: TaskEdit | null = null;
+		if (pick) {
+			const current = singleDate(b) || end === 'start' ? b.from : b.to;
+			const date = await input.pickDate?.(current);
+			if (!date) return;
+			const r = pickEdit(b, end, date);
+			if (!r) return;
+			if ('refused' in r) return input.notify?.(r.refused);
+			edit = r.edit;
+		} else edit = dragEdit(b, end, days ?? 0);
+		if (edit?.kind !== 'date' || !edit.value) return;
+		const field = edit.field;
+		await input.changeDate?.(task, edit, `${field === 'due' ? 'Due date' : field === 'start' ? 'Start date' : 'Scheduled date'} set to ${shortDate(edit.value, input.today, input.locale)}.`);
 	}
 
 	private showDetail(text: string): void {

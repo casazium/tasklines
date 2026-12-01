@@ -915,6 +915,10 @@ class TaskTimelineView extends TaskViewBase {
 			tint: this.tint(today),
 			waiting: this.waitingFor,
 			touch: Platform.isMobile,
+			changeDate: (task, edit, said) => editWithUndo(this.writer, task, edit, said),
+			showMenu: (anchor, ev, choices) => showMenu(anchor, ev, choices),
+			pickDate: (current) => new Promise((resolve) => new DatePickModal(this.app, current, resolve).open()),
+			notify: (message) => new Notice(`Tasklines: ${message} Nothing was changed.`, 8000),
 		});
 	}
 }

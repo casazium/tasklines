@@ -138,6 +138,27 @@ views:
       statuses: [todo, in-progress]
 ```
 
+## Task timeline
+
+Add a **Task timeline** view to a base to see tasks on a time axis, Gantt-style, from the dates they already have.
+
+- **Shapes:** a task with a start (`🛫`, or a scheduled date `⏳`) and a due date (`📅`) is a bar between them. A task with only one of those dates is a diamond on that day. Finished tasks end on their done (`✅`) or cancelled (`❌`) date and are faded.
+- **Problem dates are outlined, never "fixed":** a start after its due date, or a day that doesn't exist (`2026-11-31`). Change those in the note.
+- **Layout:**
+  - grouped like the table, with a faint summary bar on each group heading showing its open work;
+  - subtasks indented under their parent;
+  - **Days**, **Weeks** and **Months** zoom, a red today line, and **Today** to jump back to it;
+  - tasks without dates are listed with "No dates";
+  - tasks far outside the chart show an arrow and their date.
+- **Changing dates:**
+  - **Drag a bar's ends:** the left end changes the start (or scheduled) date, the right end the due date. A diamond drags whole. A start never passes its due date, and a due date never passes its start: they stop on the same day.
+  - **Escape** while dragging cancels.
+  - **The ⋯ menu** on each row has the same changes, for phones and keyboards: nudge either end a day or a week, or pick a date. It also has **Edit text…**, which **F2** opens too.
+  - Every change is one ordinary date edit in the line's own format, with **Undo** in the notice and through **Undo last change**.
+  - Finished tasks and tasks with problem dates can't be dragged.
+- **Details:** point at a bar, or tap its row, to see its dates. On phones the names are short, and the row shows the rest.
+- **Right-to-left languages:** in Arabic or Hebrew, time runs from the right.
+
 ## Changing several tasks at once
 
 ![Select mode in the list: the action bar above the tasks, the "work" group and its sections fully selected, two of "home" selected with a dash on its checkboxes, and the notice of the change just made with Undo](docs/screenshots/bulk.png)
