@@ -886,6 +886,7 @@ class TaskTimelineView extends TaskViewBase {
 
 	onunload(): void {
 		super.onunload();
+		this.timeline.destroy();
 		this.timeline.el.remove();
 	}
 

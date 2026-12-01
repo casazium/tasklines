@@ -1,7 +1,7 @@
 // Task timeline (spike): bar rules, the range, placement, the axis and the words for each bar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, labelWidth, MAX_DAYS, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, timelineRange, timelineSummary, type Bar } from '../src/timeline.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, labelWidth, MAX_DAYS, nameColumnWidth, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, timelineRange, timelineSummary, type Bar } from '../src/timeline.ts';
 import { limitRows, ROW_PAGE } from '../src/timeline-view.ts';
 import { configureStatuses, DEFAULT_STATUSES, statusKind } from '../src/parser.ts';
 import { addDays, daysBetween } from '../src/query.ts';
@@ -281,5 +281,33 @@ test('axis labels never overlap: widths measured in Obsidian stay under the esti
 		const day = axisTicks({ from: '2026-11-28', to: '2026-12-05' }, 'day', 1, locale);
 		assert.deepEqual(day.map((t) => t.label === ''), [false, false, false, false, true, false, false, false], locale);
 		assert.ok(axisTicks({ from: '2026-11-02', to: '2027-01-05' }, 'week', 1, locale).every((t) => t.label !== ''), locale);
+	}
+});
+
+// ---- Name column width ----
+
+test('name column: a phone keeps the narrow column, a tablet or desktop gets room for names', () => {
+	assert.equal(nameColumnWidth(390), 120, 'phone portrait');
+	assert.equal(nameColumnWidth(400), 120, 'exactly at the lower edge (30% of 400 is 120)');
+	assert.equal(nameColumnWidth(500), 150, 'a narrow desktop pane');
+	assert.equal(nameColumnWidth(800), 240, 'tablet portrait (iPad, Android tablet)');
+	assert.equal(nameColumnWidth(866), 260, 'just reaches the desktop width (259.8 rounds up)');
+	assert.equal(nameColumnWidth(1400), 260, 'wide desktop: never more than before');
+	assert.equal(nameColumnWidth(5000), 260);
+});
+
+test('name column: widths that make no sense fall back to the narrow column', () => {
+	for (const w of [0, -1, NaN, Infinity, -Infinity]) assert.equal(nameColumnWidth(w), 120, String(w));
+});
+
+test('name column: never narrower than a phone, never wider than a desktop, and grows with the view', () => {
+	let prev = 0;
+	for (let w = 1; w <= 3000; w += 7) {
+		const n = nameColumnWidth(w);
+		assert.ok(n >= 120 && n <= 260 && Number.isInteger(n), `${w} → ${n}`);
+		assert.ok(n >= prev, `never shrinks as the view grows (${w})`);
+		// The chart always keeps most of the view once there's room for it.
+		if (w >= 400) assert.ok(n <= w * 0.3 + 0.5, `${w}: at most 30%`);
+		prev = n;
 	}
 });

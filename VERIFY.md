@@ -987,3 +987,13 @@ Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), draggin
   - Move one week later (emoji line), Move one day earlier (Dataview line), a whole-bar drag of 3 days and an end-handle drag of 2 days each changed only their own line;
   - every write kept all 27 CRLF endings with no bare LF, and Undo restored the file byte for byte each time;
   - cleanup: Obsidian was stopped and the test folder removed. The real `obsidian.json` wasn't touched (last written 20 Nov).
+
+## Timeline: name column follows the view's width
+
+The task name column was 120 px on any touch screen and 260 px otherwise, so a tablet cut names short with room to spare, and a narrow desktop pane gave most of its width to names. Now it is 30% of the view, between 120 and 260 px (`nameColumnWidth` in `src/timeline.ts`), and it follows a resize without a redraw.
+
+- `tests/timeline.test.ts`: phone, narrow pane, tablet, the edges (400 and 866 px) and wide desktops; widths that make no sense (0, negative, NaN, infinite) get the narrow column; over widths from 1 to 3,000, the column stays between 120 and 260, never shrinks as the view grows, and is at most 30% once the view is 400 px or wider. Six planted bugs (each clamp, the guard, the fallback, rounding, the share) all fail them.
+- [x] **Desktop** (macOS, Obsidian 1.15.1): a 754 px view gets 226 px, every name whole; narrowed to a 469 px view without reopening, the same elements change to 141 px. Focusing a task still scrolls its bar's start into view at both widths. In Arabic the column sits on the right at the new width.
+- [x] **iPad-sized** (Obsidian's mobile emulation in an 820 px window): 232 px, every name whole, no drag handles, a ⋯ on every row. A real iPad was not tried (skipped by choice); Xcode's iPad simulator can't run Obsidian, an App Store app.
+- [x] **Android emulator:** phone (374 px view) keeps 120 px; tablet portrait (763 px) gets 229 px and landscape (1,243 px) 260 px, with no name cut short. On each, Move one day later wrote and Undo restored it, nothing scrolls sideways, and the emulator was put back to its own size; its vault matched the repo afterwards.
+

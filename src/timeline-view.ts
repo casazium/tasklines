@@ -6,7 +6,7 @@ import type { MenuChoice } from './board-view.ts';
 import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { addDays, daysBetween, type RowGroup } from './query.ts';
-import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEdit, editableField, groupSpan, moveBarEdit, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
+import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEdit, editableField, groupSpan, moveBarEdit, nameColumnWidth, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
 
@@ -37,8 +37,6 @@ export interface TimelineInput {
 
 /** Rows drawn at first, and added by each Show more (like the calendar's paging). */
 export const ROW_PAGE = 200;
-const NAME_WIDTH = 260;
-const TOUCH_NAME_WIDTH = 120;
 
 const key = (t: IndexedTask) => `${t.path}\n${t.line}`;
 
@@ -75,9 +73,28 @@ export class TaskTimeline {
 		this.limit = ROW_PAGE;
 	}
 
+	/** Keeps the name column's width matched to the view's when a pane or window is resized. */
+	private resize: ResizeObserver | null = null;
+
 	constructor(parent: HTMLElement, statsEl: HTMLElement) {
 		this.el = parent.createDiv({ cls: 'tasklines-timeline' });
 		this.statsEl = statsEl;
+		// The element's own window: a separate Obsidian window has its own ResizeObserver.
+		const Observer = (this.el.win as Window & typeof globalThis).ResizeObserver;
+		if (Observer) {
+			this.resize = new Observer(() => {
+				const scroll = this.scrollEl;
+				const want = `${nameColumnWidth(this.el.clientWidth)}px`;
+				if (scroll && scroll.style.getPropertyValue('--tl-name-width') !== want) scroll.setCssProps({ '--tl-name-width': want });
+			});
+			this.resize.observe(this.el);
+		}
+	}
+
+	/** Stop watching for resizes: call when the view closes. */
+	destroy(): void {
+		this.resize?.disconnect();
+		this.resize = null;
 	}
 
 	render(input: TimelineInput): void {
@@ -135,7 +152,7 @@ export class TaskTimeline {
 
 		const scroll = this.el.createDiv({ cls: 'tasklines-tl-scroll', attr: { tabindex: '0', 'aria-label': 'Timeline, scrolls sideways' } });
 		this.scrollEl = scroll;
-		scroll.setCssProps({ '--tl-name-width': `${input.touch ? TOUCH_NAME_WIDTH : NAME_WIDTH}px`, '--tl-width': `${width}px`, '--tl-day': `${px}px` });
+		scroll.setCssProps({ '--tl-name-width': `${nameColumnWidth(this.el.clientWidth)}px`, '--tl-width': `${width}px`, '--tl-day': `${px}px` });
 		const grid = scroll.createDiv({ cls: 'tasklines-tl-grid', attr: { role: 'table', 'aria-label': 'Task timeline' } });
 
 		// Axis.

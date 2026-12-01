@@ -157,7 +157,7 @@ Add a **Task timeline** view to a base to see tasks on a time axis, Gantt-style,
   - **The ⋯ menu** on each row has the same changes, for phones and keyboards: nudge either end a day or a week, move the whole bar a day or a week, or pick a date. It also has **Edit text…**, which **F2** opens too.
   - Every change is written in the line's own format, touching only the dates it moves, with **Undo** in the notice and through **Undo last change**.
   - Finished tasks and tasks with problem dates can't be dragged.
-- **Details:** point at a bar, or tap its row, to see its dates. On phones the names are short, and the row shows the rest.
+- **Details:** point at a bar, or tap its row, to see its dates. The name column takes about a third of the view, up to the desktop width: on a phone or a narrow pane the names are short, and tapping or focusing a row shows the rest.
 - **Right-to-left languages:** in Arabic or Hebrew, time runs from the right.
 
 ## Changing several tasks at once
