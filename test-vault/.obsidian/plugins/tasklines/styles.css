@@ -367,3 +367,42 @@
 .tasklines-text-edit { width: 100%; }
 .tasklines-text-warning { color: var(--text-warning); font-size: var(--font-ui-smaller); margin-top: var(--size-4-1); }
 .tasklines-text-warning:empty { display: none; }
+
+/* Task timeline (spike): a sticky name column, a sticky axis, and bars positioned in days. */
+.tasklines-tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); margin-bottom: var(--size-4-2); }
+.tasklines-tl-zooms { display: flex; gap: 2px; }
+.tasklines-tl-zooms .tasklines-btn[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
+.tasklines-tl-note { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.tasklines-tl-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
+.tasklines-tl-grid { position: relative; width: calc(var(--tl-name-width) + var(--tl-width)); }
+/* Positions are logical (inset-inline-start), so in a right-to-left language time runs from the right. */
+.tasklines-tl-row { display: flex; min-height: 28px; border-bottom: 1px solid var(--background-modifier-border); }
+.tasklines-tl-name { position: sticky; inset-inline-start: 0; z-index: 2; flex: none; width: var(--tl-name-width); display: flex; align-items: center; gap: 4px; padding: 0 var(--size-4-2); background: var(--background-primary); border-inline-end: 1px solid var(--background-modifier-border); overflow: hidden; white-space: nowrap; }
+.tasklines-tl-name .tasklines-open { overflow: hidden; text-overflow: ellipsis; min-width: 3em; }
+.tasklines-tl-track { position: relative; flex: none; width: var(--tl-width); }
+.tasklines-tl-head { position: sticky; top: 0; z-index: 3; background: var(--background-secondary); font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.tasklines-tl-head .tasklines-tl-name { background: var(--background-secondary); font-weight: var(--font-semibold); }
+.tasklines-tl-tick { position: absolute; top: 0; bottom: 0; inset-inline-start: var(--tl-x); padding-inline-start: 3px; border-inline-start: 1px solid var(--background-modifier-border); line-height: 28px; white-space: nowrap; }
+.tasklines-tl-tick.is-major { border-inline-start-color: var(--text-faint); color: var(--text-normal); }
+.tasklines-tl-group { background: var(--background-secondary-alt); font-weight: var(--font-semibold); }
+.tasklines-tl-group .tasklines-tl-name { background: var(--background-secondary-alt); }
+.tasklines-tl-today { position: absolute; top: 0; bottom: 0; inset-inline-start: calc(var(--tl-name-width) + var(--tl-x)); z-index: 1; width: 2px; background: var(--color-red); opacity: 0.5; pointer-events: none; }
+.tasklines-tl-item { position: absolute; top: 6px; height: 16px; inset-inline-start: var(--tl-x); width: var(--tl-w); border-radius: var(--radius-s); background: var(--interactive-accent); }
+.tasklines-tl-item.is-milestone { width: 12px; height: 12px; top: 8px; border-radius: 2px; transform: rotate(45deg); }
+.tasklines-tl-item.is-overdue { background: var(--color-red); }
+.tasklines-tl-item.is-finished { opacity: 0.4; }
+.tasklines-tl-item.has-problem { outline: 2px dashed var(--color-orange); outline-offset: 1px; }
+.tasklines-tl-item.is-cut-start { border-start-start-radius: 0; border-end-start-radius: 0; }
+.tasklines-tl-item.is-cut-end { border-start-end-radius: 0; border-end-end-radius: 0; }
+.tasklines-tl-nodate { position: sticky; inset-inline-start: calc(var(--tl-name-width) + 8px); color: var(--text-faint); font-size: var(--font-ui-smaller); line-height: 28px; padding-inline-start: 8px; }
+.tasklines-tl-offrange { position: sticky; inset-inline-start: calc(var(--tl-name-width) + 8px); padding-inline-start: 8px; color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 28px; white-space: nowrap; }
+/* The view's Color option colours the bar itself; a tinted edge wouldn't show on a solid bar. */
+.tasklines-tl-item.tasklines-tinted { background: rgb(var(--tasklines-tint)); box-shadow: none; }
+.tasklines-timeline > .tasklines-more { margin-top: var(--size-4-2); }
+.tasklines-tl-detail { min-height: 1.4em; margin-bottom: var(--size-4-1); color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.tasklines-tl-item { cursor: pointer; }
+/* Subtasks indent under their parent, as in the table. */
+.tasklines-tl-name { padding-inline-start: calc(var(--size-4-2) + var(--tl-depth, 0) * 14px); }
+/* A group's summary bar: faint, behind nothing, the span of its tasks. */
+.tasklines-tl-summary { position: absolute; top: 11px; height: 6px; inset-inline-start: var(--tl-x); width: var(--tl-w); min-width: 6px; border-radius: 3px; background: var(--text-faint); opacity: 0.6; }
+.tasklines-tl-track { cursor: default; }
