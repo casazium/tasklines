@@ -829,5 +829,52 @@
       ],
       "blockId": "b2"
     }
+  },
+  {
+    "name": "Dataview: datetime with seconds and a zone",
+    "line": "- [ ] Standup [due:: 2026-04-05T09:30:00Z] [start:: 2026-04-01T08:00]",
+    "expect": {
+      "due": "2026-04-05",
+      "start": "2026-04-01",
+      "fields": {
+        "due": "2026-04-05T09:30:00Z",
+        "start": "2026-04-01T08:00"
+      }
+    }
+  },
+  {
+    "name": "Dataview: date then a time after a space, round brackets",
+    "line": "- [/] Dentist (due:: 2026-04-05 14:15) (scheduled:: 2026-04-04 09:00)",
+    "expect": {
+      "due": "2026-04-05",
+      "scheduled": "2026-04-04",
+      "fields": {
+        "due": "2026-04-05 14:15",
+        "scheduled": "2026-04-04 09:00"
+      }
+    }
+  },
+  {
+    "name": "Dataview: no space after the colons, space before the bracket",
+    "line": "- [ ] Pack [start::2026-04-01] [due:: 2026-04-03 ]",
+    "expect": {
+      "start": "2026-04-01",
+      "due": "2026-04-03",
+      "fields": {
+        "start": "2026-04-01",
+        "due": "2026-04-03"
+      }
+    }
+  },
+  {
+    "name": "Dataview: timed dates with a completion time, priority and block id",
+    "line": "- [x] Shipped [start:: 2026-03-30T10:00] [due:: 2026-04-02T17:00] [completion:: 2026-04-02T16:45] [priority:: high] ^ship",
+    "expect": {
+      "status": "x",
+      "start": "2026-03-30",
+      "due": "2026-04-02",
+      "done": "2026-04-02",
+      "priority": "high"
+    }
   }
 ]

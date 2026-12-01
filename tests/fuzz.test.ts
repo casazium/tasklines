@@ -296,3 +296,75 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	assert.ok(stats.datesMoved > stats.parsed * 0.9 && stats.datesRefused < stats.parsed * 0.05, JSON.stringify(stats));
 	if (process.env.FUZZ_CASES) console.log('fuzz stats', stats);
 });
+
+// Dataview dates with a time or odd spacing (`[due:: 2026-11-25T09:30]`, `(start::2026-11-18 08:00 )`).
+// Its own stream and test, so the lines above stay the same for every seed. Every date change, single
+// or two at once, must keep what follows each date and leave every other field exactly as it was.
+const TIMES = ['', '', 'T09:30', 'T23:59:59', 'T10:30:00Z', 'T08:00+02:00', ' 14:15', ' 7:05'];
+const DV_DATE_KEYS = ['due', 'scheduled', 'start', 'created'] as const;
+function genTimedLine(r: R): string {
+	const tokens: string[] = [];
+	const nWords = 1 + Math.floor(r() * 3);
+	for (let i = 0; i < nWords; i++) tokens.push(pick(r, WORDS));
+	const keys = DV_DATE_KEYS.filter(() => chance(r, 0.6));
+	for (const key of keys) {
+		const [open, close] = pick(r, [['[', ']'], ['[', ']'], ['(', ')']] as const);
+		const gap = pick(r, [' ', ' ', '', '  ', '\t']);
+		const tail = pick(r, ['', '', ' ']);
+		const k = chance(r, 0.15) ? key[0]!.toUpperCase() + key.slice(1) : key;
+		tokens.push(`${open}${k}::${gap}${addDays('2026-11-20', Math.floor((r() - 0.5) * 40))}${pick(r, TIMES)}${tail}${close}`);
+	}
+	if (chance(r, 0.5)) tokens.push(pick(r, DV_FIELDS));
+	if (chance(r, 0.3)) tokens.push(pick(r, WORDS));
+	let body = tokens.map((t, i) => (i ? pick(r, SPACES) : '') + t).join('');
+	if (chance(r, 0.2)) body += ` ^blk-${Math.floor(r() * 100)}`;
+	return `${pick(r, INDENTS)}${pick(r, MARKERS)} [${pick(r, [' ', ' ', '/', 'x'])}] ${body}`;
+}
+
+test(`fuzz: ${CASES} Dataview lines with timed dates (seed ${SEED})`, () => {
+	const r = rng(SEED ^ 0x71e5);
+	const stats = { lines: 0, changed: 0, refused: 0, timesKept: 0 };
+	const dated = /^\d{4}-\d{2}-\d{2}(?=[\sT]|$)/u;
+	for (let n = 0; n < CASES; n++) {
+		const raw = genTimedLine(r);
+		const task = parseTaskLine(raw);
+		if (!task) continue;
+		stats.lines++;
+		const { doc, line } = genDoc(r, raw);
+		const ref = { line, raw };
+		const shift = Math.floor((r() - 0.5) * 30);
+		const edit: TaskEdit = chance(r, 0.5)
+			? { kind: 'date', field: pick(r, ['due', 'scheduled', 'start'] as const), value: addDays('2026-12-01', shift) }
+			: { kind: 'dates', changes: [{ field: pick(r, ['start', 'scheduled'] as const), value: addDays('2026-12-01', shift) }, { field: 'due', value: addDays('2026-12-01', shift + Math.floor(r() * 10)) }] };
+		const label = `timed case ${n}: ${JSON.stringify(raw)} ${JSON.stringify(edit)}`;
+		const res = editInContent(doc, ref, edit, BASE);
+		if (!res.ok) {
+			stats.refused++;
+			assert.equal(res.reason, 'invalid-edit', `${label}: unexpected refusal ${res.reason}`);
+			if (process.env.FUZZ_SHOW) console.log('timed refused', JSON.stringify(raw), JSON.stringify(edit), res.detail);
+			continue;
+		}
+		stats.changed++;
+		sameOutside(doc, res.content, line, label);
+		const outLine = splitLines(res.content)[line]?.text ?? '';
+		const p = parseTaskLine(outLine);
+		assert.ok(p, `${label}: still a task`);
+		const set = edit.kind === 'date' ? [{ field: edit.field, value: edit.value! }] : edit.kind === 'dates' ? edit.changes : [];
+		for (const c of set) assert.equal(p[c.field], c.value, `${label}: ${c.field} → ${JSON.stringify(outLine)}`);
+		const touched = new Set<string>(set.map((c) => c.field));
+		const fieldsAfter: Record<string, string> = p.fields;
+		for (const [key, was] of Object.entries(task.fields)) {
+			const now: string | undefined = fieldsAfter[key];
+			if (!touched.has(key)) assert.equal(now, was, `${label}: field ${key} must not change → ${JSON.stringify(outLine)}`);
+			else if (now !== undefined && dated.test(was) && dated.test(now)) {
+				assert.equal(now.slice(10), was.slice(10), `${label}: what follows the ${key} date must stay → ${JSON.stringify(outLine)}`);
+				if (was.length > 10) stats.timesKept++;
+			}
+		}
+		assert.equal(p.status, task.status);
+		assert.equal(wordsOf(p.text), wordsOf(task.text), `${label}: description kept`);
+		keepsFormat(raw, outLine, label);
+	}
+	assert.ok(stats.lines > CASES * 0.9 && stats.changed > stats.lines * 0.9 && stats.timesKept > CASES * 0.2, JSON.stringify(stats));
+	if (process.env.FUZZ_CASES) console.log('timed fuzz stats', stats);
+});

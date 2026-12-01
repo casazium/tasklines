@@ -81,6 +81,18 @@ function styleFor(task: ParsedTask, opts: EditOptions): FieldFormat {
 	return opts.newFieldFormat;
 }
 
+/**
+ * A Dataview date field (`[due:: …]` or `(due:: …)`) set to `value`. Dataview and the parser read
+ * the date from the start of the value, so when it starts with one only those ten characters
+ * change: a time after it (`2026-12-09T10:30`, `2026-12-09 10:30`) and the field's own spacing stay.
+ * Any other value (not a date yet, or a date run into other characters) is replaced whole, as before.
+ */
+function setDvDate(field: string, value: string): string {
+	// The date must end there (a time, a space or the field's end follows), as in `2026-12-09T10:30`.
+	const dated = /(::\s*)\d{4}-\d{2}-\d{2}(?=[\sT\])])/u;
+	return dated.test(field) ? field.replace(dated, `$1${value}`) : field.replace(/::\s*[^\])]*/u, `:: ${value}`);
+}
+
 function setDate(line: string, task: ParsedTask, field: DateField, value: string | null, opts: EditOptions): string {
 	if (value !== null && !ISO.test(value)) throw new Error(`invalid date: ${value}`);
 	// Edit the field where it already is, in whichever style it uses.
@@ -91,7 +103,7 @@ function setDate(line: string, task: ParsedTask, field: DateField, value: string
 	const first = dv && emoji ? (dv.index < emoji.index ? dv : emoji) : (dv ?? emoji);
 	if (first) {
 		const isDv = first === dv;
-		const kept = value === null ? '' : isDv ? first.text.replace(/::\s*[^\])]*/u, `:: ${value}`) : first.text.replace(/\d{4}-\d{2}-\d{2}/, value);
+		const kept = value === null ? '' : isDv ? setDvDate(first.text, value) : first.text.replace(/\d{4}-\d{2}-\d{2}/, value);
 		const out = replaceAt(line, first, kept);
 		const from = first.index + kept.length;
 		// Clearing removes every copy (a later one would otherwise become the date). Setting

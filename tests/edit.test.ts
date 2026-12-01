@@ -22,6 +22,28 @@ const ALLOWED: Record<string, Array<keyof ParsedTask>> = {
 	status: ['status', 'done', 'cancelled', 'fields', 'format'],
 	dates: ['start', 'due', 'fields', 'format'],
 };
+// The Dataview fields each edit may touch. Every other field keeps its value exactly, and a date field
+// that is set (not cleared) keeps whatever follows its date, such as a time (`2026-12-09T10:30`).
+const EDITED_FIELDS: Record<string, string[]> = {
+	due: ['due'],
+	scheduled: ['scheduled'],
+	priority: ['priority'],
+	status: ['completion', 'cancelled'],
+	dates: ['start', 'due'],
+};
+function fieldsKept(kind: string, before: ParsedTask, after: ParsedTask): void {
+	const edited = new Set(EDITED_FIELDS[kind] ?? []);
+	for (const [key, was] of Object.entries(before.fields)) {
+		const now = after.fields[key];
+		if (!edited.has(key)) {
+			assert.equal(now, was, `field ${key} must not change`);
+			continue;
+		}
+		const dated = /^\d{4}-\d{2}-\d{2}(?=[\sT]|$)/u;
+		if (now !== undefined && dated.test(was) && dated.test(now)) assert.equal(now.slice(10), was.slice(10), `what follows the ${key} date must stay`);
+	}
+}
+
 const EDITS: Array<[string, TaskEdit, (t: ParsedTask) => void]> = [
 	['due', { kind: 'date', field: 'due', value: '2030-01-02' }, (t) => assert.equal(t.due, '2030-01-02')],
 	['due', { kind: 'date', field: 'due', value: null }, (t) => assert.equal(t.due, undefined)],
@@ -47,6 +69,7 @@ for (const f of fixtures) {
 			const after = parseTaskLine(lines[1]?.text ?? '');
 			assert.ok(after);
 			check(after);
+			fieldsKept(kind, before, after);
 			for (const key of Object.keys(before) as Array<keyof ParsedTask>) {
 				if (key === 'raw' || ALLOWED[kind]?.includes(key)) continue;
 				assert.deepEqual(after[key], before[key], `${key} must not change`);
