@@ -722,7 +722,7 @@ Batch: editing task text (#84), tests for the checked write (#85), the platform 
 
 - [x] Build, lint (no warnings), 3,152 tests, and fuzz at 200,000 cases (seed 7) on the final `main`. The first run, at 6e4d6d8, had 3,097 tests and 112,984 text edits.
 - [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):
-  - **Editing task text:** the section below covers the list, the board and the calendar, with no console errors.
+  - **Editing task text:** the "Editing task text" section above covers the list, the board and the calendar, with no console errors.
   - **Redraw:** with Tasklines off, `Project tasks.base` shows "Unknown view type: tasklines"; turning it back on redraws the 14 tasks. The embedded base in `Manual tests/Other languages.md` does the same (7 tasks), a few seconds later.
   - **Arabic and right-to-left:** with Obsidian in Arabic, ✎ sits at the end of the text (on its left), the edit field runs right to left, and editing `مراجعة التقرير` kept its `📅 2026-11-30 ⏫`. Undo restored the note byte for byte. Obsidian was switched back to its original language afterwards.
 - [x] Windows (hypatia over Tailscale, Obsidian 1.15.1, Tasks 8.6.0, separate profile, driven over SSH and the DevTools protocol), with a CRLF copy of Beta.md:
