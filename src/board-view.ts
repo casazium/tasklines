@@ -35,6 +35,8 @@ export interface BoardInput {
 	notes: { total: number; withTasks: number };
 	openTask: (path: string, line: number, newTab: boolean) => void;
 	toggleTask: (task: IndexedTask) => Promise<boolean>;
+	/** Open the text editor for a task. */
+	editText: (task: IndexedTask) => void;
 	/** What moving the task into the column would do (worked out at the moment of the move). */
 	moveFor: (task: IndexedTask, column: BoardColumn) => BoardMove | null;
 	/** Carry out a move; resolves true if the note changed. */
@@ -298,17 +300,16 @@ export class TaskBoard {
 			const menuBtn = top.createEl('button', {
 				cls: 'clickable-icon tasklines-card-menu',
 				text: '⋯',
-				attr: { 'aria-label': `Move: ${task.text}`, 'aria-haspopup': 'menu', 'data-focus-key': 'menu' },
+				attr: { 'aria-label': `Actions: ${task.text}`, 'aria-haspopup': 'menu', 'data-focus-key': 'menu' },
 			});
 			menuBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				// The menu closes on a click outside it; this click must not count as one.
 				ev.stopPropagation();
 				const from = input.columns.find((c) => c.rows.includes(row));
-				input.showMenu(
-					menuBtn,
-					ev,
-					input.columns
+				input.showMenu(menuBtn, ev, [
+					{ label: 'Edit text…', run: () => input.editText(task) },
+					...input.columns
 						.filter((c) => c.target !== null)
 						.map((c) => ({
 							label: `Move to ${c.label}`,
@@ -318,7 +319,7 @@ export class TaskBoard {
 								void this.doMove(task, c);
 							},
 						})),
-				);
+				]);
 			});
 		}
 

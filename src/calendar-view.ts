@@ -33,6 +33,8 @@ export interface CalendarInput {
 	notes: { total: number; withTasks: number };
 	openTask: (path: string, line: number, newTab: boolean) => void;
 	toggleTask: (task: IndexedTask) => Promise<boolean>;
+	/** Open the text editor for a task. */
+	editText: (task: IndexedTask) => void;
 	/** Put the task on `date` (null removes the date); resolves true if the note changed. */
 	move: (task: IndexedTask, date: string | null, label: string) => Promise<boolean>;
 	showMenu: (anchor: HTMLElement, ev: MouseEvent, choices: MenuChoice[]) => void;
@@ -355,7 +357,7 @@ export class TaskCalendar {
 				ev.preventDefault();
 				input.openTask(task.path, task.line, ev.metaKey || ev.ctrlKey);
 			});
-			const menuBtn = top.createEl('button', { cls: 'clickable-icon tasklines-card-menu', text: '⋯', attr: { 'aria-label': `Reschedule: ${task.text}`, 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
+			const menuBtn = top.createEl('button', { cls: 'clickable-icon tasklines-card-menu', text: '⋯', attr: { 'aria-label': `Actions: ${task.text}`, 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
 			menuBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
@@ -375,6 +377,7 @@ export class TaskCalendar {
 						});
 					},
 				});
+				choices.push({ label: 'Edit text…', run: () => input.editText(task) });
 				input.showMenu(menuBtn, ev, choices);
 			});
 		}

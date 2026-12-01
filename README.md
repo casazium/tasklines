@@ -168,6 +168,7 @@ Every change follows the same safety rule. Tasklines re-reads the note and check
 
 - **Tick a checkbox** to complete or reopen a task. A completion date is added in the line's own style: `✅ 2026-11-20` or `[completion:: 2026-11-20]`. Unticking removes it. Cancelling a task adds a cancelled date the same way (`❌ 2026-11-20` or `[cancelled:: 2026-11-20]`), and reopening it removes that date.
 - **Click a Status, Due, Scheduled, Start or Priority cell** to edit it. Existing fields are changed where they are. New ones go at the end of the line, before any `^block-id`. Text in `inline code` is never touched.
+- **Edit a task's text** with the ✎ button after it in the table (it shows when you point at or tab to the row), or with **Edit text…** in a card's ⋯ menu on the board and calendar. Only the description changes: dates, priority, repeat rules, inline fields and any `^block-id` stay exactly where they are. Text that would be read as a field (say, `📅 2026-12-01` or `[due:: …]`) is refused as you type, with the reason, so set those with their own columns. If you use the Tasks plugin's global filter (such as `#task`) and the new text leaves it out, the window warns that the line will drop out of Tasks; you can still save. **Undo** in the notice puts the line back.
 - **New task** adds one line to any note in the base, after the note's last task (and anything nested under it), in the same style and inside the same callout. A note without tasks gets it at the end.
 
 ![The New task window over the view](docs/screenshots/new-task.png)
@@ -237,7 +238,8 @@ Tasklines works entirely inside your vault. It makes no network requests, collec
 ## Known limits
 
 - Task fields can't appear in Bases' own filter, sort or group menus, because the Bases API only allows note, file and formula properties. That's why the task toolbar exists.
-- Task text, tags and recurrence rules can't be edited in the view yet. Open the note for those.
+- Recurrence rules can't be edited in the view yet. Open the note for those.
+- Task text can be edited only when it's one piece. On a line such as `Buy milk 📅 2026-12-01 #shop`, where a field sits between parts of the text (here the tag), the edit is refused and the note is the place to change it.
 - Rows have a fixed height. Long text is cut off with an ellipsis, and the full text is in the tooltip.
 - Sorting and grouping by a note property use the value's displayed text, with numbers in natural order (`9` before `10`).
 - In files with old Mac line endings (CR only), a change may be refused if Obsidian numbers lines differently. Tasklines never writes to the wrong line.

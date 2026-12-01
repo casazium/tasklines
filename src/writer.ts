@@ -70,7 +70,7 @@ export class TaskWriter {
 	}
 
 	/** The Tasks plugin's global filter (from its saved settings), or undefined if none. */
-	private async tasksGlobalFilter(): Promise<string | undefined> {
+	async tasksGlobalFilter(): Promise<string | undefined> {
 		const plugins = (this.app as unknown as { plugins?: { plugins?: Record<string, { loadData?: () => Promise<unknown> } | undefined> } }).plugins;
 		try {
 			const data = (await plugins?.plugins?.['obsidian-tasks-plugin']?.loadData?.()) as { globalFilter?: unknown } | null | undefined;

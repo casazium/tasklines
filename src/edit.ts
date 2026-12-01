@@ -1,4 +1,4 @@
-// Pure single-line task edits: status, dates and priority. Each edit keeps the line's
+// Pure single-line task edits: status, dates, priority and the description text. Each edit keeps the line's
 // existing metadata style (Tasks emoji or Dataview fields) and changes nothing else.
 
 import { maskInline, parseTaskLine, statusKind, type ParsedTask, type Priority } from './parser.ts';
@@ -9,7 +9,8 @@ export type DateField = 'due' | 'scheduled' | 'start';
 export type TaskEdit =
 	| { kind: 'status'; value: string }
 	| { kind: 'date'; field: DateField; value: string | null }
-	| { kind: 'priority'; value: Priority };
+	| { kind: 'priority'; value: Priority }
+	| { kind: 'text'; value: string };
 
 export interface EditOptions {
 	/** YYYY-MM-DD used for completion dates. */
@@ -140,8 +141,110 @@ function addFinishDate(line: string, task: ParsedTask, kind: 'done' | 'cancelled
 	return line;
 }
 
+// The list marker and checkbox; the description starts after it.
+const TASK_HEAD = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[.\]\s?/u;
+// Stands in for the new text while working out where the description is.
+const PROBE = 'Tasklinesprobe';
+
+/** Everything a text edit must leave as it was: all parsed fields except the text and what is read from it. */
+function metadataOf(t: ParsedTask): string {
+	const { raw: _raw, text: _text, tags: _tags, links: _links, ...rest } = t;
+	// Sorted by key so the order fields were found in doesn't matter (a replacer list would also
+	// filter the keys inside `fields`, so sort the entries instead).
+	return JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+function splice(line: string, span: { start: number; end: number }, text: string): string {
+	let before = line.slice(0, span.start);
+	let after = line.slice(span.end);
+	// `- [ ]` with nothing after it has no space before the description yet.
+	if (before.endsWith(']') && TASK_HEAD.exec(line)?.[0] === before) before += ' ';
+	// Text added to a line that had only fields goes before them, with a space between.
+	if (after && !/^\s/.test(after)) after = ' ' + after;
+	return before + text + after;
+}
+
+/**
+ * Where the description sits in the line, or null when it can't be edited as one piece: it is
+ * split up by task fields (`Buy 📅 2026-01-01 milk`), or appears in more than one place that
+ * could be it. Editing never moves text between pieces, so those lines are left to the note.
+ */
+export function textSpan(line: string, task: ParsedTask): { start: number; end: number } | null {
+	const head = TASK_HEAD.exec(line);
+	if (!head) return null;
+	const bodyStart = head[0].length;
+	const candidates: Array<{ start: number; end: number }> = [];
+	if (task.text === '') {
+		candidates.push({ start: bodyStart, end: bodyStart });
+	} else {
+		// The parser joins runs of spaces and tabs; match them back as any run.
+		const words = task.text.split(/[ \t]+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+		const re = new RegExp(words.join('[ \\t]+'), 'gu');
+		for (re.lastIndex = bodyStart; ; ) {
+			const hit = re.exec(line);
+			if (!hit) break;
+			candidates.push({ start: hit.index, end: hit.index + hit[0].length });
+			// Overlapping copies are candidates too. Step a whole character: a Unicode regex
+			// started inside an emoji's surrogate pair backs up to it and would match it again forever.
+			re.lastIndex = hit.index + ((line.codePointAt(hit.index) ?? 0) > 0xffff ? 2 : 1);
+		}
+	}
+	// A span is the description if putting other text there changes the description and nothing else.
+	const meta = metadataOf(task);
+	const fits = candidates.filter((span) => {
+		const probe = parseTaskLine(splice(line, span, PROBE));
+		return probe !== null && probe.text === PROBE && metadataOf(probe) === meta;
+	});
+	return fits.length === 1 ? (fits[0] ?? null) : null;
+}
+
+/** Why `value` can't become the task's text on this line, in plain words, or null if it can. */
+export function textEditProblem(line: string, task: ParsedTask, value: string): string | null {
+	try {
+		setText(line, task, value);
+		return null;
+	} catch (err) {
+		return err instanceof Error ? err.message : String(err);
+	}
+}
+
+/**
+ * A warning (not a refusal) for a text edit that takes the Tasks plugin's global filter off the
+ * line: the task would then drop out of Tasks' own queries, and Tasks would stop treating it as a
+ * task. Matched as Tasklines does elsewhere, as plain text anywhere on the line. Null if the edit
+ * keeps the filter, the line never had it, there is no filter, or the edit would be refused anyway.
+ */
+export function textEditWarning(line: string, task: ParsedTask, value: string, globalFilter: string | undefined): string | null {
+	if (!globalFilter || !line.includes(globalFilter)) return null;
+	let out: string;
+	try {
+		out = setText(line, task, value);
+	} catch {
+		return null;
+	}
+	return out.includes(globalFilter) ? null : `Without ${globalFilter}, the Tasks plugin will no longer treat this line as a task, so it will leave Tasks' queries.`;
+}
+
+/** Replace the description, keeping every field, tag position outside it, and byte around it. */
+function setText(line: string, task: ParsedTask, value: string): string {
+	if (/[\r\n]/.test(value)) throw new Error('The text must be one line.');
+	const text = value.trim();
+	if (!text) throw new Error('The text can’t be empty.');
+	const span = textSpan(line, task);
+	if (!span) throw new Error('This task’s text is split up by its fields, so it can only be edited in the note.');
+	const out = splice(line, span, text);
+	const after = parseTaskLine(out);
+	const same = (a: string) => a.replace(/[ \t]+/g, ' ').trim();
+	if (!after || after.indent !== task.indent || after.marker !== task.marker || metadataOf(after) !== metadataOf(task) || same(after.text) !== same(text)) {
+		throw new Error('Part of that text would be read as a task field (a date, priority, repeat rule or inline field). Change fields with their own columns, or edit the note.');
+	}
+	return out;
+}
+
 /** Apply one edit to a task line. Throws on invalid input; never touches text outside metadata. */
 export function applyEdit(line: string, task: ParsedTask, edit: TaskEdit, opts: EditOptions): string {
+	// A text edit checks itself: everything but the description must read back unchanged.
+	if (edit.kind === 'text') return setText(line, task, edit.value);
 	const out = editLine(line, task, edit, opts);
 	// Refuse rather than guess: the edit must read back as asked, and leave the description and
 	// repeat rule as they were. On unusual lines (duplicate fields, a free-text 🔁 rule that ends
@@ -166,5 +269,7 @@ function editLine(line: string, task: ParsedTask, edit: TaskEdit, opts: EditOpti
 			return setDate(line, task, edit.field, edit.value, opts);
 		case 'priority':
 			return setPriority(line, task, edit.value, opts);
+		case 'text':
+			return setText(line, task, edit.value);
 	}
 }
