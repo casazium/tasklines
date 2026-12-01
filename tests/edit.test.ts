@@ -20,6 +20,7 @@ const ALLOWED: Record<string, Array<keyof ParsedTask>> = {
 	scheduled: ['scheduled', 'fields', 'format'],
 	priority: ['priority', 'fields', 'format'],
 	status: ['status', 'done', 'cancelled', 'fields', 'format'],
+	dates: ['start', 'due', 'fields', 'format'],
 };
 const EDITS: Array<[string, TaskEdit, (t: ParsedTask) => void]> = [
 	['due', { kind: 'date', field: 'due', value: '2030-01-02' }, (t) => assert.equal(t.due, '2030-01-02')],
@@ -28,6 +29,7 @@ const EDITS: Array<[string, TaskEdit, (t: ParsedTask) => void]> = [
 	['priority', { kind: 'priority', value: 'lowest' }, (t) => assert.equal(t.priority, 'lowest')],
 	['priority', { kind: 'priority', value: 'none' }, (t) => assert.equal(t.priority, 'none')],
 	['status', { kind: 'status', value: '/' }, (t) => assert.equal(t.status, '/')],
+	['dates', { kind: 'dates', changes: [{ field: 'start', value: '2030-03-04' }, { field: 'due', value: '2030-03-11' }] }, (t) => assert.deepEqual([t.start, t.due], ['2030-03-04', '2030-03-11'])],
 ];
 
 for (const f of fixtures) {

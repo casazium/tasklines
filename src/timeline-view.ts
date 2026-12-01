@@ -5,8 +5,8 @@
 import type { MenuChoice } from './board-view.ts';
 import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
-import { daysBetween, type RowGroup } from './query.ts';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, dragDays, dragEdit, editableField, groupSpan, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
+import { addDays, daysBetween, type RowGroup } from './query.ts';
+import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, dragDays, dragEdit, editableField, groupSpan, moveBarEdit, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
 
@@ -267,6 +267,7 @@ export class TaskTimeline {
 		}
 		if (!ends.length) return;
 		item.addClass('is-draggable');
+		if (b.shape === 'bar' && canMoveBar(b)) this.makeMovable(item, task, b, range, px, input);
 		for (const { end, el } of ends) {
 			el.addEventListener('pointerdown', (down) => {
 				if (down.button !== 0) return;
@@ -331,7 +332,12 @@ export class TaskTimeline {
 	}
 
 	/** A ⋯ menu choice: nudge an end by some days, or pick its date (refused with a reason if it would cross the other end). */
-	private async applyChoice(task: IndexedTask, b: Bar, end: 'start' | 'end', days: number | undefined, pick: boolean, input: TimelineInput): Promise<void> {
+	private async applyChoice(task: IndexedTask, b: Bar, end: 'start' | 'end' | 'both', days: number | undefined, pick: boolean, input: TimelineInput): Promise<void> {
+		if (end === 'both') {
+			const move = moveBarEdit(b, days ?? 0);
+			if (move) await input.changeDate?.(task, move, this.movedWords(move, input));
+			return;
+		}
 		let edit: TaskEdit | null = null;
 		if (pick) {
 			const current = singleDate(b) || end === 'start' ? b.from : b.to;
@@ -373,4 +379,66 @@ export class TaskTimeline {
 	private setScrollStart(scroll: HTMLElement, x: number): void {
 		scroll.scrollLeft = this.rtl() ? -x : x;
 	}
+
+	/** The notice after moving a whole bar: "Moved to 5 Dec – 12 Dec." */
+	private movedWords(move: { changes: Array<{ value: string }> }, input: TimelineInput): string {
+		const [a, z] = move.changes;
+		return `Moved to ${shortDate(a?.value ?? '', input.today, input.locale)} – ${shortDate(z?.value ?? '', input.today, input.locale)}.`;
+	}
+
+	/** Dragging a bar's body moves the whole bar (both dates, one write); its ends still stretch it. Escape cancels. */
+	private makeMovable(item: HTMLElement, task: IndexedTask, b: Bar, range: { from: string; to: string }, px: number, input: TimelineInput): void {
+		item.addClass('is-movable');
+		item.addEventListener('pointerdown', (down) => {
+			// The ends' handles stop their own presses, so a press here is on the body.
+			if (down.button !== 0) return;
+			down.preventDefault();
+			item.setPointerCapture(down.pointerId);
+			const rtl = this.rtl();
+			let days = 0;
+			let done = false;
+			let moved = false;
+			item.addClass('is-dragging');
+			const preview = () => {
+				const place = placeBar({ from: addDays(b.from, days), to: addDays(b.to, days) }, range);
+				if (place) item.setCssProps({ '--tl-x': `${place.left * px}px`, '--tl-w': `${place.width * px}px` });
+				const m = moveBarEdit(b, days);
+				this.showDetail(m ? this.movedWords(m, input).replace(/\.$/, '') : barLabel(task.text, b, input.today, input.locale));
+			};
+			const finish = (commit: boolean) => {
+				if (done) return;
+				done = true;
+				item.removeClass('is-dragging');
+				item.ownerDocument.removeEventListener('keydown', onKey, true);
+				if (item.hasPointerCapture(down.pointerId)) item.releasePointerCapture(down.pointerId);
+				const m = commit ? moveBarEdit(b, days) : null;
+				if (m) void input.changeDate?.(task, m, this.movedWords(m, input));
+				else {
+					days = 0;
+					preview();
+				}
+			};
+			const onKey = (k: KeyboardEvent) => {
+				if (k.key !== 'Escape') return;
+				k.preventDefault();
+				k.stopPropagation();
+				finish(false);
+			};
+			item.ownerDocument.addEventListener('keydown', onKey, true);
+			item.addEventListener('pointermove', (move) => {
+				if (done) return;
+				const next = dragDays(move.clientX - down.clientX, px, rtl);
+				if (next !== 0) moved = true;
+				if (next !== days) {
+					days = next;
+					preview();
+				}
+			});
+			item.addEventListener('pointerup', () => finish(true), { once: true });
+			item.addEventListener('pointercancel', () => finish(false), { once: true });
+			// A press without a move is still a click on the bar (its details), not a move.
+			item.addEventListener('click', (ev) => { if (moved) ev.stopPropagation(); }, { once: true, capture: true });
+		});
+	}
 }
+

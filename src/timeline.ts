@@ -325,8 +325,8 @@ export function pickEdit(bar: Bar, end: BarEnd, date: string): { edit: { kind: '
 
 export interface TimelineChoice {
 	label: string;
-	/** Move this end by this many days. */
-	end: BarEnd;
+	/** Move this end by this many days ('both': the whole bar). */
+	end: BarEnd | 'both';
 	days?: number;
 	/** Or ask for a date. */
 	pick?: true;
@@ -359,7 +359,27 @@ export function timelineChoices(bar: Bar): TimelineChoice[] {
 		add(`${FIELD_NAMES[endField]} one day later`, 'end', 1);
 		add(`${FIELD_NAMES[endField]} one week later`, 'end', 7);
 	}
+	// The whole bar, keeping its length (step 4).
+	if (canMoveBar(bar)) {
+		out.push({ label: 'Move one day earlier', end: 'both', days: -1 }, { label: 'Move one day later', end: 'both', days: 1 }, { label: 'Move one week later', end: 'both', days: 7 });
+	}
 	if (startField) out.push({ label: `Pick ${FIELD_NAMES[startField].toLowerCase()} date…`, end: 'start', pick: true });
 	if (endField) out.push({ label: `Pick ${FIELD_NAMES[endField].toLowerCase()} date…`, end: 'end', pick: true });
 	return out;
+}
+
+// ---- Moving a whole bar (step 4): both dates by the same days, in one write ----
+
+/** Whether a whole bar can move: open, no flagged dates, and two dates behind it (a single-date diamond already moves whole). */
+export function canMoveBar(bar: Bar): boolean {
+	return !singleDate(bar) && editableField(bar, 'start') !== null && editableField(bar, 'end') !== null && bar.fromField !== bar.toField;
+}
+
+/** The edit for moving a whole bar by `days`: both dates in one write, or null when it can't or wouldn't move. */
+export function moveBarEdit(bar: Bar, days: number): { kind: 'dates'; changes: Array<{ field: EditableField; value: string }> } | null {
+	if (!canMoveBar(bar) || !Number.isInteger(days) || days === 0) return null;
+	const from = addDays(bar.from, days);
+	const to = addDays(bar.to, days);
+	if (!isRealDate(from) || !isRealDate(to)) return null;
+	return { kind: 'dates', changes: [{ field: bar.fromField as EditableField, value: from }, { field: bar.toField as EditableField, value: to }] };
 }

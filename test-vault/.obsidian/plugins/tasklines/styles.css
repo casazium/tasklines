@@ -419,3 +419,6 @@
 .tasklines-tl-item.is-dragging { outline: 2px solid var(--interactive-accent); outline-offset: 1px; z-index: 2; }
 .tasklines-tl-item.is-milestone.is-dragging { cursor: grabbing; }
 .tasklines-tl-menu { flex: none; }
+/* Dragging a bar's body moves it whole. */
+.tasklines-tl-item.is-movable { cursor: grab; touch-action: none; }
+.tasklines-tl-item.is-movable.is-dragging { cursor: grabbing; }

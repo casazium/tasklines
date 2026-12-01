@@ -170,3 +170,7 @@ A **Waiting** marker in every view, with hatched bars on the timeline, for tasks
 ## Step 3 built: dragging a bar's ends (2026-12-01)
 
 On desktop, a bar's ends drag (a diamond drags whole). On phones and keyboards the same changes are in a ⋯ menu. Every change is one ordinary single-date edit with Undo, so there is no new kind of write. A start and due on the same day drag like a one-day bar; a planted bug found that case. Details are in VERIFY.md. Next, step 4: dragging a whole bar, which moves two dates on one line, the only new kind of write, so it needs its own edit and fuzz coverage.
+
+## Step 4 built: dragging a whole bar (2026-12-01)
+
+Dragging the middle of a bar moves both its dates by the same number of days; the ⋯ menu has Move one day earlier, one day later and one week later. This is the one new kind of write: a `dates` edit in `src/edit.ts` sets several dates on one line in one write, each in the line's own format, and refuses unless every date reads back as set and no other date changes. It has its own tests (`tests/edit-dates.test.ts`), runs over every fixture, and has a fuzz branch (clean on 200,000 lines for three seeds). Details are in VERIFY.md. All four steps of the plan are now built.

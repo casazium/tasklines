@@ -129,7 +129,16 @@ const quoted = (raw: string): string => {
 
 /** A label for one edit of one task, from the line before the edit. */
 export function editLabel(edit: TaskEdit, raw: string): string {
-	const what = edit.kind === 'date' ? `${edit.field} date change` : edit.kind === 'status' ? 'status change' : edit.kind === 'priority' ? 'priority change' : 'text change';
+	const what =
+		edit.kind === 'date'
+			? `${edit.field} date change`
+			: edit.kind === 'dates'
+				? `${edit.changes.map((c) => c.field).join(' and ')} date change`
+				: edit.kind === 'status'
+					? 'status change'
+					: edit.kind === 'priority'
+						? 'priority change'
+						: 'text change';
 	return what + quoted(raw);
 }
 

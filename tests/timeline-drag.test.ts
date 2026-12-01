@@ -3,7 +3,7 @@
 // through the same write path every edit uses and check nothing else on the line moves.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { barFor, dragDays, dragEdit, editableField, pickEdit, timelineChoices, type Bar } from '../src/timeline.ts';
+import { barFor, dragDays, dragEdit, editableField, moveBarEdit, pickEdit, timelineChoices, type Bar } from '../src/timeline.ts';
 import { parseTaskLine } from '../src/parser.ts';
 import { editInContent, splitLines } from '../src/writeback.ts';
 import { addDays } from '../src/query.ts';
@@ -114,7 +114,7 @@ test('picking a date that would cross the other end, or is not a date, is refuse
 // ---- The ⋯ menu ----
 
 test('menu for a bar: nudge each end, push the due date a week, or pick', () => {
-	assert.deepEqual(timelineChoices(bar({})).map((c) => c.label), ['Start one day earlier', 'Start one day later', 'Due one day earlier', 'Due one day later', 'Due one week later', 'Pick start date…', 'Pick due date…']);
+	assert.deepEqual(timelineChoices(bar({})).map((c) => c.label), ['Start one day earlier', 'Start one day later', 'Due one day earlier', 'Due one day later', 'Due one week later', 'Move one day earlier', 'Move one day later', 'Move one week later', 'Pick start date…', 'Pick due date…']);
 	assert.deepEqual(timelineChoices(bar({ fromField: 'scheduled' })).map((c) => c.label)[0], 'Scheduled one day earlier');
 });
 
@@ -130,7 +130,7 @@ test('menu for a milestone', () => {
 
 test('every menu move is a real edit', () => {
 	for (const b of [bar({}), bar({ fromField: 'scheduled' }), ms('due', '2026-12-21'), ms('start', '2026-12-14'), bar({ from: '2026-12-08', to: '2026-12-09' })]) {
-		for (const c of timelineChoices(b)) if (!c.pick) assert.ok(dragEdit(b, c.end, c.days ?? 0), `${c.label} on ${JSON.stringify(b)}`);
+		for (const c of timelineChoices(b)) if (!c.pick) assert.ok(c.end === 'both' ? moveBarEdit(b, c.days ?? 0) : dragEdit(b, c.end, c.days ?? 0), `${c.label} on ${JSON.stringify(b)}`);
 	}
 });
 
@@ -215,7 +215,72 @@ test('a same-day start and due drags like a one-day bar: earlier moves the start
 
 test('its menu offers both dates, never one that would cross the other', () => {
 	const b = barFor(parseTaskLine('- [ ] Same day 🛫 2026-12-09 📅 2026-12-09')!)!;
-	assert.deepEqual(timelineChoices(b).map((c) => c.label), ['Start one day earlier', 'Due one day later', 'Due one week later', 'Pick start date…', 'Pick due date…']);
+	assert.deepEqual(timelineChoices(b).map((c) => c.label), ['Start one day earlier', 'Due one day later', 'Due one week later', 'Move one day earlier', 'Move one day later', 'Move one week later', 'Pick start date…', 'Pick due date…']);
 	assert.deepEqual(pickEdit(b, 'end', '2026-12-05'), { refused: 'The due date would be before the start.' });
 	assert.deepEqual(pickEdit(b, 'start', '2026-12-05'), { edit: { kind: 'date', field: 'start', value: '2026-12-05' } });
+});
+
+// ---- Moving a whole bar (step 4) ----
+
+test('a whole bar moves both dates by the same days, in one edit', () => {
+	assert.deepEqual(moveBarEdit(bar({}), 3), { kind: 'dates', changes: [{ field: 'start', value: '2026-12-05' }, { field: 'due', value: '2026-12-12' }] });
+	assert.deepEqual(moveBarEdit(bar({ fromField: 'scheduled' }), -2), { kind: 'dates', changes: [{ field: 'scheduled', value: '2026-11-30' }, { field: 'due', value: '2026-12-07' }] });
+	assert.deepEqual(moveBarEdit(bar({ from: '2026-12-30', to: '2027-01-02' }), 7), { kind: 'dates', changes: [{ field: 'start', value: '2027-01-06' }, { field: 'due', value: '2027-01-09' }] }, 'across a year end, length kept');
+});
+
+test('a same-day start and due moves as a pair', () => {
+	const b = barFor(parseTaskLine('- [ ] Same day 🛫 2026-12-09 📅 2026-12-09')!)!;
+	assert.deepEqual(moveBarEdit(b, 1), { kind: 'dates', changes: [{ field: 'start', value: '2026-12-10' }, { field: 'due', value: '2026-12-10' }] });
+});
+
+test('no whole-bar move for single-date diamonds, finished or flagged tasks, or zero days', () => {
+	assert.equal(moveBarEdit(ms('due', '2026-12-21'), 3), null, 'a single date already drags whole');
+	assert.equal(moveBarEdit(bar({ finished: true }), 3), null);
+	assert.equal(moveBarEdit(ms('due', '2026-12-05', { problems: ['start-after-end'] }), 3), null);
+	assert.equal(moveBarEdit(bar({ problems: ['not-a-real-date'] }), 3), null);
+	assert.equal(moveBarEdit(bar({}), 0), null);
+	assert.equal(moveBarEdit(bar({}), 1.5), null);
+	assert.ok(!timelineChoices(ms('due', '2026-12-21')).some((c) => c.end === 'both'), 'no Move items on a single-date diamond');
+});
+
+test('whole-bar moves written to real lines: both dates shift, the length stays, nothing else moves', () => {
+	for (const line of LINES) {
+		const before = parseTaskLine(line)!;
+		const b = barFor(before)!;
+		for (const days of [-30, -1, 1, 7, 365]) {
+			const m = moveBarEdit(b, days);
+			if (!m) continue;
+			const r = editInContent(`# Note\r\n${line}\r\ntail`, { line: 1, raw: line }, m, OPTS);
+			assert.ok(r.ok, `${line} ${days}: ${r.ok ? '' : r.detail}`);
+			const out = splitLines(r.content);
+			assert.deepEqual([out[0], out[2]], [{ text: '# Note', eol: '\r\n' }, { text: 'tail', eol: '' }]);
+			const after = parseTaskLine(out[1]?.text ?? '')!;
+			const nb = barFor(after)!;
+			assert.equal(nb.from, addDays(b.from, days));
+			assert.equal(nb.to, addDays(b.to, days));
+			for (const k of ['text', 'status', 'priority', 'recurrence', 'blockId', 'tags', 'dependsOn', 'format', 'indent', 'marker'] as const) assert.deepEqual(after[k], before[k], `${k} unchanged`);
+			assert.deepEqual(nb.problems, []);
+		}
+	}
+});
+
+test('random whole-bar moves keep the bar’s length exactly', () => {
+	let seed = 33;
+	const r = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+	for (let n = 0; n < 5000; n++) {
+		const from = addDays('2026-12-01', Math.floor((r() - 0.5) * 800));
+		const b = bar({ from, to: addDays(from, 1 + Math.floor(r() * 40)), fromField: r() < 0.5 ? 'start' : 'scheduled' });
+		const days = Math.floor((r() - 0.5) * 400);
+		const m = moveBarEdit(b, days);
+		if (days === 0) {
+			assert.equal(m, null);
+			continue;
+		}
+		assert.ok(m);
+		const [a, z] = m.changes;
+		assert.equal(a?.field, b.fromField);
+		assert.equal(z?.field, 'due');
+		assert.equal(a?.value, addDays(b.from, days));
+		assert.equal(z?.value, addDays(b.to, days));
+	}
 });
