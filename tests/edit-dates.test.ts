@@ -104,3 +104,19 @@ test('repeated Dataview fields (Dataview reads the last copy): refused rather th
 		assert.ok(!r.ok && r.reason === 'invalid-edit', line);
 	}
 });
+
+test('a date not being moved that differs from the task as read is refused, never carried along', () => {
+	// The guard behind "nothing else changes": a task read before its scheduled (or created) date
+	// was edited must not let a move write over the newer date. Random lines never reach this
+	// guard, because each step re-reads the line, so it is tested directly.
+	const line = '- [ ] A 🛫 2026-12-02 ⏳ 2026-12-03 ➕ 2026-11-01 📅 2026-12-09';
+	for (const stale of [
+		'- [ ] A 🛫 2026-12-02 ⏳ 2026-12-04 ➕ 2026-11-01 📅 2026-12-09',
+		'- [ ] A 🛫 2026-12-02 ⏳ 2026-12-03 ➕ 2026-10-01 📅 2026-12-09',
+		'- [ ] A 🛫 2026-12-02 ⏳ 2026-12-03 ➕ 2026-11-01 📅 2026-12-09 ✅ 2026-12-01',
+	]) {
+		assert.throws(() => applyEdit(line, parseTaskLine(stale)!, move('2026-12-05', '2026-12-12'), OPTS), /would change too/, stale);
+	}
+	// The same move with an up-to-date read goes through.
+	assert.equal(apply(line, move('2026-12-05', '2026-12-12')), '- [ ] A 🛫 2026-12-05 ⏳ 2026-12-03 ➕ 2026-11-01 📅 2026-12-12');
+});

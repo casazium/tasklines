@@ -893,9 +893,32 @@ Also:
   - the note ended byte for byte as it started.
 - [ ] Android, iPhone and Windows: in the next release's device pass. Touch devices get no drag, only the menu's Move items, which share the menu code checked on Android in the step above.
 
+## Timeline: drag gestures and notes changed mid-drag
+
+A second pass over the timeline before 1.7.0 found one bug: a note changed while a bar was being dragged (a sync, another plugin, an edit in another pane) redrew the timeline, which dropped the bar from under the pointer, and the move was silently lost. Nothing was written wrong. Fixed: redraws wait until the drag ends, and the drop then goes through the checked write.
+
+`tests/timeline-gesture.test.ts` (9 tests) covers the gesture now behind every drag (`DragGesture`): release, Escape, a press with no move, away and back, right to left, nonsense input, at most one write, and a property test over 5,000 random gestures on real lines. Eight bugs were planted: six fail it, and the other two make no difference to behaviour. `tests/edit-dates.test.ts` now also reaches the "no other date changes" guard directly, with a task read before another of its dates changed; removing the guard fails it.
+
+- [x] **Desktop** (2026-12-01, macOS, Obsidian 1.15.1, real mouse drags over the DevTools protocol):
+  - a body drag, Escape then a second drag (one write), a plain click (details, no write), a handle drag, and Escape on a handle all behave as before;
+  - mid-drag changes (a script ran while the button was down):
+    - the dragged line edited: refused, "The task line changed since the view was drawn. Nothing was changed.", and the newer line kept;
+    - another line in the same note edited: the move landed and the other edit was kept;
+    - another note changed: the move landed, and the timeline then showed the change;
+    - a handle drag with another line edited: landed;
+    - Escape leaves no bar in the dragging state, and later redraws still happen;
+  - **Arabic:** the ⋯ menu shows all 11 items; "Move one day later" moved the bar later ("Moved to 25 نوفمبر – 5 ديسمبر.") and Undo restored it;
+  - **Off:** `Project tasks.base` reopened with Tasklines off shows "Unknown view type: tasklines" and redraws its 14 rows when it's back on.
+- [x] **iPhone** (iPhone Mirroring, new build):
+  - **Pick due date…** opens the iOS date picker on the current due date; saving 12 Dec wrote it ("Due date set to 12 Dec.") and Undo put it back;
+  - **Pick start date…** opens on the current start; a start after the due date was refused ("The start would be after the due date. Nothing was changed.");
+  - Cancel in the picker wrote nothing; Move one day earlier wrote and Undo restored it;
+  - the iCloud vault matched the repo afterwards (apart from Obsidian re-saving `Project tasks.base`, put back).
+- [x] **Android emulator** (new build): no movable bars on touch; Move one week later wrote and Undo restored it; the vault matched the repo afterwards.
+
 ## Release 1.7.0
 
-Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93) and moving a whole bar (#94), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
+Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94) and the drag fixes from the second pass (#96), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
 
 - [x] Build, lint (no warnings) and 3,429 tests. Fuzz at 200,000 cases (seed 7): no failures, 199,191 two-date moves and 809 refused. Seeds 42 and 20261201 also ran clean on the same code (see "Timeline: moving a whole bar").
 - [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):

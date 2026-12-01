@@ -6,7 +6,7 @@ import type { MenuChoice } from './board-view.ts';
 import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { addDays, daysBetween, type RowGroup } from './query.ts';
-import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, dragDays, dragEdit, editableField, groupSpan, moveBarEdit, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
+import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEdit, editableField, groupSpan, moveBarEdit, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
 
@@ -66,6 +66,10 @@ export class TaskTimeline {
 	/** Shows the dates of the bar last tapped or focused: touch and keyboard users get no tooltip. */
 	private detailEl: HTMLElement | null = null;
 	private scrollEl: HTMLElement | null = null;
+	/** The bar being dragged: while it's on the page, redraws wait (they would drop it from under the pointer). */
+	private dragEl: HTMLElement | null = null;
+	/** The latest redraw that waited for a drag to end. */
+	private held: TimelineInput | null = null;
 
 	resetLimit(): void {
 		this.limit = ROW_PAGE;
@@ -77,6 +81,12 @@ export class TaskTimeline {
 	}
 
 	render(input: TimelineInput): void {
+		if (this.dragEl?.isConnected) {
+			this.held = input;
+			return;
+		}
+		this.dragEl = null;
+		this.held = null;
 		this.input = input;
 		// Keep the reader's place and keyboard focus across the redraw, as the calendar does.
 		const old = this.el.querySelector<HTMLElement>('.tasklines-tl-scroll');
@@ -274,13 +284,14 @@ export class TaskTimeline {
 				down.preventDefault();
 				down.stopPropagation();
 				el.setPointerCapture(down.pointerId);
-				const rtl = this.rtl();
-				let days = 0;
-				const which = (): 'start' | 'end' => (end === 'auto' ? (days < 0 ? 'start' : 'end') : end);
-				let done = false;
+				const g = new DragGesture(px, this.rtl());
+				const which = (): 'start' | 'end' => (end === 'auto' ? (g.days < 0 ? 'start' : 'end') : end);
+				// This drag's own listeners, removed together when it ends.
+				const live = new AbortController();
+				const redraw = this.holdRedraws(item);
 				item.addClass('is-dragging');
 				const preview = () => {
-					const e = dragEdit(b, which(), days);
+					const e = dragEdit(b, which(), g.days);
 					const from = e && (singleDate(b) || which() === 'start') ? e.value : b.from;
 					const to = e && (singleDate(b) || which() === 'end') ? e.value : b.to;
 					const place = placeBar({ from, to }, range);
@@ -296,35 +307,30 @@ export class TaskTimeline {
 					this.showDetail(e ? `${e.field === 'due' ? 'Due' : e.field === 'start' ? 'Start' : 'Scheduled'}: ${shortDate(e.value, input.today, input.locale)}` : barLabel(task.text, b, input.today, input.locale));
 				};
 				const finish = (commit: boolean) => {
-					if (done) return;
-					done = true;
+					if (g.ended) return;
+					const days = g.end(commit);
+					live.abort();
 					item.removeClass('is-dragging');
-					el.ownerDocument.removeEventListener('keydown', onKey, true);
 					if (el.hasPointerCapture(down.pointerId)) el.releasePointerCapture(down.pointerId);
-					const e = commit ? dragEdit(b, which(), days) : null;
+					const e = days === null ? null : dragEdit(b, which(), days);
 					if (e) void input.changeDate?.(task, e, `${e.field === 'due' ? 'Due date' : e.field === 'start' ? 'Start date' : 'Scheduled date'} set to ${shortDate(e.value, input.today, input.locale)}.`);
 					else {
-						days = 0;
+						g.days = 0;
 						preview(); // back where it was
 					}
+					redraw();
 				};
-				const onKey = (k: KeyboardEvent) => {
+				const opts = { signal: live.signal };
+				el.ownerDocument.addEventListener('keydown', (k: KeyboardEvent) => {
 					if (k.key !== 'Escape') return;
 					k.preventDefault();
 					k.stopPropagation();
 					finish(false);
-				};
-				el.ownerDocument.addEventListener('keydown', onKey, true);
-				el.addEventListener('pointermove', (move) => {
-					if (done) return;
-					const next = dragDays(move.clientX - down.clientX, px, rtl);
-					if (next !== days) {
-						days = next;
-						preview();
-					}
-				});
-				el.addEventListener('pointerup', () => finish(true), { once: true });
-				el.addEventListener('pointercancel', () => finish(false), { once: true });
+				}, { capture: true, signal: live.signal });
+				el.addEventListener('pointermove', (move) => { if (g.move(move.clientX - down.clientX)) preview(); }, opts);
+				el.addEventListener('pointerup', () => finish(true), opts);
+				el.addEventListener('pointercancel', () => finish(false), opts);
+				el.addEventListener('lostpointercapture', () => finish(false), opts);
 			});
 			// A drag must not also count as a click on the bar or its track.
 			el.addEventListener('click', (ev) => ev.stopPropagation());
@@ -351,6 +357,22 @@ export class TaskTimeline {
 		if (edit?.kind !== 'date' || !edit.value) return;
 		const field = edit.field;
 		await input.changeDate?.(task, edit, `${field === 'due' ? 'Due date' : field === 'start' ? 'Start date' : 'Scheduled date'} set to ${shortDate(edit.value, input.today, input.locale)}.`);
+	}
+
+	/**
+	 * Holds redraws while `el` is dragged; call the returned function when the drag ends to draw
+	 * what changed meanwhile. A note changed mid-drag then still gets the drop, through the checked
+	 * write, which refuses it if the dragged line itself changed.
+	 */
+	private holdRedraws(el: HTMLElement): () => void {
+		this.dragEl = el;
+		return () => {
+			if (this.dragEl !== el) return;
+			this.dragEl = null;
+			const held = this.held;
+			this.held = null;
+			if (held) this.render(held);
+		};
 	}
 
 	private showDetail(text: string): void {
@@ -389,55 +411,52 @@ export class TaskTimeline {
 	/** Dragging a bar's body moves the whole bar (both dates, one write); its ends still stretch it. Escape cancels. */
 	private makeMovable(item: HTMLElement, task: IndexedTask, b: Bar, range: { from: string; to: string }, px: number, input: TimelineInput): void {
 		item.addClass('is-movable');
+		// Stops the click that follows a move; replaced at each press so an old one can't linger.
+		let clickGuard: AbortController | null = null;
 		item.addEventListener('pointerdown', (down) => {
 			// The ends' handles stop their own presses, so a press here is on the body.
 			if (down.button !== 0) return;
 			down.preventDefault();
 			item.setPointerCapture(down.pointerId);
-			const rtl = this.rtl();
-			let days = 0;
-			let done = false;
-			let moved = false;
+			const g = new DragGesture(px, this.rtl());
+			const live = new AbortController();
+			const redraw = this.holdRedraws(item);
 			item.addClass('is-dragging');
 			const preview = () => {
-				const place = placeBar({ from: addDays(b.from, days), to: addDays(b.to, days) }, range);
+				const place = placeBar({ from: addDays(b.from, g.days), to: addDays(b.to, g.days) }, range);
 				if (place) item.setCssProps({ '--tl-x': `${place.left * px}px`, '--tl-w': `${place.width * px}px` });
-				const m = moveBarEdit(b, days);
+				const m = moveBarEdit(b, g.days);
 				this.showDetail(m ? this.movedWords(m, input).replace(/\.$/, '') : barLabel(task.text, b, input.today, input.locale));
 			};
 			const finish = (commit: boolean) => {
-				if (done) return;
-				done = true;
+				if (g.ended) return;
+				const days = g.end(commit);
+				live.abort();
 				item.removeClass('is-dragging');
-				item.ownerDocument.removeEventListener('keydown', onKey, true);
 				if (item.hasPointerCapture(down.pointerId)) item.releasePointerCapture(down.pointerId);
-				const m = commit ? moveBarEdit(b, days) : null;
+				const m = days === null ? null : moveBarEdit(b, days);
 				if (m) void input.changeDate?.(task, m, this.movedWords(m, input));
 				else {
-					days = 0;
+					g.days = 0;
 					preview();
 				}
+				redraw();
 			};
-			const onKey = (k: KeyboardEvent) => {
+			const opts = { signal: live.signal };
+			item.ownerDocument.addEventListener('keydown', (k: KeyboardEvent) => {
 				if (k.key !== 'Escape') return;
 				k.preventDefault();
 				k.stopPropagation();
 				finish(false);
-			};
-			item.ownerDocument.addEventListener('keydown', onKey, true);
-			item.addEventListener('pointermove', (move) => {
-				if (done) return;
-				const next = dragDays(move.clientX - down.clientX, px, rtl);
-				if (next !== 0) moved = true;
-				if (next !== days) {
-					days = next;
-					preview();
-				}
-			});
-			item.addEventListener('pointerup', () => finish(true), { once: true });
-			item.addEventListener('pointercancel', () => finish(false), { once: true });
+			}, { capture: true, signal: live.signal });
+			item.addEventListener('pointermove', (move) => { if (g.move(move.clientX - down.clientX)) preview(); }, opts);
+			item.addEventListener('pointerup', () => finish(true), opts);
+			item.addEventListener('pointercancel', () => finish(false), opts);
+			item.addEventListener('lostpointercapture', () => finish(false), opts);
 			// A press without a move is still a click on the bar (its details), not a move.
-			item.addEventListener('click', (ev) => { if (moved) ev.stopPropagation(); }, { once: true, capture: true });
+			clickGuard?.abort();
+			clickGuard = new AbortController();
+			item.addEventListener('click', (ev) => { if (g.moved) ev.stopPropagation(); }, { once: true, capture: true, signal: clickGuard.signal });
 		});
 	}
 }
