@@ -47,6 +47,8 @@ export interface RenderInput {
 	selection?: SelectionHooks;
 	/** The view's Color option: a tint for each task, or null. */
 	tint?: (row: ViewRow) => Tint | null;
+	/** Words for a task waiting on others ("waiting on …"), or null. */
+	waiting?: (task: QueryRow['task']) => string | null;
 }
 
 /**
@@ -80,6 +82,13 @@ export function isEditTextKey(ev: EditKeyPress): boolean {
 	if (ev.key !== 'F2' || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return false;
 	if (ev.tag === 'TEXTAREA' || ev.tag === 'SELECT') return false;
 	return !(ev.tag === 'INPUT' && ev.type !== 'checkbox');
+}
+
+/** The "Waiting" marker for a task blocked by another (`label`: "waiting on Draft the spec"). */
+export function drawWaiting(parent: HTMLElement, label: string | null | undefined): void {
+	if (!label) return;
+	const words = label.charAt(0).toUpperCase() + label.slice(1);
+	parent.createSpan({ cls: 'tasklines-waiting', text: 'Waiting', attr: { title: words, 'aria-label': words } });
 }
 
 /** A group heading; a subgroup is a second-level heading inside `parent`. */
@@ -171,6 +180,7 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 	if (selecting && input.selection) {
 		drawSelectBox(textCell, el, task, input.selection);
 		if (task.recurrence) textCell.createSpan({ cls: 'tasklines-recurs', text: '🔁', attr: { role: 'img', title: `Repeats ${task.recurrence}`, 'aria-label': `Repeats ${task.recurrence}` } });
+		drawWaiting(textCell, input.waiting?.(task));
 	} else {
 		const box = textCell.createEl('input', {
 			type: 'checkbox',
@@ -197,6 +207,7 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 		if (task.recurrence) {
 			textCell.createSpan({ cls: 'tasklines-recurs', text: '🔁', attr: { role: 'img', title: `Repeats ${task.recurrence}`, 'aria-label': `Repeats ${task.recurrence}` } });
 		}
+		drawWaiting(textCell, input.waiting?.(task));
 		link.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			input.openTask(task.path, task.line, ev.metaKey || ev.ctrlKey);

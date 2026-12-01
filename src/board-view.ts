@@ -7,7 +7,7 @@ import type { IndexStats } from './indexer.ts';
 import { statusKind } from './parser.ts';
 import { formatSummary, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
-import { drawTint, type ViewRow } from './view.ts';
+import { drawTint, drawWaiting, type ViewRow } from './view.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 
 /** Cards drawn per column before a "Show more" button; keeps huge columns cheap to draw. */
@@ -45,6 +45,8 @@ export interface BoardInput {
 	showMenu: (anchor: HTMLElement, ev: MouseEvent, choices: MenuChoice[]) => void;
 	tasksPluginAvailable: boolean;
 	touch: boolean;
+	/** Words for a task waiting on others, or null. */
+	waiting?: (task: IndexedTask) => string | null;
 	/** Select mode for bulk actions. */
 	selection?: SelectionHooks;
 }
@@ -334,6 +336,7 @@ export class TaskBoard {
 		const mark = PRIORITY_MARK[task.priority];
 		if (mark && input.field !== 'priority') meta.createSpan({ text: mark, attr: { role: 'img', 'aria-label': `${task.priority} priority`, title: `${task.priority} priority` } });
 		if (task.recurrence) meta.createSpan({ text: '🔁', attr: { role: 'img', title: `Repeats ${task.recurrence}`, 'aria-label': `Repeats ${task.recurrence}` } });
+		drawWaiting(meta, input.waiting?.(task));
 		const tint = input.tint?.(row);
 		drawTint(card, top, tint, !!tint && tintAlreadySaid(tint, { view: 'board', field: input.field }));
 		return card;

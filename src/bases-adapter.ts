@@ -30,6 +30,7 @@ import { TaskTimeline } from './timeline-view.ts';
 import { copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
 import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
+import { idIndex, taskDeps, taskId, unresolvedIds, waitingLabel, waitingOn, type DepTask } from './blocked.ts';
 import { textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { ALL_PATHS, type TaskIndex } from './indexer.ts';
@@ -260,7 +261,8 @@ abstract class TaskViewBase extends BasesView {
 		this.unsubscribe = this.index.onInvalidate((paths) => {
 			// If the view was torn down without onunload, stop listening instead of leaking.
 			if (!this.rootEl.isConnected && this.notes.length) return this.onunload();
-			if (!paths.some((p) => p === ALL_PATHS || this.paths.has(p))) return;
+			// Notes outside the base that hold tasks this one waits on count too: finishing one there clears a marker here.
+			if (!paths.some((p) => p === ALL_PATHS || this.paths.has(p) || this.depPaths.has(p))) return;
 			// During a batch every write changes a note; redraw once at the end instead.
 			if (this.batch) this.refreshAfterBatch = true;
 			else this.rerenderSoon();
@@ -364,6 +366,8 @@ abstract class TaskViewBase extends BasesView {
 		const token = ++this.renderToken;
 		const tasksByPath = await this.index.tasksFor(notes.map((n) => n.entry.file));
 		if (token !== this.renderToken) return; // superseded by a newer render
+		await this.resolveWaiting(tasksByPath);
+		if (token !== this.renderToken) return;
 		const rows: ViewRow[] = [];
 		for (const n of notes) {
 			const tasks = tasksByPath.get(n.entry.file.path);
@@ -384,6 +388,35 @@ abstract class TaskViewBase extends BasesView {
 		}
 		this.draw(rows, tasksByPath, this.lastToday);
 		this.updateBar();
+	}
+
+	/** Notes outside the base holding tasks that tasks in the base wait on. */
+	private depPaths = new Set<string>();
+	/** "waiting on …" for a task in the base, or null (see blocked.ts). */
+	protected waitingFor: (task: IndexedTask) => string | null = () => null;
+
+	/**
+	 * Work out which tasks wait on others. Ids are vault-wide, as in the Tasks plugin, so ids not
+	 * found in the base are looked up across the vault, but only when some task names one.
+	 */
+	private async resolveWaiting(tasksByPath: Map<string, IndexedTask[]>): Promise<void> {
+		const inBase: DepTask[] = [...tasksByPath.values()].flat();
+		let ids = idIndex(inBase);
+		const missing = new Set(unresolvedIds(inBase.filter((t) => taskDeps(t).length > 0), ids));
+		this.depPaths.clear();
+		if (missing.size) {
+			const all = await this.index.tasksFor(this.app.vault.getMarkdownFiles(), false);
+			const outside = [...all.values()].flat().filter((t) => {
+				const id = taskId(t);
+				return id !== undefined && missing.has(id) && !tasksByPath.has(t.path);
+			});
+			for (const t of outside) this.depPaths.add(t.path);
+			ids = idIndex([...inBase, ...outside]);
+		}
+		this.waitingFor = (task) => {
+			const w = waitingOn(task, ids);
+			return w ? waitingLabel(w) : null;
+		};
 	}
 
 	/** What the views need to draw select mode. */
@@ -728,6 +761,7 @@ class TasklinesView extends TaskViewBase {
 		renderRows(this.statsEl, this.list, {
 			selection: this.selectionHooks(),
 			tint: this.tint(today),
+			waiting: this.waitingFor,
 			groups,
 			context: columnContext(tasksByPath, today),
 			total: rows.length,
@@ -787,6 +821,7 @@ class TaskBoardView extends TaskViewBase {
 		this.board.render({
 			selection: this.selectionHooks(),
 			tint: this.tint(today),
+			waiting: this.waitingFor,
 			columns,
 			total: rows.length,
 			today,
@@ -878,6 +913,7 @@ class TaskTimelineView extends TaskViewBase {
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
 			editText: (task) => this.editText(task),
 			tint: this.tint(today),
+			waiting: this.waitingFor,
 			touch: Platform.isMobile,
 		});
 	}
@@ -924,6 +960,7 @@ class TaskCalendarView extends TaskViewBase {
 		this.calendar.render({
 			selection: this.selectionHooks(),
 			tint: this.tint(today),
+			waiting: this.waitingFor,
 			rows: this.shownRows,
 			total: rows.length,
 			today,

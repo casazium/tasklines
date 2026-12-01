@@ -23,6 +23,8 @@ export interface TimelineInput {
 	tint?: (row: ViewRow) => Tint | null;
 	/** Phones and tablets: a narrower name column. */
 	touch: boolean;
+	/** Words for a task waiting on others, or null. */
+	waiting?: (task: IndexedTask) => string | null;
 }
 
 /** Rows drawn at first, and added by each Show more (like the calendar's paging). */
@@ -192,7 +194,9 @@ export class TaskTimeline {
 			input.editText(r.task);
 		});
 		const track = row.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
-		const label = b ? barLabel(r.task.text, b, input.today, input.locale) : `${r.task.text || '(empty)'}, no dates`;
+		const waiting = input.waiting?.(r.task) ?? null;
+		const base = b ? barLabel(r.task.text, b, input.today, input.locale) : `${r.task.text || '(empty)'}, no dates`;
+		const label = waiting ? `${base}, ${waiting}` : base;
 		const place = b ? placeBar(b, range) : null;
 		const detail = b && !place ? `${label} (outside the chart)` : label;
 		// Tapping anywhere on the row's track shows its full text and dates: on a phone the name is cut short.
@@ -214,7 +218,7 @@ export class TaskTimeline {
 			return;
 		}
 		const overdue = !b.finished && b.toField === 'due' && b.to < input.today;
-		const cls = ['tasklines-tl-item', b.shape === 'milestone' ? 'is-milestone' : 'is-bar', b.finished ? 'is-finished' : '', overdue ? 'is-overdue' : '', b.problems.length ? 'has-problem' : '', place.cutStart ? 'is-cut-start' : '', place.cutEnd ? 'is-cut-end' : ''].filter(Boolean);
+		const cls = ['tasklines-tl-item', b.shape === 'milestone' ? 'is-milestone' : 'is-bar', b.finished ? 'is-finished' : '', overdue ? 'is-overdue' : '', waiting ? 'is-waiting' : '', b.problems.length ? 'has-problem' : '', place.cutStart ? 'is-cut-start' : '', place.cutEnd ? 'is-cut-end' : ''].filter(Boolean);
 		// The words go to screen readers once (aria-label); the tooltip shows them to pointer users,
 		// and the detail line to touch and keyboard users (tap the bar, or focus the task).
 		const item = track.createDiv({ cls: cls.join(' '), attr: { role: 'img', 'aria-label': label } });

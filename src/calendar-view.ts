@@ -8,7 +8,7 @@ import type { IndexStats } from './indexer.ts';
 import { statusKind } from './parser.ts';
 import { formatSummary, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
-import { drawTint, type ViewRow } from './view.ts';
+import { drawTint, drawWaiting, type ViewRow } from './view.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 
 /** Tasks shown in a month cell before a "+N more" button. */
@@ -42,6 +42,8 @@ export interface CalendarInput {
 	pickDate: (current: string | undefined) => Promise<string | undefined>;
 	tasksPluginAvailable: boolean;
 	touch: boolean;
+	/** Words for a task waiting on others, or null. */
+	waiting?: (task: IndexedTask) => string | null;
 	/** Select mode for bulk actions. */
 	selection?: SelectionHooks;
 }
@@ -381,7 +383,8 @@ export class TaskCalendar {
 				input.showMenu(menuBtn, ev, choices);
 			});
 		}
-		const showMeta = (showDate && !!date) || !!(date && !valid) || !!task.recurrence || overdue;
+		const waitingWords = input.waiting?.(task) ?? null;
+		const showMeta = (showDate && !!date) || !!(date && !valid) || !!task.recurrence || overdue || !!waitingWords;
 		if (showMeta) {
 			const meta = chip.createDiv({ cls: 'tasklines-card-meta' });
 			if (date && !valid) meta.createSpan({ cls: 'tasklines-card-due is-overdue', text: `Not a real date: ${date}` });
@@ -390,6 +393,7 @@ export class TaskCalendar {
 				if (overdue) d.createSpan({ cls: 'tasklines-sr-only', text: ' (overdue)' });
 			} else if (overdue) meta.createSpan({ cls: 'tasklines-sr-only', text: '(overdue)' });
 			if (task.recurrence) meta.createSpan({ text: '🔁', attr: { role: 'img', 'aria-label': `Repeats ${task.recurrence}` } });
+			drawWaiting(meta, waitingWords);
 		}
 
 		const tint = input.tint?.(row);
