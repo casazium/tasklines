@@ -17,6 +17,7 @@ Sample tasks for the Task timeline spike: one of each bar rule.
 
 ## Ship
 - [ ] Launch day 📅 2026-12-21 ⛔ signoff,spec
+- [ ] Kickoff call 🛫 2026-12-11 📅 2026-12-11
 - [ ] Start the newsletter 🛫 2026-12-14 ⛔ kickoff
 - [ ] Late on purpose 🛫 2026-11-02 📅 2026-11-27
 - [ ] Backwards dates 🛫 2026-12-12 📅 2026-12-05

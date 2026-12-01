@@ -824,3 +824,44 @@ Ten bugs were planted in `blocked.ts`; nine failed tests. The survivor, a guard 
   - Ticking the outside task in its own note removed it from "Launch day"'s marker without a reload. Ticking "Draft the spec" cleared both tasks waiting on it.
   - There were no console errors in any of the four views.
 - [ ] Phones and Windows: not run yet. There's no new interaction, only a marker and a label, so it can go in the next release's device pass.
+
+## Timeline: changing dates (drag and ⋯ menu)
+
+`tests/timeline-drag.test.ts` (20 tests) covers:
+- which field each end edits;
+- pixels to days (rounding, right to left, nonsense input);
+- drags, clamps, and month, year and leap-day boundaries;
+- picks and their refusals, and the menu for each kind of bar;
+- every drag applied to 11 real line shapes through `editInContent`, checking only the dragged date changes, in the line's own format, and no problem date is created;
+- a property test over 5,000 random drags.
+
+**Planted bugs:** ten were planted in the drag rules. The first run caught eight. One survivor was a redundant menu guard, now removed. The other exposed a real bug: a start and due on the same day show as a diamond, and dragging it earlier moved only the due date, before the start. That's fixed: such a diamond drags like a one-day bar (earlier moves the start, later the due). Tests and a sample line now cover it, and every way of reintroducing the bug fails them.
+
+- [x] **Desktop** (2026-12-01, macOS, Obsidian 1.15.1, real mouse drags over the DevTools protocol, day zoom):
+  - **Handles:** two on each of the 7 open bars, 4 draggable diamonds, none on finished or flagged tasks.
+  - **Drags:**
+    - a due end 3 days later wrote only `📅 2026-12-07`, with "Due date set to 7 Dec." and Undo;
+    - a Dataview start 2 days earlier wrote `[start:: 2026-11-28]`;
+    - a start dragged far past its due stopped on the due day;
+    - Escape wrote nothing, and a drag under half a day wrote nothing;
+    - a diamond moved its one date;
+    - the same-day diamond moved its start when dragged earlier and its due when dragged later.
+  - **Undo:** the notice's Undo, and **Undo last change**, both undid drags. The note ended byte for byte as it started.
+  - **⋯ menu** (with in-page menus for scripting, switched back afterwards):
+    - a bar gets 7 date choices after Edit text…;
+    - a diamond gets 4;
+    - finished, flagged and undated tasks get only Edit text…;
+    - a nudge wrote and undid;
+    - a picker opened on the current date;
+    - a due date before the start was refused ("The due date would be before the start. Nothing was changed.");
+    - a valid pick wrote.
+  - **Arabic:** dragging the due end left moved it later.
+- [x] **Android emulator** (taps):
+  - no drag handles on touch, and a ⋯ on every row;
+  - the bar menu's choices match desktop;
+  - "Due one day later" wrote and the notice's Undo (tapped) restored it;
+  - a diamond's "One week later" wrote `📅 2026-12-28`;
+  - no console errors;
+  - the emulator's vault matches the repo afterwards.
+  - Note for testers: a tap right after another step's notice can land on that notice. Clear notices between steps, and click Undo before the notice's 8 seconds run out.
+- [ ] iPhone and Windows: in the next release's device pass.
