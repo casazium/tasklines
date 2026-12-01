@@ -114,7 +114,7 @@ const PRIORITY_VALUES: Priority[] = ['highest', 'high', 'medium', 'none', 'low',
 
 test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	const r = rng(SEED);
-	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0 };
+	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0, textTailEdited: 0 };
 	// Text edits draw from their own stream, so the other checks see the same lines as before.
 	const rt = rng(SEED ^ 0x7e57);
 	for (let n = 0; n < CASES; n++) {
@@ -200,10 +200,14 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 		// 4b. Text edits: either only the description changes, or a refusal that writes nothing.
 		// Some new texts are plain words; some try to smuggle in fields, block ids or line breaks.
 		const hostile = chance(rt, 0.3);
+		const span = textSpan(raw, task);
+		const plain = Array.from({ length: 1 + Math.floor(rt() * 4) }, () => pick(rt, WORDS)).join(' ');
+		// With tags after the fields, usually keep them, as a user would; sometimes drop them.
 		const newText = hostile
 			? `${pick(rt, WORDS)} ${pick(rt, [...EMOJI_FIELDS, ...DV_FIELDS, ...DONE_EMOJI, '^blk', '\nsecond', '`', '``', '%%', '[['])} ${pick(rt, WORDS)}`
-			: Array.from({ length: 1 + Math.floor(rt() * 4) }, () => pick(rt, WORDS)).join(' ');
-		const span = textSpan(raw, task);
+			: span?.tail && chance(rt, 0.8)
+				? `${plain} ${span.tail}`
+				: plain;
 		if (span) stats.textUnsplit++;
 		const te = editInContent(doc, ref, { kind: 'text', value: newText }, opts);
 		if (!te.ok) {
@@ -224,6 +228,7 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 			assert.deepEqual(strip(p), strip(task), `${label}: fields unchanged by text ${JSON.stringify(newText)} → ${JSON.stringify(outLine)}`);
 			assert.equal(wordsOf(p.text), wordsOf(newText), `${label}: text set → ${JSON.stringify(outLine)}`);
 			assert.equal(outLine.slice(outLine.length - (raw.length - span.end)), raw.slice(span.end), `${label}: bytes after the text kept`);
+			if (span.tail) stats.textTailEdited++;
 			// The format is in the fields compared above; the new text may hold emoji of its own.
 			const head = raw.slice(0, span.start);
 			assert.ok(outLine.startsWith(head) || (head === raw && outLine.startsWith(`${head} `)), `${label}: bytes before the text kept`);

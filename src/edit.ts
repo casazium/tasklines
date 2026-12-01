@@ -164,38 +164,71 @@ function splice(line: string, span: { start: number; end: number }, text: string
 	return before + text + after;
 }
 
+// A whole word that the parser reads as a tag (the same rule as its TAG pattern).
+const TAG_WORD = /^#(?![\d/]+$)[\p{L}\p{N}_/-]+$/u;
+const sameText = (a: string) => a.replace(/[ \t]+/g, ' ').trim();
+const escapeRe = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Where the description can be edited. `tail` is set when tags after the fields belong to it too. */
+export interface TextSpan {
+	start: number;
+	end: number;
+	/** Tags after the task's fields that end the description, e.g. `#shop` in `Buy milk 📅 … #shop`. */
+	tail?: string;
+}
+
+/** Every place in the line, after the checkbox, where these words appear in order with only spaces or tabs between. */
+function spansOf(line: string, words: string[], from: number): Array<{ start: number; end: number }> {
+	const re = new RegExp(words.map(escapeRe).join('[ \\t]+'), 'gu');
+	const out: Array<{ start: number; end: number }> = [];
+	for (re.lastIndex = from; ; ) {
+		const hit = re.exec(line);
+		if (!hit) break;
+		out.push({ start: hit.index, end: hit.index + hit[0].length });
+		// Overlapping copies are candidates too. Step a whole character: a Unicode regex
+		// started inside an emoji's surrogate pair backs up to it and would match it again forever.
+		re.lastIndex = hit.index + ((line.codePointAt(hit.index) ?? 0) > 0xffff ? 2 : 1);
+	}
+	return out;
+}
+
 /**
- * Where the description sits in the line, or null when it can't be edited as one piece: it is
- * split up by task fields (`Buy 📅 2026-01-01 milk`), or appears in more than one place that
- * could be it. Editing never moves text between pieces, so those lines are left to the note.
+ * The one span where putting other text changes the description to that text (followed by
+ * `tail`) and nothing else, or null when there is none or more than one.
  */
-export function textSpan(line: string, task: ParsedTask): { start: number; end: number } | null {
+function onlyFit(line: string, task: ParsedTask, candidates: Array<{ start: number; end: number }>, tail: string): { start: number; end: number } | null {
+	const meta = metadataOf(task);
+	const want = sameText(tail ? `${PROBE} ${tail}` : PROBE);
+	const fits = candidates.filter((span) => {
+		const probe = parseTaskLine(splice(line, span, PROBE));
+		return probe !== null && sameText(probe.text) === want && metadataOf(probe) === meta;
+	});
+	return fits.length === 1 ? (fits[0] ?? null) : null;
+}
+
+/**
+ * Where the description sits in the line, or null when it can't be edited safely. Usually it is
+ * one unbroken run of text. Tags after the fields (`Buy milk 📅 2026-12-01 #shop`) are allowed
+ * too: the text before the fields is what changes, and the tags stay where they are. Any other
+ * split (`Buy 📅 2026-01-01 milk`), or a description that could be in more than one place, is
+ * left to the note: editing never moves text from one place in the line to another.
+ */
+export function textSpan(line: string, task: ParsedTask): TextSpan | null {
 	const head = TASK_HEAD.exec(line);
 	if (!head) return null;
 	const bodyStart = head[0].length;
-	const candidates: Array<{ start: number; end: number }> = [];
-	if (task.text === '') {
-		candidates.push({ start: bodyStart, end: bodyStart });
-	} else {
-		// The parser joins runs of spaces and tabs; match them back as any run.
-		const words = task.text.split(/[ \t]+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-		const re = new RegExp(words.join('[ \\t]+'), 'gu');
-		for (re.lastIndex = bodyStart; ; ) {
-			const hit = re.exec(line);
-			if (!hit) break;
-			candidates.push({ start: hit.index, end: hit.index + hit[0].length });
-			// Overlapping copies are candidates too. Step a whole character: a Unicode regex
-			// started inside an emoji's surrogate pair backs up to it and would match it again forever.
-			re.lastIndex = hit.index + ((line.codePointAt(hit.index) ?? 0) > 0xffff ? 2 : 1);
-		}
+	if (task.text === '') return onlyFit(line, task, [{ start: bodyStart, end: bodyStart }], '');
+	// The parser joins runs of spaces and tabs; match them back as any run.
+	const words = task.text.split(/[ \t]+/);
+	const whole = onlyFit(line, task, spansOf(line, words, bodyStart), '');
+	if (whole) return whole;
+	// Tags at the end of the description that sit after the fields: try the shortest tail first.
+	for (let k = words.length - 1; k >= 1 && TAG_WORD.test(words[k] ?? ''); k--) {
+		const tail = words.slice(k).join(' ');
+		const span = onlyFit(line, task, spansOf(line, words.slice(0, k), bodyStart), tail);
+		if (span) return { ...span, tail };
 	}
-	// A span is the description if putting other text there changes the description and nothing else.
-	const meta = metadataOf(task);
-	const fits = candidates.filter((span) => {
-		const probe = parseTaskLine(splice(line, span, PROBE));
-		return probe !== null && probe.text === PROBE && metadataOf(probe) === meta;
-	});
-	return fits.length === 1 ? (fits[0] ?? null) : null;
+	return null;
 }
 
 /** Why `value` can't become the task's text on this line, in plain words, or null if it can. */
@@ -232,10 +265,17 @@ function setText(line: string, task: ParsedTask, value: string): string {
 	if (!text) throw new Error('The text can’t be empty.');
 	const span = textSpan(line, task);
 	if (!span) throw new Error('This task’s text is split up by its fields, so it can only be edited in the note.');
-	const out = splice(line, span, text);
+	// With tags after the fields, the new text must still end with them; only what comes before changes.
+	let head = text;
+	if (span.tail) {
+		const ending = new RegExp(`(?:^|[ \\t]+)${span.tail.split(' ').map(escapeRe).join('[ \\t]+')}$`, 'u').exec(text);
+		if (!ending) throw new Error(`The tags after this task’s fields (${span.tail}) can only be changed in the note, so keep them at the end of the text.`);
+		head = text.slice(0, ending.index).trimEnd();
+		if (!head) throw new Error(`Keep some text before ${span.tail}.`);
+	}
+	const out = splice(line, span, head);
 	const after = parseTaskLine(out);
-	const same = (a: string) => a.replace(/[ \t]+/g, ' ').trim();
-	if (!after || after.indent !== task.indent || after.marker !== task.marker || metadataOf(after) !== metadataOf(task) || same(after.text) !== same(text)) {
+	if (!after || after.indent !== task.indent || after.marker !== task.marker || metadataOf(after) !== metadataOf(task) || sameText(after.text) !== sameText(text)) {
 		throw new Error('Part of that text would be read as a task field (a date, priority, repeat rule, inline field or block id). Change fields with their own columns, or edit the note.');
 	}
 	return out;
