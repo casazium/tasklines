@@ -948,9 +948,20 @@ Checked on 2026-12-01 in Obsidian 1.15.1 (macOS) on `main` at da616e8, with no c
   - Tab to a task whose bar was off screen scrolled the chart (844 px) so the bar was in view.
 - The note ended byte for byte as it started, and the menu setting was put back.
 
+## Newer review rules and the minimum Obsidian version
+
+Checked on 2026-12-01 before 1.7.0.
+
+- **Minimum version:** every API marked `@since` later than 1.13.0 (the `minAppVersion`) in `obsidian.d.ts` 1.14.4 was matched against `src/`. The only one used is `placeholder` on a settings text area (1.13.1), which is optional and unchanged since 1.6.0; `groupOrder` in `query.ts` is the plugin's own function. Nothing in 1.7.0 needs a newer Obsidian.
+- **Review rules:** `eslint-plugin-obsidianmd` 0.6.0 (the directory's current rules; we had 0.4.0) reported 8 warnings, all fixed, and is now the project's version:
+  - code that used the main window's `document` or `instanceof` where a separate window has its own: F2's focus check, the select bar's focus keeping, and the toolbar's "is the user typing" check;
+  - screen-reader text "(overdue)" and the "then by" label, now "(Overdue)" and "Then by" (sentence case).
+- [x] **Separate window, desktop** (macOS, Obsidian 1.15.1): F2 on a focused task opens Edit task text in that window (on two tasks in turn), and F2 in the search box doesn't. Typing in that window's search while the base was changed from the main window kept focus and the text. Select mode kept focus on the bar's control across a tick. The same checks with the previous build behaved the same: these paths happened to work, so the fixes are for correctness under the rules rather than for a bug anyone saw.
+- **Settings and saved data:** `settings.ts`, `main.ts` and the plugin's saved settings are unchanged since 1.6.0; the only new saved key is a timeline view's `timelineZoom`.
+
 ## Release 1.7.0
 
-Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94), the drag fixes from the second pass (#96) and keeping a Dataview date's time (#97), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
+Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94), the drag fixes from the second pass (#96) keeping a Dataview date's time (#97) and the newer review rules (#99), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
 
 - [x] Build, lint (no warnings) and 3,429 tests. Fuzz at 200,000 cases (seed 7): no failures, 199,191 two-date moves and 809 refused. Seeds 42 and 20261201 also ran clean on the same code (see "Timeline: moving a whole bar").
 - [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):
