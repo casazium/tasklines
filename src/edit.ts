@@ -236,7 +236,7 @@ function setText(line: string, task: ParsedTask, value: string): string {
 	const after = parseTaskLine(out);
 	const same = (a: string) => a.replace(/[ \t]+/g, ' ').trim();
 	if (!after || after.indent !== task.indent || after.marker !== task.marker || metadataOf(after) !== metadataOf(task) || same(after.text) !== same(text)) {
-		throw new Error('Part of that text would be read as a task field (a date, priority, repeat rule or inline field). Change fields with their own columns, or edit the note.');
+		throw new Error('Part of that text would be read as a task field (a date, priority, repeat rule, inline field or block id). Change fields with their own columns, or edit the note.');
 	}
 	return out;
 }

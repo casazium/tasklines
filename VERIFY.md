@@ -653,14 +653,38 @@ Batch: bases redraw after Tasklines turns on, and mixed tab and space nesting (#
 
 ## Editing task text
 
-Unit, fixture and fuzz tests cover the line rules (`tests/text-edit.test.ts`, the text branch in `tests/fuzz.test.ts`). These checks are for the app itself.
+Unit, fixture and fuzz tests cover the line rules (`tests/text-edit.test.ts`, the text branch in `tests/fuzz.test.ts`). These checks are for the app itself. Run on 2026-12-01 on `main` at eea0bb9 (PRs #84 and #85), with Obsidian 1.15.1 and Tasks 8.6.0. Every edit was diffed and then undone, and each vault matched the repo afterwards.
 
-- [ ] **Desktop table:** pointing at a row shows ✎ after the text; Tab from the text link reaches it. It opens "Edit task text" with the text selected. Change `Buy milk 📅 … ⏫` to `Buy oat milk`: only the words change, and the notice reads "Text changed." with **Undo**, which puts the line back exactly.
-- [ ] **Refused as you type:** typing `📅 2026-12-01`, `[due:: 2026-12-01]`, `^id` or clearing the field disables **Save** and shows the reason. Enter does nothing then; Escape closes without writing.
-- [ ] **Split text:** on `- [ ] Buy milk 📅 2026-12-01 #shop` the window opens with the field disabled and says the text can only be edited in the note.
-- [ ] **Board and calendar:** the card ⋯ menu (now "Actions: …" for screen readers) starts with **Edit text…** on the board and ends with it on the calendar. Editing from both works.
-- [ ] **Styles kept:** edit a Dataview line (`[due:: …] (owner:: …)`), a callout task, a numbered-list task, a task with `^block-id` and a recurring task. Only the description changes on each; the file's line endings are unchanged.
-- [ ] **Changed underneath:** open the window, edit the line in the note, then Save: refused with **Open at line**, nothing written.
-- [ ] **Phones (Android, iPhone):** ✎ is always visible in the table and easy to tap; the keyboard's action key says Done and saves; the window isn't hidden by the keyboard.
-- [ ] **Tasks plugin global filter:** with Tasks' global filter set to `#task`, deleting `#task` from the text shows the warning under the field and Save stays enabled; typing it back clears the warning. With no global filter, or Tasks turned off, no warning appears.
-
+- [x] **Desktop table** (macOS, driven over the Chrome DevTools Protocol):
+  - ✎ shows when you point at a row and hides when you move away.
+  - Tab from the text link reaches ✎ ("Edit text: Fix gate"), and focus shows it.
+  - The window, "Edit task text", opens with the text selected.
+  - `Fix gate` → `Fix the gate` changed only those words on `- [ ] Fix gate ⏫ 📅 2026-11-18`. The notice read "Text changed." with **Undo**, which restored Beta.md byte for byte.
+- [x] **Refused as you type:**
+  - `📅 2026-12-01`, `[due:: 2026-12-01]` and an empty field disable **Save** and show the reason. Enter does nothing, and Escape closes without writing.
+  - `^id` is refused only where it would end the line. On `Fix gate ⏫ 📅 …` the fields follow it, so it stays plain text, which matches how Obsidian reads block ids. On `Parent with nested bullet` it is refused.
+  - Found: the message didn't mention block ids. It now does.
+- [x] **Split text:** on `- [/] Draft spec [priority:: high] #spec` the field is disabled, with "This task's text is split up by its fields, so it can only be edited in the note."
+- [x] **Board and calendar:**
+  - The ⋯ menu ("Actions: …") starts with **Edit text…** on the board and ends with it on the calendar.
+  - Edits from both wrote one line each, and Undo restored them. One of them was the callout task `> - [ ] Task inside a callout 📅 2026-11-30`.
+  - Desktop Obsidian uses native macOS menus by default, which page scripts can't reach. The native menu was checked on screen; the test vault was then switched to in-page menus for the scripted clicks and switched back.
+- [x] **Styles kept:** a Dataview line, a task with `^beta-block`, and a recurring task kept every field in place. Through the writer, `1. [ ] Numbered task` kept its marker, and `Cache samples/crlf.md` kept all six CRLF endings with only the target line changed.
+- [x] **Changed underneath:** the line was edited while the window was open. Save was refused with **Open at line**, and the other change was kept.
+- [x] **Tasks plugin global filter:** with the filter set to `#deep` for the test, removing `#deep` from "Grandchild task #deep" shows the warning and Save stays enabled. Typing it back clears the warning. With no filter there's no warning. Tasks' settings file was restored byte for byte.
+- [x] **No console errors** with all three bases open, on desktop and Android.
+- [x] **Android emulator** (API 37, driven through the WebView's debugging socket and `adb input`):
+  - ✎ is always visible: 35 × 26 px, like the card ⋯ buttons.
+  - A real tap opens the window above the keyboard. The keyboard's action key is ✓ (Done); typing with `adb input text` and tapping ✓ saved.
+  - Tapping **Undo** in the notice restored the note.
+  - The refusal, the split-text message, and the board and calendar edits work as on desktop.
+  - Back doesn't close the window on this emulator, but Obsidian's own command palette and the New task window behave the same. The ✕ button closes it.
+  - The emulator's vault was also missing `Cache samples/`, and Obsidian had re-saved `Project tasks.base`. Both were copied from the repo, and the vault now matches it.
+- [x] **iPhone** (iCloud vault, through iPhone Mirroring, full-screen control):
+  - "Reload app without saving" loaded the new build once iCloud had synced it, with no quit needed this time.
+  - ✎ shows on every row. The window opens with the text selected and iOS selection handles.
+  - `Fix the gate` saved with "Text changed." and Undo. A Dataview field in the text disabled Save, showed the reason in red, and Return did nothing.
+  - The board's ⋯ opens a bottom sheet with **Edit text…** first. An edit from there saved and undid.
+  - After syncing back, Alpha.md and Beta.md matched the repo byte for byte.
+  - Not covered: the iPhone's on-screen keyboard (Mirroring types with the Mac keyboard; Android covered it) and the calendar menu on iPhone (the same menu code as the board, checked on the other platforms).
+- Known limit: the notice with **Undo** closes after 8 seconds, as it does for board and calendar moves.
