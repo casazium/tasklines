@@ -5,8 +5,10 @@
 import { Notice, TFile, type App } from 'obsidian';
 import { checkedWrite, FAILURE_TEXT, toggleCompute, type Compute, type TaskTarget, type TasksToggle, type WriteResult } from './checked-write.ts';
 import type { TaskEdit } from './edit.ts';
+import { parseTaskLine, statusKind } from './parser.ts';
 import type { TaskIndex } from './indexer.ts';
 import type { TasklinesSettings } from './settings.ts';
+import { editLabel, toggleLabel, undoFrom, UndoHistory, type UndoEntry, type UndoOutcome, type UndoStep } from './undo-history.ts';
 import { localDate } from './view.ts';
 import { editInContent, insertTaskInContent, replaceLineInContent, type NewTask, type ToggleOptions } from './writeback.ts';
 
@@ -31,6 +33,9 @@ export class TaskWriter {
 		private index: TaskIndex,
 		private settings: TasklinesSettings,
 	) {}
+
+	/** Every change this session, for Undo. Bulk changes are recorded by their caller, as one entry. */
+	readonly history = new UndoHistory();
 
 	/** The Tasks plugin's toggle function, if Tasks is enabled, new enough and allowed. */
 	private tasksToggle(): TasksApi['executeToggleTaskDoneCommand'] | undefined {
@@ -71,7 +76,16 @@ export class TaskWriter {
 	async toggle(target: TaskTarget, expectDone = false): Promise<boolean> {
 		const tasks = this.tasksToggle();
 		const tasksGlobalFilter = tasks ? await this.tasksGlobalFilter() : undefined;
-		return (await this.runDetailed(target, toggleCompute(target, expectDone, tasks, tasksGlobalFilter, this.options()), false)).status === 'written';
+		const r = await this.runDetailed(target, toggleCompute(target, expectDone, tasks, tasksGlobalFilter, this.options()), false);
+		if (r.status !== 'written') return false;
+		// One line back is undoable. Two (a recurring task and its next occurrence) is not: undoing
+		// would leave the new occurrence behind, so that stays a change to make in the note.
+		const written = r.lines[0];
+		if (r.lines.length === 1 && written !== undefined) {
+			const done = ['done', 'cancelled'].includes(statusKind(parseTaskLine(written)?.status ?? ''));
+			this.history.push(toggleLabel(target.raw, done), [{ path: target.path, line: target.line, written, original: target.raw }]);
+		}
+		return true;
 	}
 
 	/** Read once before a batch: today's date and the Tasks global filter. */
@@ -89,9 +103,20 @@ export class TaskWriter {
 		return this.runDetailed(target, (data) => editInContent(data, target, op.edit, opts), true);
 	}
 
-	/** Undo of one batch step, quietly; refuses unless the line is still what the batch wrote. */
-	async restoreQuiet(target: TaskTarget, original: string): Promise<WriteResult> {
-		return this.runDetailed(target, (data) => replaceLineInContent(data, target, original), true);
+	/**
+	 * Undo a change: the latest one, or `entry` (a notice's or the bulk bar's Undo). Each line goes
+	 * back only if it is still exactly what Tasklines wrote; anything else is reported and left as
+	 * it is. Resolves to null when there is nothing to undo, or `entry` was already undone.
+	 */
+	async undo(entry?: UndoEntry, onStep?: () => void): Promise<UndoOutcome | null> {
+		const outcome = await undoFrom(this.history, entry, (step) => this.restoreStep(step), onStep);
+		if (outcome) this.refresh(outcome.paths);
+		return outcome;
+	}
+
+	private restoreStep(s: UndoStep): Promise<WriteResult> {
+		const target = { path: s.path, line: s.line, raw: s.written };
+		return this.runDetailed(target, (data) => replaceLineInContent(data, target, s.original), true);
 	}
 
 	/** Re-index notes after a quiet batch, so views show what is really there. */
@@ -107,24 +132,18 @@ export class TaskWriter {
 		return FAILURE_TEXT[reason] ?? reason;
 	}
 
-	/** Change one field (status, date or priority) of one task. */
+	/** Change one field (status, date, priority or text) of one task. */
 	async edit(target: TaskTarget, edit: TaskEdit): Promise<boolean> {
 		return (await this.editLine(target, edit)) !== null;
 	}
 
-	/** Like edit(), but resolves to the line as written (for undo), or null if nothing changed. */
-	async editLine(target: TaskTarget, edit: TaskEdit): Promise<string | null> {
+	/** Like edit(), but resolves to the change as recorded for Undo, or null if nothing changed. */
+	async editLine(target: TaskTarget, edit: TaskEdit, label = editLabel(edit, target.raw)): Promise<UndoEntry | null> {
 		const opts = this.options();
 		const r = await this.runDetailed(target, (data) => editInContent(data, target, edit, opts), false);
-		return r.status === 'written' ? (r.lines[0] ?? null) : null;
-	}
-
-	/**
-	 * Put a line back as it was (undo of a board move). Only if the line is still exactly what
-	 * the move wrote; otherwise it refuses like any other change.
-	 */
-	async restore(target: TaskTarget, original: string): Promise<boolean> {
-		return this.run(target, (data) => replaceLineInContent(data, target, original));
+		const written = r.status === 'written' ? r.lines[0] : undefined;
+		if (written === undefined) return null;
+		return this.history.push(label, [{ path: target.path, line: target.line, written, original: target.raw }]);
 	}
 
 	/**
@@ -142,7 +161,15 @@ export class TaskWriter {
 		const anchor = last ? { path, line: last.line, raw: last.raw } : null;
 		const opts = this.options();
 		const target = anchor ?? { path, line: -1, raw: '' };
-		return this.run(target, (data) => insertTaskInContent(data, anchor, task, opts));
+		let at = -1;
+		const ok = await this.run(target, (data) => {
+			const r = insertTaskInContent(data, anchor, task, opts);
+			if (r.ok) at = r.line;
+			return r;
+		});
+		// Lines below the new task move down one; recorded changes there follow.
+		if (ok && at >= 0) this.history.shift(path, at - 1, 2);
+		return ok;
 	}
 
 	private async run(target: TaskTarget, compute: Compute): Promise<boolean> {
@@ -155,6 +182,8 @@ export class TaskWriter {
 		const file = found instanceof TFile ? found : null;
 		const note = file && { read: () => this.app.vault.read(file), process: (fn: (data: string) => string) => this.app.vault.process(file, fn) };
 		const result = await checkedWrite(note, target, this.pending, compute);
+		// A recurring completion adds a line: recorded changes below it move down.
+		if (result.status === 'written' && result.lines.length > 1) this.history.shift(target.path, target.line, result.lines.length);
 		if (quiet) return result;
 		if (result.status === 'refused' && file) this.refuse(file, result.message, target.line);
 		else if (result.status === 'missing' || result.status === 'error') new Notice(`Tasklines: ${result.message} Nothing was changed.`);

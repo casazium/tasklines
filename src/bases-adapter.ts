@@ -30,6 +30,7 @@ import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts'
 import { textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { ALL_PATHS, type TaskIndex } from './indexer.ts';
+import { describeUndo, type UndoEntry, type UndoOutcome } from './undo-history.ts';
 import { parseTaskLine } from './parser.ts';
 import type { TaskWriter } from './writer.ts';
 import { COLOR_BY, COLOR_BY_LABELS, normalizeColorBy, tintFor, type Tint } from './tint.ts';
@@ -177,7 +178,8 @@ abstract class TaskViewBase extends BasesView {
 	/** A batch being written. Redraws wait until it ends. */
 	private batch: { cancel: boolean; done: number; total: number } | null = null;
 	private refreshAfterBatch = false;
-	private lastUndo: { label: string; records: UndoRecord[] } | null = null;
+	/** The last bulk change, as recorded in the writer's undo history. */
+	private lastUndo: UndoEntry | null = null;
 	/** The batch's notice, closed when Undo is pressed in the bar so its own Undo isn't left doing nothing. */
 	private undoNotice: Notice | null = null;
 	private dayTimer: number;
@@ -410,7 +412,8 @@ abstract class TaskViewBase extends BasesView {
 			shown: this.shownRows.length,
 			dateField: this.bulkDateField(),
 			busy: this.batch ? { done: this.batch.done, total: this.batch.total } : null,
-			undoLabel: this.lastUndo ? `${this.lastUndo.records.length} ${this.lastUndo.records.length === 1 ? 'task' : 'tasks'}` : null,
+			// Gone once undone, by the bar, its notice or the Undo last change command.
+			undoLabel: this.lastUndo && this.writer.history.has(this.lastUndo) ? `${this.lastUndo.steps.length} ${this.lastUndo.steps.length === 1 ? 'task' : 'tasks'}` : null,
 			compact: Platform.isPhone,
 		});
 	}
@@ -531,7 +534,7 @@ abstract class TaskViewBase extends BasesView {
 			this.writer.refresh(touched);
 			this.selected.clear();
 			this.anchorKey = null;
-			this.lastUndo = records.length ? { label: verb.replace(/:$/, ''), records } : null;
+			this.lastUndo = this.writer.history.push('change', records);
 			this.refreshAfterBatch = false;
 			await this.renderAsync();
 			this.selectionBar.focus();
@@ -558,31 +561,21 @@ abstract class TaskViewBase extends BasesView {
 		const last = this.lastUndo;
 		if (!last || this.batch) return;
 		this.lastUndo = null;
-		const batch = { cancel: false, done: 0, total: last.records.length };
+		const batch = { cancel: false, done: 0, total: last.steps.length };
 		this.batch = batch;
 		this.updateBar();
-		let restored = 0;
-		const failed: string[] = [];
+		let outcome: UndoOutcome | null = null;
 		try {
-			for (const r of [...last.records].reverse()) {
-				const res = await this.writer.restoreQuiet({ path: r.path, line: r.line, raw: r.written }, r.original);
-				if (res.status === 'written') restored++;
-				else if (res.status === 'refused' || res.status === 'missing' || res.status === 'error' || res.status === 'busy') failed.push(res.message);
+			outcome = await this.writer.undo(last, () => {
 				batch.done++;
 				this.updateBar();
-			}
+			});
 		} finally {
 			this.batch = null;
-			this.writer.refresh(last.records.map((r) => r.path));
 			this.refreshAfterBatch = false;
 			await this.renderAsync();
 		}
-		const total = last.records.length;
-		new Notice(
-			`Tasklines: undid ${restored} of ${total} ${total === 1 ? 'change' : 'changes'}.` +
-				(failed.length ? ` ${failed.length} could not be put back: ${[...new Set(failed)].join(' ')}` : ''),
-			10000,
-		);
+		new Notice(`Tasklines: ${describeUndo(outcome)}`, 10000);
 	}
 
 	protected abstract draw(rows: ViewRow[], tasksByPath: Map<string, IndexedTask[]>, today: string): void;
@@ -744,10 +737,10 @@ class TaskBoardView extends TaskViewBase {
 	}
 }
 
-/** Make one edit and offer to put the line back exactly as it was. */
-async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdit, said: string): Promise<boolean> {
-	const written = await writer.editLine({ path: task.path, line: task.line, raw: task.raw }, edit);
-	if (written === null) return false;
+/** Make one edit and offer Undo in the notice (the same change "Undo last change" would undo). */
+async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdit, said: string, label?: string): Promise<boolean> {
+	const entry = await writer.editLine({ path: task.path, line: task.line, raw: task.raw }, edit, label);
+	if (entry === null) return false;
 	const message = new DocumentFragment();
 	message.createSpan({ text: `${said} ` });
 	const undo = message.createEl('button', { text: 'Undo', cls: 'tasklines-notice-btn' });
@@ -755,7 +748,10 @@ async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdi
 	const notice = new Notice(message, 8000);
 	undo.addEventListener('click', () => {
 		notice.hide();
-		void writer.restore({ path: task.path, line: task.line, raw: written }, task.raw);
+		void writer.undo(entry).then((outcome) => {
+			if (!outcome) new Notice('Tasklines: That change was already undone.', 8000);
+			else if (outcome.restored < outcome.total) new Notice(`Tasklines: ${describeUndo(outcome)}`, 8000);
+		});
 	});
 	return true;
 }

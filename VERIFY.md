@@ -698,3 +698,20 @@ Unit, fixture and fuzz tests cover the line rules (`tests/text-edit.test.ts`, th
   - After syncing back, Alpha.md and Beta.md matched the repo byte for byte.
   - Not covered: the iPhone's on-screen keyboard (Mirroring types with the Mac keyboard; Android covered it) and the calendar menu on iPhone (the same menu code as the board, checked on the other platforms).
 - Known limit: the notice with **Undo** closes after 8 seconds, as it does for board and calendar moves.
+
+## Undo last change
+
+`tests/undo-history.test.ts` drives the same pure pieces the writer uses (the history, `undoFrom` and the checked write) over notes in memory:
+- **What it covers:** latest-first order, a notice undoing its own older change, bulk changes, lines moved by a recurring completion or an added task, renamed notes and folders, the 20-change limit and labels.
+- **Refusals:** a line edited or moved since, a deleted note, a change undone twice, and a partly undone bulk change.
+- **Planted bugs:** eight in the history; six failed tests at first and the other two led to new tests. One remaining change (undoing a bulk change front to back) gives the same result, because each step restores only its own line.
+
+- [x] **Desktop** (2026-12-01, macOS, Obsidian 1.15.1, Tasks 8.6.0):
+  - The command palette lists **Tasklines: Undo last change**.
+  - **Table:** a priority change in the table (which has no notice) was undone: "Undid the priority change on “Fix gate”.", with Beta.md byte for byte as before. Ticking `Dataview style` wrote `[completion:: 2026-12-01]`, and the command reopened it exactly.
+  - **Nothing left:** with nothing left, it says "Nothing to undo."
+  - **Edited since:** when the line was edited after Tasklines wrote it, it reports "Couldn't undo the priority change on “Fix gate”: The line has changed since then. Nothing was changed." The edit stays.
+  - **Board:** a move to In progress was undone by the command after its notice had gone. Pressing an old notice's **Undo** after the command had already undone it says "That change was already undone." and writes nothing.
+  - **Bulk:** Lowest set on two tasks (an emoji line and a Dataview line) was undone by the command ("Undid 2 of 2 changes."), and the bar's Undo then turned itself off ("Nothing to undo").
+  - The scripted menu clicks used in-page menus (`nativeMenus` off), which were switched back afterwards.
+- [ ] Phones and Windows: not run. The command is ordinary Obsidian command code with no new interface, and the write path is the checked write already tested on every platform.
