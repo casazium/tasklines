@@ -37,6 +37,19 @@ export type TimelineZoom = (typeof TIMELINE_ZOOMS)[number];
 export const TIMELINE_ZOOM_LABELS: Record<TimelineZoom, string> = { day: 'Days', week: 'Weeks', month: 'Months' };
 /** Pixels per day at each zoom. */
 export const DAY_WIDTH: Record<TimelineZoom, number> = { day: 28, week: 10, month: 3 };
+
+/** The task name column: a share of the view's width, between a phone's width and a desktop's. */
+export const NAME_COLUMN = { min: 120, max: 260, share: 0.3 } as const;
+
+/**
+ * How wide the task name column is, in px, for a view `viewWidth` px wide: 120 on a phone or a
+ * narrow pane, up to 260 on a tablet or desktop, so names aren't cut short where there's room and
+ * the chart keeps most of a narrow view. A view not laid out yet (0 wide) gets the narrow column.
+ */
+export function nameColumnWidth(viewWidth: number): number {
+	if (!Number.isFinite(viewWidth) || viewWidth <= 0) return NAME_COLUMN.min;
+	return Math.round(Math.min(NAME_COLUMN.max, Math.max(NAME_COLUMN.min, viewWidth * NAME_COLUMN.share)));
+}
 /** The longest span drawn; beyond it bars are clipped at the edge, so a stray year-3000 date can't build a mile-wide chart. */
 export const MAX_DAYS = 3 * 366;
 
