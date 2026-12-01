@@ -3,28 +3,16 @@
 // pure functions in writeback.ts and edit.ts; this file adds Obsidian I/O and notices.
 
 import { Notice, TFile, type App } from 'obsidian';
+import { checkedWrite, FAILURE_TEXT, toggleCompute, type Compute, type TaskTarget, type TasksToggle, type WriteResult } from './checked-write.ts';
 import type { TaskEdit } from './edit.ts';
 import type { TaskIndex } from './indexer.ts';
 import type { TasklinesSettings } from './settings.ts';
 import { localDate } from './view.ts';
-import { editInContent, insertTaskInContent, replaceLineInContent, toggleInContent, type NewTask, type ToggleOptions } from './writeback.ts';
+import { editInContent, insertTaskInContent, replaceLineInContent, type NewTask, type ToggleOptions } from './writeback.ts';
 
-export interface TaskTarget {
-	path: string;
-	line: number;
-	raw: string;
-}
+export type { TaskTarget, WriteResult } from './checked-write.ts';
 
-type TasksApi = { executeToggleTaskDoneCommand?: (line: string, path: string) => string };
-type Failure = { ok: false; reason: string; detail: string };
-type Computed = { ok: true; content: string; changed?: boolean; newLine?: string; newLines?: string[] } | Failure;
-
-/** What one write did. `lines` are the lines now in place of the target (two for a recurring completion). */
-export type WriteResult =
-	| { status: 'written'; lines: string[] }
-	| { status: 'unchanged' }
-	| { status: 'refused'; reason: string; message: string }
-	| { status: 'busy' | 'missing' | 'error'; message: string };
+type TasksApi = { executeToggleTaskDoneCommand?: TasksToggle };
 
 /** Settings read once per batch, so each task in it does not re-read them. */
 export interface BatchContext {
@@ -34,22 +22,6 @@ export interface BatchContext {
 
 /** One step of a batch: an edit, or the checkbox's toggle (which must end done). */
 export type BatchOp = { kind: 'edit'; edit: TaskEdit } | { kind: 'toggle' };
-
-const FAILURE_TEXT: Record<string, string> = {
-	'line-missing': 'The task is no longer in the note.',
-	'line-changed': 'The task line changed since the view was drawn.',
-	'not-a-task': 'That line is no longer a task.',
-	'recurring-needs-tasks': 'Completing a recurring task needs the Tasks plugin (7.2.0 or later), so the next occurrence is created. Open the note to complete it there.',
-	'bad-external-output': 'The Tasks plugin returned an unexpected result.',
-	'recurring-outside-global-filter':
-		'This recurring task does not contain your Tasks global filter, so the Tasks plugin would complete it without creating the next occurrence. Add the filter to the line, or complete it in the note.',
-	'not-completed': 'The Tasks plugin would move this task to a status other than done (it follows your Tasks status cycle). Complete it in the note instead.',
-	'invalid-edit': 'That change could not be made safely on this line (it has repeated or ambiguous fields). Make it in the note instead.',
-	'tasks-localized-dates':
-		"The Tasks plugin would write this recurring task's dates in your language's digits, which can't be read back as dates. To complete it, switch Obsidian to a language that uses 0-9, or edit the line by hand.",
-	'tasks-format-mismatch':
-		'The Tasks plugin is set to a different task format than this line uses (emoji or Dataview), so it cannot create the next occurrence. Change the format in the Tasks settings, or complete it in the note.',
-};
 
 export class TaskWriter {
 	private pending = new Set<string>();
@@ -99,22 +71,7 @@ export class TaskWriter {
 	async toggle(target: TaskTarget, expectDone = false): Promise<boolean> {
 		const tasks = this.tasksToggle();
 		const tasksGlobalFilter = tasks ? await this.tasksGlobalFilter() : undefined;
-		return (await this.runDetailed(target, this.toggleCompute(target, expectDone, tasksGlobalFilter, this.options()), false)).status === 'written';
-	}
-
-	private toggleCompute(target: TaskTarget, expectDone: boolean, tasksGlobalFilter: string | undefined, base: ToggleOptions) {
-		const tasks = this.tasksToggle();
-		const opts: ToggleOptions = { ...base, expectDone };
-		const withTasks: ToggleOptions = { ...opts, tasksGlobalFilter, external: tasks ? (line) => tasks(line, target.path) : undefined };
-		return (data: string, precheck: boolean): Computed => {
-			// The precheck runs without the Tasks plugin so it has no side effects; a recurring
-			// task is only refused there if Tasks is not available to handle it.
-			if (precheck) {
-				const r = toggleInContent(data, target, opts);
-				return !r.ok && r.reason === 'recurring-needs-tasks' && tasks ? { ok: true, content: data } : r;
-			}
-			return toggleInContent(data, target, withTasks);
-		};
+		return (await this.runDetailed(target, toggleCompute(target, expectDone, tasks, tasksGlobalFilter, this.options()), false)).status === 'written';
 	}
 
 	/** Read once before a batch: today's date and the Tasks global filter. */
@@ -128,7 +85,7 @@ export class TaskWriter {
 	 */
 	async applyStep(target: TaskTarget, op: BatchOp, ctx: BatchContext): Promise<WriteResult> {
 		const opts: ToggleOptions = { ...this.options(), today: ctx.today };
-		if (op.kind === 'toggle') return this.runDetailed(target, this.toggleCompute(target, true, ctx.tasksGlobalFilter, opts), true);
+		if (op.kind === 'toggle') return this.runDetailed(target, toggleCompute(target, true, this.tasksToggle(), ctx.tasksGlobalFilter, opts), true);
 		return this.runDetailed(target, (data) => editInContent(data, target, op.edit, opts), true);
 	}
 
@@ -188,56 +145,25 @@ export class TaskWriter {
 		return this.run(target, (data) => insertTaskInContent(data, anchor, task, opts));
 	}
 
-	private async run(target: TaskTarget, compute: (data: string, precheck: boolean) => Computed): Promise<boolean> {
+	private async run(target: TaskTarget, compute: Compute): Promise<boolean> {
 		return (await this.runDetailed(target, compute, false)).status === 'written';
 	}
 
-	/** One checked write. Quiet: no notices and no re-index; the caller reports. */
-	private async runDetailed(target: TaskTarget, compute: (data: string, precheck: boolean) => Computed, quiet: boolean): Promise<WriteResult> {
-		const key = `${target.path}:${target.line}`;
-		if (this.pending.has(key)) return { status: 'busy', message: 'Another change to this task was still being written.' };
-		const file = this.app.vault.getAbstractFileByPath(target.path);
-		if (!(file instanceof TFile)) {
-			const message = 'The note was moved or deleted.';
-			if (!quiet) new Notice(`Tasklines: ${message} Nothing was changed.`);
-			return { status: 'missing', message };
-		}
-		this.pending.add(key);
-		const refused = (f: Failure): WriteResult => {
-			if (!quiet) this.refuse(file, f, target.line);
-			return { status: 'refused', reason: f.reason, message: FAILURE_TEXT[f.reason] ?? f.detail };
-		};
-		try {
-			// Check first without writing, so a refusal never touches the file or its mtime.
-			const pre = compute(await this.app.vault.read(file), true);
-			if (!pre.ok) return refused(pre);
-			if (pre.changed === false) return { status: 'unchanged' };
-
-			// Re-verify inside the atomic write: the file may have changed since the read.
-			let outcome: Computed | null = null;
-			await this.app.vault.process(file, (data) => {
-				const r = compute(data, false);
-				outcome = r;
-				return r.ok ? r.content : data;
-			});
-			const result = outcome as Computed | null;
-			if (!result) return { status: 'unchanged' };
-			if (!result.ok) return refused(result);
-			if (result.changed === false) return { status: 'unchanged' };
-			return { status: 'written', lines: result.newLines ?? (result.newLine !== undefined ? [result.newLine] : []) };
-		} catch (err) {
-			console.error('Tasklines: write failed', err);
-			const message = 'Could not write the change.';
-			if (!quiet) new Notice(`Tasklines: ${message} Nothing was changed.`);
-			return { status: 'error', message };
-		} finally {
-			this.pending.delete(key);
-		}
+	/** One checked write (see checked-write.ts). Quiet: no notices and no re-index; the caller reports. */
+	private async runDetailed(target: TaskTarget, compute: Compute, quiet: boolean): Promise<WriteResult> {
+		const found = this.app.vault.getAbstractFileByPath(target.path);
+		const file = found instanceof TFile ? found : null;
+		const note = file && { read: () => this.app.vault.read(file), process: (fn: (data: string) => string) => this.app.vault.process(file, fn) };
+		const result = await checkedWrite(note, target, this.pending, compute);
+		if (quiet) return result;
+		if (result.status === 'refused' && file) this.refuse(file, result.message, target.line);
+		else if (result.status === 'missing' || result.status === 'error') new Notice(`Tasklines: ${result.message} Nothing was changed.`);
+		return result;
 	}
 
-	private refuse(file: TFile, result: Failure, line: number): false {
+	private refuse(file: TFile, text: string, line: number): false {
 		const message = new DocumentFragment();
-		message.createDiv({ text: `Tasklines: ${FAILURE_TEXT[result.reason] ?? result.detail} Nothing was changed.` });
+		message.createDiv({ text: `Tasklines: ${text} Nothing was changed.` });
 		// Offer the editor, where the Tasks plugin's own handling runs, one click away.
 		if (line >= 0) {
 			const open = message.createEl('button', { text: 'Open at line', cls: 'mod-cta tasklines-notice-btn' });
