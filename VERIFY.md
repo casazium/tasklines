@@ -715,3 +715,21 @@ Unit, fixture and fuzz tests cover the line rules (`tests/text-edit.test.ts`, th
   - **Bulk:** Lowest set on two tasks (an emoji line and a Dataview line) was undone by the command ("Undid 2 of 2 changes."), and the bar's Undo then turned itself off ("Nothing to undo").
   - The scripted menu clicks used in-page menus (`nativeMenus` off), which were switched back afterwards.
 - [ ] Phones and Windows: not run. The command is ordinary Obsidian command code with no new interface, and the write path is the checked write already tested on every platform.
+
+## Release 1.6.0
+
+Batch: editing task text (#84), tests for the checked write (#85), the platform pass for text editing with the block-id message fix (#86), editing text when tags follow the fields (#88), and the **Undo last change** command (#89). The full pass ran on 2026-12-01: first on `main` at 6e4d6d8, then again for #88 and #89 on `main` at 2563511, plus this release commit (version and the test vault's manifest only):
+
+- [x] Build, lint (no warnings), 3,152 tests, and fuzz at 200,000 cases (seed 7) on the final `main`. The first run, at 6e4d6d8, had 3,097 tests and 112,984 text edits.
+- [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):
+  - **Editing task text:** the section below covers the list, the board and the calendar, with no console errors.
+  - **Redraw:** with Tasklines off, `Project tasks.base` shows "Unknown view type: tasklines"; turning it back on redraws the 14 tasks. The embedded base in `Manual tests/Other languages.md` does the same (7 tasks), a few seconds later.
+  - **Arabic and right-to-left:** with Obsidian in Arabic, ✎ sits at the end of the text (on its left), the edit field runs right to left, and editing `مراجعة التقرير` kept its `📅 2026-11-30 ⏫`. Undo restored the note byte for byte. Obsidian was switched back to its original language afterwards.
+- [x] Windows (hypatia over Tailscale, Obsidian 1.15.1, Tasks 8.6.0, separate profile, driven over SSH and the DevTools protocol), with a CRLF copy of Beta.md:
+  - Text edits on four lines changed only their own line: an emoji task, a Dataview task, a block-id task and a recurring task.
+  - Every write kept all 15 CRLF endings, with no bare LF, and the file still ends in CRLF. Undo restored the file byte for byte each time.
+  - A date typed into the text was refused, and there were no console errors.
+  - Cleanup: Obsidian was stopped and the test folder removed. The real `obsidian.json` wasn't touched (last written 20 Nov).
+  - Note for testers: the first scripted edit after starting Obsidian headless typed into nothing, because the window didn't have focus yet. Nothing was written, and retrying worked.
+- [x] Android emulator and iPhone: see "Editing task text" above.
+- [x] #88 and #89: desktop checks in their own sections above ("Tags after the fields", "Undo last change"). Neither changes the interface beyond the new command, and the write path is unchanged, so the phone and Windows results above still apply.
