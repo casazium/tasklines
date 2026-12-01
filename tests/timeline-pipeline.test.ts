@@ -2,7 +2,7 @@
 // paging, placement, axis, labels, summary) over random task sets, checking the promises it makes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, groupSpan, MAX_DAYS, monthNames, placeBar, timelineRange, timelineSummary, TIMELINE_ZOOMS, treeOrder, type Bar } from '../src/timeline.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, groupSpan, labelWidth, MAX_DAYS, monthNames, placeBar, timelineRange, timelineSummary, TIMELINE_ZOOMS, treeOrder, type Bar } from '../src/timeline.ts';
 import { limitRows, ROW_PAGE } from '../src/timeline-view.ts';
 import { addDays, daysBetween } from '../src/query.ts';
 import { isRealDate } from '../src/calendar.ts';
@@ -112,7 +112,12 @@ test('axis ticks in many languages and zooms: in range, in order, labelled, mont
 				for (let i = 0; i < ticks.length; i++) {
 					const t = ticks[i];
 					assert.ok(t && t.offset >= 0 && t.offset <= total, `${locale} ${zoom}`);
-					assert.ok(t.label.length > 0 && !t.label.includes('undefined'));
+					assert.ok(!t.label.includes('undefined'));
+					// A label is blank only when the one before it reaches over its place; no two shown labels overlap.
+					const shown = ticks.slice(0, i).filter((x) => x.label !== '').at(-1);
+					const reach = shown ? shown.offset * DAY_WIDTH[zoom] + labelWidth(shown.label) : -1;
+					if (t.label === '') assert.ok(reach > t.offset * DAY_WIDTH[zoom], `${locale} ${zoom}: blank but not covered`);
+					else assert.ok(reach <= t.offset * DAY_WIDTH[zoom], `${locale} ${zoom}: "${shown?.label}" runs into "${t.label}"`);
 					assert.equal(t.date, addDays(from, t.offset));
 					if (i > 0) assert.ok(t.offset > (ticks[i - 1]?.offset ?? -1), 'strictly increasing');
 				}

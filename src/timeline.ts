@@ -144,16 +144,45 @@ export function axisTicks(range: { from: string; to: string }, zoom: TimelineZoo
 	}
 	// Label the start of the range too, unless a regular label follows too closely to read.
 	const first = out[0];
-	if (zoom !== 'day' && (!first || first.offset >= LEAD_GAP[zoom]) && !(first && first.offset === 0)) {
+	if (zoom !== 'day' && !(first && first.offset === 0)) {
 		const [y, m, d] = range.from.split('-').map(Number) as [number, number, number];
 		const name = months[m - 1] ?? '';
-		out.unshift({ date: range.from, offset: 0, label: zoom === 'month' ? `${name} ${y}` : `${name} ${d}`, major: false });
+		const label = zoom === 'month' ? `${name} ${y}` : `${name} ${d}`;
+		// It must fit before the next label, by days and by width.
+		if (!first || (first.offset >= LEAD_GAP[zoom] && first.offset * DAY_WIDTH[zoom] >= labelWidth(label))) out.unshift({ date: range.from, offset: 0, label, major: false });
 	}
 	// The first month label always says the year, whichever it is.
 	const head = out[0];
 	if (zoom === 'month' && head && !/\d{4}/.test(head.label)) head.label = `${head.label} ${head.date.slice(0, 4)}`;
+	// A label wider than the gap to the next one (a month name at day zoom, "Dec 1" in a day's
+	// width; a long month name at week zoom) would run into it: blank the labels it covers. The
+	// ticks stay, so the day lines are still drawn.
+	let coveredTo = -1;
+	for (const t of out) {
+		if (t.offset * DAY_WIDTH[zoom] < coveredTo) {
+			t.label = '';
+			continue;
+		}
+		coveredTo = t.offset * DAY_WIDTH[zoom] + labelWidth(t.label);
+	}
 	return out;
 }
+
+/**
+ * About how wide an axis label draws, in px, with its padding: generous, so a label is blanked
+ * rather than overlapped. Wide (CJK) characters count double.
+ */
+export function labelWidth(label: string): number {
+	let w = TICK_PAD;
+	for (const ch of label) {
+		const c = ch.codePointAt(0) ?? 0;
+		// Measured in Obsidian at the axis's font size (2026-12-01): Latin and Cyrillic letters and
+		// digits up to about 7.4 px, Arabic and Hebrew about 5.5, CJK about 12, a space about 3.
+		w += c === 0x20 ? 3.5 : c >= 0x2e80 ? 13 : c >= 0x0590 && c <= 0x08ff ? 6 : 7.5;
+	}
+	return w;
+}
+const TICK_PAD = 4 + 2; // the tick's padding and border, and a small gap before the next label
 
 const FIELD_WORDS: Record<DateKey, string> = { start: 'starts', scheduled: 'scheduled', due: 'due', done: 'done', cancelled: 'cancelled' };
 
