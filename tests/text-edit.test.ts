@@ -56,6 +56,7 @@ const CHANGES: Array<[string, string, string, string]> = [
 	['text that is only an emoji', '- [ ] 🚀', '🛬', '- [ ] 🛬'],
 	['unicode', '- [ ] Café 日本語 🚀', 'Thé', '- [ ] Thé'],
 	['an unclosed backtick is plain text', '- [ ] A 📅 2026-01-01', 'B `', '- [ ] B ` 📅 2026-01-01'],
+	['^id before the fields is plain text, not a block id', '- [ ] A 📅 2026-01-01', 'B ^id', '- [ ] B ^id 📅 2026-01-01'],
 	['a bare repeat emoji is plain text', '- [ ] A ⏫', 'B 🔁', '- [ ] B 🔁 ⏫'],
 	['trailing spaces kept', '- [ ] A 📅 2026-01-01  ', 'B', '- [ ] B 📅 2026-01-01  '],
 ];
@@ -109,7 +110,7 @@ const REFUSALS: Array<[string, string, string, RegExp]> = [
 	['a repeat rule', '- [ ] A', 'B 🔁 every day', /task field/],
 	['a Dataview field', '- [ ] A', 'B [due:: 2026-02-02]', /task field/],
 	['any inline field', '- [ ] A', 'B (owner:: me)', /task field/],
-	['a block id', '- [ ] A', 'B ^newid', /task field/],
+	['a block id', '- [ ] A', 'B ^newid', /block id/],
 	['a second due date on a dated line', '- [ ] A 📅 2026-01-01', 'B 📅 2026-02-02', /task field/],
 	['text that starts a repeat rule', '- [ ] A ⏫', 'B 🔁 every', /task field/],
 	['a task id', '- [ ] A', 'B 🆔 x1', /task field/],
