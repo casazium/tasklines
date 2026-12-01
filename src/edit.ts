@@ -208,6 +208,23 @@ export function textEditProblem(line: string, task: ParsedTask, value: string): 
 	}
 }
 
+/**
+ * A warning (not a refusal) for a text edit that takes the Tasks plugin's global filter off the
+ * line: the task would then drop out of Tasks' own queries, and Tasks would stop treating it as a
+ * task. Matched as Tasklines does elsewhere, as plain text anywhere on the line. Null if the edit
+ * keeps the filter, the line never had it, there is no filter, or the edit would be refused anyway.
+ */
+export function textEditWarning(line: string, task: ParsedTask, value: string, globalFilter: string | undefined): string | null {
+	if (!globalFilter || !line.includes(globalFilter)) return null;
+	let out: string;
+	try {
+		out = setText(line, task, value);
+	} catch {
+		return null;
+	}
+	return out.includes(globalFilter) ? null : `Without ${globalFilter}, the Tasks plugin will no longer treat this line as a task, so it will leave Tasks' queries.`;
+}
+
 /** Replace the description, keeping every field, tag position outside it, and byte around it. */
 function setText(line: string, task: ParsedTask, value: string): string {
 	if (/[\r\n]/.test(value)) throw new Error('The text must be one line.');

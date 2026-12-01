@@ -27,7 +27,7 @@ import { TaskCalendar } from './calendar-view.ts';
 import { copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
 import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
-import { textEditProblem, type TaskEdit } from './edit.ts';
+import { textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { ALL_PATHS, type TaskIndex } from './indexer.ts';
 import { parseTaskLine } from './parser.ts';
@@ -618,7 +618,9 @@ abstract class TaskViewBase extends BasesView {
 
 	/** Ask for new text for a task, check it against the line, and write it with an Undo. */
 	protected editText(task: IndexedTask): void {
-		new TextEditModal(this.app, task, (value) => void editWithUndo(this.writer, task, { kind: 'text', value }, 'Text changed.')).open();
+		void this.writer.tasksGlobalFilter().then((filter) => {
+			new TextEditModal(this.app, task, filter, (value) => void editWithUndo(this.writer, task, { kind: 'text', value }, 'Text changed.')).open();
+		});
 	}
 
 	protected openTask(path: string, line: number, newTab: boolean): void {
@@ -828,11 +830,13 @@ class TaskCalendarView extends TaskViewBase {
  */
 class TextEditModal extends Modal {
 	private task: IndexedTask;
+	private globalFilter: string | undefined;
 	private done: (text: string) => void;
 
-	constructor(app: Plugin['app'], task: IndexedTask, done: (text: string) => void) {
+	constructor(app: Plugin['app'], task: IndexedTask, globalFilter: string | undefined, done: (text: string) => void) {
 		super(app);
 		this.task = task;
+		this.globalFilter = globalFilter;
 		this.done = done;
 	}
 
@@ -842,6 +846,8 @@ class TextEditModal extends Modal {
 		const input = this.contentEl.createEl('input', { type: 'text', cls: 'tasklines-text-edit', attr: { 'aria-label': 'Task text', enterkeyhint: 'done' } });
 		input.value = this.task.text;
 		const error = this.contentEl.createDiv({ cls: 'tasklines-date-error', attr: { role: 'alert' } });
+		// Saving is still allowed: dropping the filter may be what the user wants.
+		const warning = this.contentEl.createDiv({ cls: 'tasklines-text-warning', attr: { role: 'status' } });
 		this.contentEl.createDiv({ cls: 'setting-item-description', text: 'Dates, priority and other fields stay as they are.' });
 		const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
 		const save = buttons.createEl('button', { text: 'Save', cls: 'mod-cta' });
@@ -853,6 +859,7 @@ class TextEditModal extends Modal {
 			const why = blocked ?? problem();
 			save.disabled = why !== null;
 			error.setText(why ?? '');
+			warning.setText(!why && parsed ? (textEditWarning(this.task.raw, parsed, input.value, this.globalFilter) ?? '') : '');
 		};
 		const commit = () => {
 			if (blocked ?? problem()) return check();

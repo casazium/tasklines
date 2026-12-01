@@ -662,5 +662,5 @@ Unit, fixture and fuzz tests cover the line rules (`tests/text-edit.test.ts`, th
 - [ ] **Styles kept:** edit a Dataview line (`[due:: …] (owner:: …)`), a callout task, a numbered-list task, a task with `^block-id` and a recurring task. Only the description changes on each; the file's line endings are unchanged.
 - [ ] **Changed underneath:** open the window, edit the line in the note, then Save: refused with **Open at line**, nothing written.
 - [ ] **Phones (Android, iPhone):** ✎ is always visible in the table and easy to tap; the keyboard's action key says Done and saves; the window isn't hidden by the keyboard.
-- [ ] **Tasks plugin global filter:** removing the filter tag (e.g. `#task`) from the text is allowed, and the task then leaves Tasks' own queries. Check that this is clear enough, or whether the window should warn.
+- [ ] **Tasks plugin global filter:** with Tasks' global filter set to `#task`, deleting `#task` from the text shows the warning under the field and Save stays enabled; typing it back clears the warning. With no global filter, or Tasks turned off, no warning appears.
 

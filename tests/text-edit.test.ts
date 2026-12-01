@@ -3,7 +3,7 @@
 // whose description can't be found as one piece is refused rather than guessed at.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEdit, textEditProblem, textSpan, type EditOptions } from '../src/edit.ts';
+import { applyEdit, textEditProblem, textEditWarning, textSpan, type EditOptions } from '../src/edit.ts';
 import { parseTaskLine, type ParsedTask } from '../src/parser.ts';
 import { editInContent, splitLines } from '../src/writeback.ts';
 import { fixtureLines } from './fixture-lines.ts';
@@ -186,3 +186,33 @@ for (const f of fixtureLines) {
 test('text edit: most fixtures are editable (guards against refusing everything)', () => {
 	assert.ok(accepted > refused * 4, `accepted ${accepted}, refused ${refused}`);
 });
+
+// ---- The Tasks global filter: a warning when an edit takes it off the line, never a refusal ----
+
+const WARNINGS: Array<[string, string, string, string | undefined, boolean]> = [
+	['removing the filter warns', '- [ ] #task Buy milk 📅 2026-01-01', 'Buy milk', '#task', true],
+	['removing it from the end of the text warns', '- [ ] Buy milk #task ⏫', 'Buy milk', '#task', true],
+	['keeping the filter is fine', '- [ ] #task Buy milk', '#task Buy bread', '#task', false],
+	['moving the filter within the text is fine', '- [ ] #task Buy milk', 'Buy bread #task', '#task', false],
+	['adding the filter is fine', '- [ ] Buy milk', '#task Buy milk', '#task', false],
+	['a line without the filter never warns', '- [ ] Buy milk', 'Buy bread', '#task', false],
+	['no filter set', '- [ ] #task Buy milk', 'Buy milk', undefined, false],
+	['an empty filter', '- [ ] #task Buy milk', 'Buy milk', '', false],
+	['filter outside the text stays', '- [ ] Buy milk [tag:: #task]', 'Buy bread', '#task', false],
+	['an edit that would be refused anyway', '- [ ] #task Buy milk', 'B 📅 2026-02-02', '#task', false],
+	['a longer tag containing the filter still counts as the filter (Tasks matches text)', '- [ ] #tasks Buy', 'Buy', '#task', true],
+];
+
+for (const [name, line, value, filter, warns] of WARNINGS) {
+	test(`global filter: ${name}`, () => {
+		const task = parse(line);
+		const w = textEditWarning(line, task, value, filter);
+		if (warns) assert.match(w ?? '', new RegExp(`Without ${filter}`));
+		else assert.equal(w, null);
+		// A warning never blocks the edit.
+		if (warns) {
+			assert.equal(textEditProblem(line, task, value), null);
+			assert.ok(!applyEdit(line, task, { kind: 'text', value }, OPTS).includes(filter ?? '\0'));
+		}
+	});
+}
