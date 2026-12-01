@@ -43,6 +43,7 @@ npm run bench   # index/query timing on a synthetic vault
 | `src/bulk.ts`, `src/selection-bar.ts` | Bulk actions: planning, write order and reports (pure), select mode and the action bar |
 | `src/dataview-migrate.ts`, `src/migrate-command.ts` | Dataview TASK → .base |
 | `src/folder-base.ts`, `src/folder-base-command.ts` | New task base for a folder: the file (pure), the command and folder menu item |
+| `src/undo-history.ts` | The session's undo history, its labels and undoing through the checked write (pure) |
 | `src/debug-info.ts`, `src/debug-command.ts` | Copy debug info: the text (pure, no note content), the command |
 
 ## Releasing

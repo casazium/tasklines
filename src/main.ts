@@ -5,6 +5,7 @@ import { registerDebugCommand } from './debug-command.ts';
 import { registerFolderBaseCommand } from './folder-base-command.ts';
 import { registerMigrateCommand } from './migrate-command.ts';
 import { applyStatusSetting, DEFAULT_SETTINGS, excludedFolders, TasklinesSettingTab, type TasklinesSettings } from './settings.ts';
+import { describeUndo } from './undo-history.ts';
 import { TaskWriter } from './writer.ts';
 
 export default class TasklinesPlugin extends Plugin {
@@ -32,7 +33,22 @@ export default class TasklinesPlugin extends Plugin {
 		const drop = (file: TAbstractFile, oldPath?: string) => this.index.invalidate(file, oldPath);
 		this.registerEvent(this.app.metadataCache.on('changed', (f) => drop(f)));
 		this.registerEvent(this.app.vault.on('delete', (f) => drop(f)));
-		this.registerEvent(this.app.vault.on('rename', (f, oldPath) => drop(f, oldPath)));
+		this.registerEvent(
+			this.app.vault.on('rename', (f, oldPath) => {
+				drop(f, oldPath);
+				writer.history.rename(oldPath, f.path);
+			}),
+		);
+
+		// Undo from anywhere, with a hotkey of the user's choosing: the notice's Undo button closes
+		// after a few seconds, which keyboard and screen-reader users can't always reach in time.
+		this.addCommand({
+			id: 'undo-last-change',
+			name: 'Undo last change',
+			callback: () => {
+				void writer.undo().then((outcome) => new Notice(`Tasklines: ${describeUndo(outcome)}`, 8000));
+			},
+		});
 
 		registerMigrateCommand(this);
 		registerFolderBaseCommand(this);
