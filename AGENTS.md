@@ -9,13 +9,14 @@ npm ci
 npm run build   # tsc (src + tests + bench) and esbuild → main.js
 npm test        # node --test, needs Node 22.18+ (imports .ts directly)
 npm run lint    # eslint with eslint-plugin-obsidianmd
+npm run coverage # tests with a line and branch coverage report for src/
 npm run bench   # index/query timing on a synthetic vault
 ```
 
 ## Rules that must hold
 
 - **Only one module calls the Bases API:** `src/bases-adapter.ts`. Other modules may import Obsidian *types* only (except `writer.ts`, `settings.ts`, `add-task-modal.ts`, `migrate-command.ts`, `folder-base-command.ts`, `debug-command.ts` and `main.ts`, which use non-Bases runtime APIs).
-- **Notes change only through `Vault.process`, one line at a time.** `src/writeback.ts` and `src/edit.ts` are pure functions that compute the new content. They refuse rather than guess when the line no longer matches what was indexed. `src/writer.ts` does a precheck read and then re-verifies inside `Vault.process`. Adding a task inserts exactly one line.
+- **Notes change only through `Vault.process`, one line at a time.** `src/writeback.ts` and `src/edit.ts` are pure functions that compute the new content. They refuse rather than guess when the line no longer matches what was indexed. `src/checked-write.ts` does a precheck read and then re-verifies inside `Vault.process` (`src/writer.ts` gives it the note and shows notices); `tests/checked-write.test.ts` covers it. Adding a task inserts exactly one line.
 - **Keep each line's format.** Edits use the style the line already has (Tasks emoji or Dataview fields). Never convert a line between formats. Never touch text inside inline code.
 - **Parser fixtures are the test oracle.** Add a case to `tests/fixtures/task-lines.json` for every parsing bug. When the bug came from a GitHub issue, end the case's name with the issue number (e.g. `"dates in a callout (#81)"`) so the reason for the case stays findable. Every fixture is automatically run through the byte-safety, toggle and edit suites.
 - **Obsidian's real metadata cache is the oracle for note structure.** `tests/fixtures/obsidian-cache.json` holds what Obsidian reported for the notes in `test-vault/Cache samples/`. When a bug depends on how Obsidian reads lists, headings or code blocks, add a sample note and recapture (steps in `tests/fixtures/README.md`). `tests/fake-vault.ts` is only an approximation. Task lines in those notes also run through the toggle and edit suites, and are written back in place within their whole note.
@@ -38,7 +39,7 @@ npm run bench   # index/query timing on a synthetic vault
 | `src/view.ts`, `src/virtual-list.ts`, `src/toolbar.ts` | Rendering |
 | `src/board.ts`, `src/board-view.ts` | Task board: columns and moves (pure), cards and drag and drop |
 | `src/calendar.ts`, `src/calendar-view.ts` | Task calendar: month grid, agenda and date moves (pure), rendering |
-| `src/edit.ts`, `src/writeback.ts`, `src/writer.ts` | Editing and writing back |
+| `src/edit.ts`, `src/writeback.ts`, `src/checked-write.ts`, `src/writer.ts` | Editing and writing back: the new line (pure), the checked write (pure, tested on a fake note), the Obsidian glue |
 | `src/bulk.ts`, `src/selection-bar.ts` | Bulk actions: planning, write order and reports (pure), select mode and the action bar |
 | `src/dataview-migrate.ts`, `src/migrate-command.ts` | Dataview TASK → .base |
 | `src/folder-base.ts`, `src/folder-base-command.ts` | New task base for a folder: the file (pure), the command and folder menu item |

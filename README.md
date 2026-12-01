@@ -254,6 +254,7 @@ npm run build   # type-check and bundle to main.js
 npm test        # parser fixtures, write-back safety and feature tests
 npm run lint
 npm run bench   # index and query timing on a synthetic vault
+npm run coverage  # tests with a coverage report for src/
 ```
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report a problem, suggest a feature and get a change accepted.
