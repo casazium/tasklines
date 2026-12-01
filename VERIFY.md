@@ -714,7 +714,48 @@ Unit, fixture and fuzz tests cover the line rules (`tests/text-edit.test.ts`, th
   - **Board:** a move to In progress was undone by the command after its notice had gone. Pressing an old notice's **Undo** after the command had already undone it says "That change was already undone." and writes nothing.
   - **Bulk:** Lowest set on two tasks (an emoji line and a Dataview line) was undone by the command ("Undid 2 of 2 changes."), and the bar's Undo then turned itself off ("Nothing to undo").
   - The scripted menu clicks used in-page menus (`nativeMenus` off), which were switched back afterwards.
-- [ ] Phones and Windows: not run. The command is ordinary Obsidian command code with no new interface, and the write path is the checked write already tested on every platform.
+- [ ] Phones and Windows: not run here. The command is ordinary Obsidian command code with no new interface, and the write path is the checked write already tested on every platform. (Android: see "Android pass for 1.6.0" below.)
+- **Later refactor:** the writer's recording rules (`afterWrite`, `recordEdit`, `recordToggle`, `recordAdd`) moved into `undo-history.ts`, so the tests run exactly what the writer does, including ticks: a tick and an untick are undone exactly, and a recurring completion through Tasks and a refused tick record nothing. Planting bugs in those rules: every one that changes behaviour failed a test. The single survivor is equivalent, because a refused result has no lines to record.
+
+## F2 for Edit text
+
+`tests/edit-key.test.ts` covers the rule. Bare F2 counts on a link, button, cell or the checkbox. It doesn't count with a modifier, or in a text, date or search field, a dropdown or a text area. Desktop checks used real key presses over the DevTools protocol (2026-12-01, macOS, Obsidian 1.15.1):
+
+- **Found first: Obsidian's own F2 wins.** F2 is bound by default to "Edit file title", and Obsidian's hotkeys run before a key reaches the page. Key listeners on rows, and even a window capture listener, never saw it. Tasklines now pushes an Obsidian `Scope`, which runs before global hotkeys, but only while focus is on a task. A scope swallows the key, so holding it for the whole view had stopped F2 renaming from the view's toolbar; that was found in testing and fixed.
+- [x] **Opens the editor:** in the table from the text link, the checkbox, a field cell and the ✎ button; on the board from a card's link and its ⋯ button; on the calendar from a chip; and in a base embedded in a note (an Arabic task, in Arabic Obsidian's test note).
+- [x] **Leaves F2 to Obsidian:**
+  - Shift+F2;
+  - the Tasklines toolbar and search box;
+  - a group heading;
+  - a date or dropdown cell editor that's open;
+  - select mode;
+  - inside the Edit text window, which doesn't open a second window;
+  - outside Tasklines.
+
+  In each case Obsidian's rename runs as it would without Tasklines.
+- [x] **Two bases side by side:** F2 edits the task focused in whichever pane has focus.
+- [x] **The scope is released:**
+  - when focus moves off a task, on blur, and on entering select mode;
+  - when a pane closes with a task focused;
+  - when a redraw removes the focused row, in which case F2 goes to Obsidian and nothing is swallowed.
+
+  Counted on Obsidian's per-window scope stack. Closing the editor puts focus back on its task, which holds the scope again, as it should.
+- [ ] Not covered: screen readers announcing `aria-keyshortcuts="F2"` on the ✎ button. Phones have no F2.
+
+## Android pass for 1.6.0
+
+Covers what #88 and #89 hadn't been checked with on a phone. Run on 2026-12-01 on the Android emulator (API 37, Obsidian 1.15.1, Tasks 8.6.0) with the build from this branch. Taps are real (`adb input tap`), and every note was pulled back to the Mac and compared byte for byte.
+
+- [x] **Tags after the fields:** on `- [/] Draft spec [priority:: high] #spec`, a tap on ✎ opens the editor.
+  - Leaving `#spec` out disables Save with the reason.
+  - `Draft the spec #spec`, saved with a tap, wrote `- [/] Draft the spec [priority:: high] #spec`.
+  - Tapping the notice's **Undo** restored Alpha.md byte for byte.
+- [x] **Undo last change from the command palette:** a priority edit in the table wrote `🔽`.
+  - The palette, searched for "undo last", offers "Tasklines: Undo last change". Tapping it undid the edit ("Undid the priority change on “Fix gate”.") and restored Beta.md byte for byte.
+- [x] **Bulk bar, phone layout:** two tasks selected with taps, then **More › Priority › Lowest** wrote `⏬` and `[priority:: lowest]`.
+  - Tapping the bar's **Undo** reported "Undid 2 of 2 changes." and restored Beta.md byte for byte. The button then reads "Nothing to undo" and is off.
+- [x] **Already undone:** after a board move to In progress was undone by the command, tapping the move's own notice **Undo** says "That change was already undone." and writes nothing.
+- [x] No console errors with the three bases open. Afterwards the emulator's vault was put back: Obsidian had re-saved `Project tasks.base`. It matches the repo again.
 
 ## Release 1.6.0
 
@@ -733,3 +774,4 @@ Batch: editing task text (#84), tests for the checked write (#85), the platform 
   - Note for testers: the first scripted edit after starting Obsidian headless typed into nothing, because the window didn't have focus yet. Nothing was written, and retrying worked.
 - [x] Android emulator and iPhone: see "Editing task text" above.
 - [x] #88 and #89: desktop checks in their own sections above ("Tags after the fields", "Undo last change"). Neither changes the interface beyond the new command, and the write path is unchanged, so the phone and Windows results above still apply.
+- [x] #90 (F2 for Edit text, and the undo recording moved where tests run it): see "F2 for Edit text", "Android pass for 1.6.0" and "Windows pass for Undo and F2" above. 3,159 tests pass.
