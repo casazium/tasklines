@@ -20,3 +20,4 @@ Sample tasks for the Task timeline spike: one of each bar rule.
 - [ ] Not a real day 🛫 2026-11-31 📅 2026-12-16
 - [ ] Someday, no dates
 - [ ] Far future 📅 2031-06-01
+- [x] Archived long ago ✅ 2023-06-01

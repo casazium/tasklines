@@ -1,17 +1,22 @@
-// Task timeline (spike): rendering. Read-only: a row per task with its bar or milestone on a time
-// axis, grouped like the table. Uses only types from Obsidian; the adapter passes callbacks in.
+// Task timeline (spike): rendering. A row per task with its bar or milestone on a time axis,
+// grouped like the table. Changes nothing by itself; rows offer the same Edit text as other views.
+// Uses only types from Obsidian; the adapter passes callbacks in.
 
 import type { IndexedTask } from './extract.ts';
-import type { RowGroup } from './query.ts';
+import { daysBetween, type RowGroup } from './query.ts';
 import { axisTicks, barFor, barLabel, DAY_WIDTH, placeBar, timelineRange, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
 
 export interface TimelineInput {
 	groups: RowGroup<ViewRow>[];
+	/** Tasks in the base before task filters; 0 shows the empty message. */
+	total: number;
 	today: string;
 	zoom: TimelineZoom;
 	weekStart: number;
+	/** Language for month names (Obsidian's). */
+	locale: string;
 	setZoom: (zoom: TimelineZoom) => void;
 	openTask: (path: string, line: number, newTab: boolean) => void;
 	editText: (task: IndexedTask) => void;
@@ -21,119 +26,151 @@ export interface TimelineInput {
 }
 
 /** Rows drawn at most, for the spike: the table's virtual list would take over here. */
-const ROW_LIMIT = 500;
+export const ROW_LIMIT = 500;
 const NAME_WIDTH = 260;
 const TOUCH_NAME_WIDTH = 140;
 
 const key = (t: IndexedTask) => `${t.path}\n${t.line}`;
 
+/** Which rows fit under the limit, group by group, and how many didn't. Pure, so it can be tested. */
+export function limitRows<R>(groups: Array<{ rows: R[] }>, limit: number): { shown: R[][]; hidden: number } {
+	let left = limit;
+	let hidden = 0;
+	const shown = groups.map((g) => {
+		const take = Math.max(0, Math.min(left, g.rows.length));
+		left -= take;
+		hidden += g.rows.length - take;
+		return g.rows.slice(0, take);
+	});
+	return { shown, hidden };
+}
+
 export class TaskTimeline {
 	readonly el: HTMLElement;
-	private scrolledTo = '';
+	/** Zoom of the last draw: a new zoom starts at today, a redraw keeps the reader's place. */
+	private lastZoom: TimelineZoom | null = null;
 
 	constructor(parent: HTMLElement) {
 		this.el = parent.createDiv({ cls: 'tasklines-timeline' });
 	}
 
 	render(input: TimelineInput): void {
-		const prevLeft = this.el.querySelector('.tasklines-tl-scroll')?.scrollLeft ?? 0;
+		// Keep the reader's place and keyboard focus across the redraw, as the calendar does.
+		const old = this.el.querySelector<HTMLElement>('.tasklines-tl-scroll');
+		const keep = old && this.lastZoom === input.zoom ? { left: old.scrollLeft, top: old.scrollTop } : null;
+		const focused = this.el.ownerDocument.activeElement;
+		const inView = focused?.instanceOf(HTMLElement) && this.el.contains(focused);
+		const focusRow = inView ? focused.closest<HTMLElement>('[data-key]')?.dataset.key : undefined;
+		const focusKey = inView ? focused.closest<HTMLElement>('[data-focus-key]')?.dataset.focusKey : undefined;
+		const startAtToday = this.lastZoom !== input.zoom;
+		this.lastZoom = input.zoom;
 		this.el.empty();
+
+		if (input.total === 0) {
+			this.el.createDiv({ cls: 'tasklines-empty', text: 'No checkbox tasks in the notes this base selects.' });
+			return;
+		}
+
 		const bars = new Map<ViewRow, Bar | null>();
 		for (const g of input.groups) for (const r of g.rows) bars.set(r, barFor(r.task));
 		const placed = [...bars.values()].filter((b): b is Bar => b !== null);
 		const undated = [...bars.values()].filter((b) => b === null).length;
 		const range = timelineRange(placed, input.today);
 		const px = DAY_WIDTH[input.zoom];
-		const days = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1;
-		const width = days * px;
+		const width = (daysBetween(range.from, range.to) + 1) * px;
+		const { shown, hidden } = limitRows(input.groups, ROW_LIMIT);
 
 		const bar = this.el.createDiv({ cls: 'tasklines-tl-bar' });
 		const zooms = bar.createDiv({ cls: 'tasklines-tl-zooms', attr: { role: 'group', 'aria-label': 'Zoom' } });
 		for (const z of TIMELINE_ZOOMS) {
-			const b = zooms.createEl('button', { cls: 'tasklines-btn', text: TIMELINE_ZOOM_LABELS[z], attr: { 'aria-pressed': String(z === input.zoom) } });
+			const b = zooms.createEl('button', { cls: 'tasklines-btn', text: TIMELINE_ZOOM_LABELS[z], attr: { 'aria-pressed': String(z === input.zoom), 'data-focus-key': `zoom-${z}` } });
 			b.addEventListener('click', () => input.setZoom(z));
 		}
-		const todayBtn = bar.createEl('button', { cls: 'tasklines-btn', text: 'Today' });
+		const todayBtn = bar.createEl('button', { cls: 'tasklines-btn', text: 'Today', attr: { 'data-focus-key': 'today' } });
 		const notes: string[] = [];
-		if (undated) notes.push(`${undated} without dates not shown`);
-		if (range.clipped) notes.push('dates far from today are cut at the edge');
+		if (undated) notes.push(`${undated} without dates`);
+		if (range.clipped) notes.push('dates far from today are marked with an arrow');
+		if (hidden) notes.push(`showing the first ${ROW_LIMIT} tasks, ${hidden} more not shown`);
 		if (notes.length) bar.createSpan({ cls: 'tasklines-tl-note', text: notes.join(' · ') });
 
-		const scroll = this.el.createDiv({ cls: 'tasklines-tl-scroll' });
+		const scroll = this.el.createDiv({ cls: 'tasklines-tl-scroll', attr: { tabindex: '0', 'aria-label': 'Timeline, scrolls sideways' } });
 		scroll.setCssProps({ '--tl-name-width': `${input.touch ? TOUCH_NAME_WIDTH : NAME_WIDTH}px`, '--tl-width': `${width}px`, '--tl-day': `${px}px` });
 		const grid = scroll.createDiv({ cls: 'tasklines-tl-grid', attr: { role: 'table', 'aria-label': 'Task timeline' } });
 
 		// Axis.
 		const head = grid.createDiv({ cls: 'tasklines-tl-row tasklines-tl-head', attr: { role: 'row' } });
 		head.createDiv({ cls: 'tasklines-tl-name', text: 'Task', attr: { role: 'columnheader' } });
-		const axis = head.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'columnheader', 'aria-label': `${range.from} to ${range.to}` } });
-		for (const tick of axisTicks(range, input.zoom, input.weekStart)) {
+		const axis = head.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'columnheader', 'aria-label': 'Dates' } });
+		for (const tick of axisTicks(range, input.zoom, input.weekStart, input.locale)) {
 			const el = axis.createDiv({ cls: `tasklines-tl-tick${tick.major ? ' is-major' : ''}`, text: tick.label, attr: { 'aria-hidden': 'true' } });
 			el.setCssProps({ left: `${tick.offset * px}px` });
 		}
-
-		// Rows, group by group.
-		let drawn = 0;
 		const todayLeft = placeBar({ from: input.today, to: input.today }, range)?.left;
-		for (const g of input.groups) {
-			if (drawn >= ROW_LIMIT) break;
+		// One today line over the whole chart, not one per row.
+		if (todayLeft !== undefined) grid.createDiv({ cls: 'tasklines-tl-today', attr: { 'aria-hidden': 'true' } }).setCssProps({ left: `calc(var(--tl-name-width) + ${todayLeft * px + px / 2}px)` });
+
+		input.groups.forEach((g, gi) => {
+			const rows = shown[gi] ?? [];
+			if (!rows.length) return;
 			if (g.label || input.groups.length > 1) {
 				const gh = grid.createDiv({ cls: 'tasklines-tl-row tasklines-tl-group', attr: { role: 'row' } });
-				gh.createDiv({ cls: 'tasklines-tl-name', text: `${g.label || '(none)'} · ${g.rows.length}`, attr: { role: 'rowheader' } });
+				const count = rows.length === g.rows.length ? String(g.rows.length) : `${rows.length} of ${g.rows.length}`;
+				gh.createDiv({ cls: 'tasklines-tl-name', text: `${g.label || '(none)'} · ${count}`, attr: { role: 'rowheader' } });
 				gh.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
 			}
-			for (const r of g.rows) {
-				if (drawn++ >= ROW_LIMIT) break;
-				const b = bars.get(r) ?? null;
-				const row = grid.createDiv({ cls: 'tasklines-tl-row', attr: { role: 'row' } });
-				row.dataset.key = key(r.task);
-				const name = row.createDiv({ cls: 'tasklines-tl-name', attr: { role: 'cell' } });
-				const link = name.createEl('a', { text: r.task.text || '(empty)', href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
-				link.dataset.focusKey = 'open';
-				link.addEventListener('click', (ev) => {
-					ev.preventDefault();
-					input.openTask(r.task.path, r.task.line, ev.metaKey || ev.ctrlKey);
-				});
-				const edit = name.createEl('button', { cls: 'clickable-icon tasklines-edit-text', text: '✎', attr: { 'aria-label': `Edit text: ${r.task.text}`, 'aria-keyshortcuts': 'F2' } });
-				edit.addEventListener('click', (ev) => {
-					ev.preventDefault();
-					input.editText(r.task);
-				});
-				const track = row.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
-				if (todayLeft !== undefined) track.createDiv({ cls: 'tasklines-tl-today', attr: { 'aria-hidden': 'true' } }).setCssProps({ left: `${todayLeft * px + px / 2}px` });
-				if (!b) {
-					track.createSpan({ cls: 'tasklines-tl-nodate', text: 'No dates' });
-					continue;
-				}
-				const place = placeBar(b, range);
-				const label = barLabel(r.task.text, b, input.today);
-				if (!place) {
-					// Outside the drawn window (only when the range was cut): say where it went.
-					const before = b.to < range.from;
-					name.createSpan({ cls: 'tasklines-tl-offrange', text: before ? `← ${b.to}` : `→ ${b.from}`, attr: { title: label, 'aria-label': `${label} (outside the chart)` } });
-					continue;
-				}
-				const overdue = !b.finished && b.toField === 'due' && b.to < input.today;
-				const cls = ['tasklines-tl-item', b.shape === 'milestone' ? 'is-milestone' : 'is-bar', b.finished ? 'is-finished' : '', overdue ? 'is-overdue' : '', b.problems.length ? 'has-problem' : '', place.cutStart ? 'is-cut-start' : '', place.cutEnd ? 'is-cut-end' : ''].filter(Boolean);
-				const item = track.createDiv({ cls: cls.join(' '), attr: { role: 'img', 'aria-label': label, title: label } });
-				// A milestone is a fixed-size diamond centred on its day; a bar spans its days.
-				if (b.shape === 'milestone') item.setCssProps({ left: `${place.left * px + px / 2 - 6}px` });
-				else item.setCssProps({ left: `${place.left * px}px`, width: `${place.width * px}px` });
-				drawTint(item, name, input.tint?.(r));
-			}
-		}
-		if (drawn > ROW_LIMIT) grid.createDiv({ cls: 'tasklines-tl-note', text: `Showing the first ${ROW_LIMIT} tasks.` });
+			for (const r of rows) this.drawRow(grid, r, bars.get(r) ?? null, range, px, input);
+		});
 
 		const scrollToToday = () => {
-			if (todayLeft === undefined) return;
-			scroll.scrollLeft = Math.max(0, todayLeft * px - scroll.clientWidth / 3);
+			if (todayLeft !== undefined) scroll.scrollLeft = Math.max(0, todayLeft * px - scroll.clientWidth / 3);
 		};
 		todayBtn.addEventListener('click', scrollToToday);
-		// First draw (or a new zoom): start at today. Later redraws keep the scroll position.
-		const stateKey = `${input.zoom}|${range.from}`;
-		if (this.scrolledTo !== stateKey) {
-			this.scrolledTo = stateKey;
-			window.requestAnimationFrame(scrollToToday);
-		} else scroll.scrollLeft = prevLeft;
+		if (keep) {
+			scroll.scrollLeft = keep.left;
+			scroll.scrollTop = keep.top;
+		} else if (startAtToday) scrollToToday();
+		if (focusKey) {
+			const scope = focusRow ? Array.from(this.el.querySelectorAll<HTMLElement>('[data-key]')).find((e) => e.dataset.key === focusRow) : this.el;
+			Array.from(scope?.querySelectorAll<HTMLElement>('[data-focus-key]') ?? []).find((e) => e.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
+		}
+	}
+
+	private drawRow(grid: HTMLElement, r: ViewRow, b: Bar | null, range: { from: string; to: string }, px: number, input: TimelineInput): void {
+		const row = grid.createDiv({ cls: 'tasklines-tl-row', attr: { role: 'row' } });
+		row.dataset.key = key(r.task);
+		const name = row.createDiv({ cls: 'tasklines-tl-name', attr: { role: 'cell' } });
+		const link = name.createEl('a', { text: r.task.text || '(empty)', href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
+		link.dataset.focusKey = 'open';
+		link.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			input.openTask(r.task.path, r.task.line, ev.metaKey || ev.ctrlKey);
+		});
+		const edit = name.createEl('button', { cls: 'clickable-icon tasklines-edit-text', text: '✎', attr: { 'aria-label': `Edit text: ${r.task.text}`, 'aria-keyshortcuts': 'F2', 'data-focus-key': 'edit-text' } });
+		edit.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			input.editText(r.task);
+		});
+		const track = row.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
+		if (!b) {
+			track.createSpan({ cls: 'tasklines-tl-nodate', text: 'No dates' });
+			return;
+		}
+		const label = barLabel(r.task.text, b, input.today, input.locale);
+		const place = placeBar(b, range);
+		if (!place) {
+			// Outside the drawn window (only when the range was cut): say where it went.
+			const before = b.to < range.from;
+			name.createSpan({ cls: 'tasklines-tl-offrange', text: before ? `← ${b.to}` : `→ ${b.from}`, attr: { 'aria-label': `${label} (outside the chart)` } });
+			return;
+		}
+		const overdue = !b.finished && b.toField === 'due' && b.to < input.today;
+		const cls = ['tasklines-tl-item', b.shape === 'milestone' ? 'is-milestone' : 'is-bar', b.finished ? 'is-finished' : '', overdue ? 'is-overdue' : '', b.problems.length ? 'has-problem' : '', place.cutStart ? 'is-cut-start' : '', place.cutEnd ? 'is-cut-end' : ''].filter(Boolean);
+		// The words go to screen readers once (aria-label); the tooltip shows them to pointer users.
+		const item = track.createDiv({ cls: cls.join(' '), attr: { role: 'img', 'aria-label': label } });
+		item.setAttr('title', label);
+		// A milestone is a fixed-size diamond centred on its day; a bar spans its days.
+		if (b.shape === 'milestone') item.setCssProps({ left: `${place.left * px + px / 2 - 6}px` });
+		else item.setCssProps({ left: `${place.left * px}px`, width: `${place.width * px}px` });
+		drawTint(item, name, input.tint?.(r));
 	}
 }

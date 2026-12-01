@@ -25,7 +25,7 @@ import { BOARD_FIELD_LABELS, BOARD_FIELDS, boardColumns, moveFor, normalizeBoard
 import { TaskBoard, type MenuChoice } from './board-view.ts';
 import { CALENDAR_FIELD_LABELS, CALENDAR_FIELDS, CALENDAR_LAYOUT_CHOICES, CALENDAR_LAYOUT_LABELS, isRealDate, moveToDate, type CalendarField, normalizeCalendarField, normalizeCalendarLayout } from './calendar.ts';
 import { TaskCalendar } from './calendar-view.ts';
-import { normalizeZoom, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS } from './timeline.ts';
+import { normalizeZoom, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type TimelineZoom } from './timeline.ts';
 import { TaskTimeline } from './timeline-view.ts';
 import { copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
@@ -77,7 +77,8 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		factory: (controller, containerEl) => new TaskBoardView(controller, containerEl, index, writer),
 		options: () => boardOptions(),
 	});
-	// Spike: the timeline is read-only and not yet released.
+	// Spike, not yet released. The timeline draws tasks and changes nothing by itself; its rows offer
+	// the same Edit text (✎, F2) and New task as the other views, and no select mode.
 	plugin.registerBasesView(TIMELINE_VIEW_TYPE, {
 		name: 'Task timeline',
 		icon: 'lucide-gantt-chart',
@@ -213,7 +214,7 @@ abstract class TaskViewBase extends BasesView {
 		true,
 	);
 
-	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter, toolbar: { showGroup: boolean }) {
+	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter, toolbar: { showGroup: boolean; select?: boolean }) {
 		super(controller);
 		this.index = index;
 		this.writer = writer;
@@ -222,7 +223,8 @@ abstract class TaskViewBase extends BasesView {
 		this.toolbar = new TaskToolbar(this.rootEl, this.query, (q) => this.onQueryChange(q), () => this.openAddTask(), {
 			collapsible: Platform.isMobile,
 			showGroup: toolbar.showGroup,
-			onSelect: () => this.setSelecting(!this.selecting),
+			// A view that can't show a selection (the timeline) offers no Select, so no bulk change can reach unseen rows.
+			onSelect: toolbar.select === false ? undefined : () => this.setSelecting(!this.selecting),
 		});
 		this.statsEl = this.rootEl.createDiv({ cls: 'tasklines-stats' });
 		this.selectionBar = new SelectionBar(this.rootEl, this.statsEl, {
@@ -837,9 +839,10 @@ async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdi
 class TaskTimelineView extends TaskViewBase {
 	readonly type = TIMELINE_VIEW_TYPE;
 	private timeline: TaskTimeline;
+	private zoom: TimelineZoom | null = null;
 
 	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter) {
-		super(controller, parentEl, index, writer, { showGroup: true });
+		super(controller, parentEl, index, writer, { showGroup: true, select: false });
 		this.timeline = new TaskTimeline(this.rootEl);
 		this.rootEl.addClass('tasklines-timeline-view');
 	}
@@ -857,10 +860,14 @@ class TaskTimelineView extends TaskViewBase {
 		this.timeline.render({
 			groups: groups.flatMap((g) => (g.subgroups ? g.subgroups.map((sg) => ({ ...sg, label: `${g.label} › ${sg.label}` })) : [g])),
 			today,
-			zoom: normalizeZoom(this.config.get(TIMELINE_ZOOM_KEY)),
+			// The view option sets the starting zoom; the buttons change it for this session only, like
+			// the calendar's month buttons, so zooming doesn't rewrite the .base file.
+			zoom: this.zoom ?? normalizeZoom(this.config.get(TIMELINE_ZOOM_KEY)),
 			weekStart: moment.localeData().firstDayOfWeek(),
+			locale: moment.locale(),
+			total: rows.length,
 			setZoom: (z) => {
-				this.config.set(TIMELINE_ZOOM_KEY, z);
+				this.zoom = z;
 				this.render();
 			},
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),

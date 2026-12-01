@@ -4,4 +4,3 @@ filters:
 views:
   - type: tasklines-timeline
     name: Timeline
-    timelineZoom: day

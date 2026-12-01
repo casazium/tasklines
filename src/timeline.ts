@@ -1,5 +1,5 @@
 // Task timeline (spike): where each task sits on a time axis, the axis itself, and words for each
-// bar. Pure: no DOM, no Obsidian runtime. Read-only: nothing here writes to a note. Uses only the
+// bar. Pure: no DOM, no Obsidian runtime. Nothing here writes to a note. Uses only the
 // dates tasks already have, so it adds no task syntax.
 //
 // Bar rules:
@@ -8,12 +8,12 @@
 // - A finished task (done or cancelled) ends on its done or cancelled date when it has one.
 // - A start after the end is never "fixed": it becomes a milestone on the end date and is flagged.
 // - A date that isn't a real day (2026-11-31) is ignored and flagged; with nothing left, the task
-//   is left off the chart and counted.
+//   gets a "No dates" row and no bar.
 
 import type { IndexedTask } from './extract.ts';
 import { statusKind } from './parser.ts';
 import { addDays, daysBetween } from './query.ts';
-import { isRealDate } from './calendar.ts';
+import { isRealDate, weekday } from './calendar.ts';
 
 export type BarShape = 'bar' | 'milestone';
 export type BarProblem = 'start-after-end' | 'not-a-real-date';
@@ -57,7 +57,9 @@ export function barFor(task: Pick<IndexedTask, 'status' | DateKey>): Bar | null 
 	const kind = statusKind(task.status);
 	const finished = kind === 'done' || kind === 'cancelled';
 	const startKey: DateKey | undefined = real('start') ? 'start' : real('scheduled') ? 'scheduled' : undefined;
-	const finishKey: DateKey | undefined = finished && real('done') ? 'done' : finished && real('cancelled') ? 'cancelled' : undefined;
+	// A done task ends on its done date, a cancelled one on its cancelled date (falling back to the other).
+	const order: DateKey[] = kind === 'cancelled' ? ['cancelled', 'done'] : ['done', 'cancelled'];
+	const finishKey: DateKey | undefined = finished ? order.find((k) => real(k)) : undefined;
 	const endKey: DateKey | undefined = finishKey ?? (real('due') ? 'due' : undefined);
 	const start = startKey ? task[startKey] : undefined;
 	const end = endKey ? task[endKey] : undefined;
@@ -71,29 +73,30 @@ export function barFor(task: Pick<IndexedTask, 'status' | DateKey>): Bar | null 
 	return { shape: 'milestone', from: only.d, to: only.d, fromField: only.k, toField: only.k, finished, problems };
 }
 
+/** How far before today a cut window may start, so upcoming work keeps most of the room. */
+export const MAX_DAYS_BEFORE_TODAY = 274;
+
 /**
- * The days the chart shows: every bar, plus today, with a little room on each side. Longer than
- * MAX_DAYS, it is cut to MAX_DAYS around today, keeping as much of the bars as fits.
+ * The days the chart shows: today and the open tasks' bars, with a little room on each side.
+ * Finished tasks don't stretch it (a vault holds years of them); they are drawn where they fall
+ * inside it. With no open task, the finished ones set it. Longer than MAX_DAYS, it is cut to a
+ * window that holds today and starts at most MAX_DAYS_BEFORE_TODAY days before it, so a single
+ * old date can never push the coming weeks off the chart.
  */
-export function timelineRange(bars: Array<Pick<Bar, 'from' | 'to'>>, today: string, pad = 3): { from: string; to: string; clipped: boolean } {
+export function timelineRange(bars: Array<Pick<Bar, 'from' | 'to'> & { finished?: boolean }>, today: string, pad = 3): { from: string; to: string; clipped: boolean } {
+	const open = bars.filter((b) => !b.finished);
+	const counted = open.length ? open : bars;
 	let from = today;
 	let to = today;
-	for (const b of bars) {
+	for (const b of counted) {
 		if (b.from < from) from = b.from;
 		if (b.to > to) to = b.to;
 	}
 	from = addDays(from, -pad);
 	to = addDays(to, pad);
-	const span = daysBetween(from, to) + 1;
-	if (span <= MAX_DAYS) return { from, to, clipped: false };
-	// A window of MAX_DAYS that starts as early as the bars do, but never so early or so late that
-	// today falls outside it.
-	const maxD = (a: string, b: string) => (a > b ? a : b);
-	const minD = (a: string, b: string) => (a < b ? a : b);
-	const earliest = addDays(today, -(MAX_DAYS - 1));
-	let start = maxD(from, earliest);
-	start = minD(start, addDays(to, -(MAX_DAYS - 1)));
-	start = maxD(minD(start, today), earliest);
+	if (daysBetween(from, to) + 1 <= MAX_DAYS) return { from, to, clipped: false };
+	const earliest = addDays(today, -MAX_DAYS_BEFORE_TODAY);
+	const start = from > earliest ? from : earliest;
 	return { from: start, to: addDays(start, MAX_DAYS - 1), clipped: true };
 }
 
@@ -116,32 +119,52 @@ export interface Tick {
 	major: boolean;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Short month names in the given language, January first. */
+export function monthNames(locale = 'en'): string[] {
+	const f = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+	return Array.from({ length: 12 }, (_, m) => f.format(new Date(Date.UTC(2026, m, 15))));
+}
 
-/** Axis labels: every day, every week (on `weekStart`, 0 = Sunday), or every month. */
-export function axisTicks(range: { from: string; to: string }, zoom: TimelineZoom, weekStart = 1): Tick[] {
+/** Days a leading partial label needs before the next one, so the two don't overlap. */
+const LEAD_GAP: Record<TimelineZoom, number> = { day: 1, week: 4, month: 16 };
+
+/** Axis labels: every day, every week (on `weekStart`, 0 = Sunday), or every month, in `locale`. */
+export function axisTicks(range: { from: string; to: string }, zoom: TimelineZoom, weekStart = 1, locale = 'en'): Tick[] {
+	const months = monthNames(locale);
 	const out: Tick[] = [];
 	const total = daysBetween(range.from, range.to);
 	for (let i = 0; i <= total; i++) {
 		const date = addDays(range.from, i);
 		const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-		const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 		const monthStart = d === 1;
-		if (zoom === 'day') out.push({ date, offset: i, label: monthStart ? `${MONTHS[m - 1]} ${d}` : String(d), major: monthStart });
-		else if (zoom === 'week' && (dow === weekStart || i === 0)) out.push({ date, offset: i, label: `${MONTHS[m - 1]} ${d}`, major: monthStart || (d <= 7 && dow === weekStart) });
-		else if (zoom === 'month' && (monthStart || i === 0)) out.push({ date, offset: i, label: m === 1 || i === 0 ? `${MONTHS[m - 1]} ${y}` : (MONTHS[m - 1] ?? ''), major: m === 1 });
+		const name = months[m - 1] ?? '';
+		if (zoom === 'day') out.push({ date, offset: i, label: monthStart ? `${name} ${d}` : String(d), major: monthStart });
+		else if (zoom === 'week' && weekday(date) === weekStart) out.push({ date, offset: i, label: `${name} ${d}`, major: d <= 7 });
+		else if (zoom === 'month' && monthStart) out.push({ date, offset: i, label: m === 1 ? `${name} ${y}` : name, major: m === 1 });
 	}
+	// Label the start of the range too, unless a regular label follows too closely to read.
+	const first = out[0];
+	if (zoom !== 'day' && (!first || first.offset >= LEAD_GAP[zoom]) && !(first && first.offset === 0)) {
+		const [y, m, d] = range.from.split('-').map(Number) as [number, number, number];
+		const name = months[m - 1] ?? '';
+		out.unshift({ date: range.from, offset: 0, label: zoom === 'month' ? `${name} ${y}` : `${name} ${d}`, major: false });
+	}
+	// The first month label always says the year, whichever it is.
+	const head = out[0];
+	if (zoom === 'month' && head && !/\d{4}/.test(head.label)) head.label = `${head.label} ${head.date.slice(0, 4)}`;
 	return out;
 }
 
-const shortDate = (date: string, today: string): string => {
+const FIELD_WORDS: Record<DateKey, string> = { start: 'starts', scheduled: 'scheduled', due: 'due', done: 'done', cancelled: 'cancelled' };
+
+const shortDate = (date: string, today: string, locale: string): string => {
 	const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-	return `${d} ${MONTHS[m - 1]}${date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${y}`}`;
+	return `${d} ${monthNames(locale)[m - 1] ?? ''}${date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${y}`}`;
 };
 
 /** Words for a bar, for screen readers and the tooltip: "Write report, 2 Dec to 9 Dec, overdue". */
-export function barLabel(text: string, bar: Bar, today: string): string {
-	const when = bar.shape === 'milestone' ? `${bar.toField === 'due' ? 'due' : bar.toField} ${shortDate(bar.to, today)}` : `${shortDate(bar.from, today)} to ${shortDate(bar.to, today)}`;
+export function barLabel(text: string, bar: Bar, today: string, locale = 'en'): string {
+	const when = bar.shape === 'milestone' ? `${FIELD_WORDS[bar.toField]} ${shortDate(bar.to, today, locale)}` : `${shortDate(bar.from, today, locale)} to ${shortDate(bar.to, today, locale)}`;
 	const notes: string[] = [];
 	if (bar.finished) notes.push('finished');
 	else if (bar.toField === 'due' && bar.to < today) notes.push('overdue');

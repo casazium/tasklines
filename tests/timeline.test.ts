@@ -1,7 +1,9 @@
 // Task timeline (spike): bar rules, the range, placement, the axis and the words for each bar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, MAX_DAYS, normalizeZoom, placeBar, timelineRange, type Bar } from '../src/timeline.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, MAX_DAYS, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, timelineRange, type Bar } from '../src/timeline.ts';
+import { limitRows } from '../src/timeline-view.ts';
+import { configureStatuses, DEFAULT_STATUSES, statusKind } from '../src/parser.ts';
 import { addDays, daysBetween } from '../src/query.ts';
 import { isRealDate } from '../src/calendar.ts';
 
@@ -55,6 +57,10 @@ test('finished tasks end on their done or cancelled date', () => {
 	assert.deepEqual([cancelled?.to, cancelled?.toField], ['2026-11-25', 'cancelled']);
 	const noDate = barFor({ status: 'x', start: '2026-11-20', due: '2026-12-09' });
 	assert.deepEqual([noDate?.to, noDate?.toField, noDate?.finished], ['2026-12-09', 'due', true], 'no done date: falls back to due');
+	const both = barFor({ status: '-', start: '2026-11-20', done: '2026-11-24', cancelled: '2026-11-26' });
+	assert.deepEqual([both?.to, both?.toField], ['2026-11-26', 'cancelled'], 'a cancelled task ends on its cancelled date');
+	const bothDone = barFor({ status: 'x', start: '2026-11-20', done: '2026-11-24', cancelled: '2026-11-26' });
+	assert.deepEqual([bothDone?.to, bothDone?.toField], ['2026-11-24', 'done'], 'a done task on its done date');
 	const early = barFor({ status: 'x', start: '2026-11-20', done: '2026-11-10' });
 	assert.deepEqual(early?.problems, ['start-after-end'], 'done before it started');
 });
@@ -62,6 +68,13 @@ test('finished tasks end on their done or cancelled date', () => {
 test('custom statuses count as open unless they are done or cancelled kinds', () => {
 	assert.equal(barFor({ status: '/', due: '2026-12-09' })?.finished, false);
 	assert.equal(barFor({ status: '?', due: '2026-12-09' })?.finished, false);
+	// A status the user set up as a done kind finishes the task.
+	configureStatuses([...DEFAULT_STATUSES, { char: 'd', name: 'Delivered', kind: 'done' }]);
+	try {
+		assert.deepEqual([barFor({ status: 'd', start: '2026-11-20', done: '2026-11-22' })?.finished, barFor({ status: 'd', start: '2026-11-20', done: '2026-11-22' })?.toField], [true, 'done']);
+	} finally {
+		configureStatuses(DEFAULT_STATUSES);
+	}
 });
 
 // ---- Property: the rules never break their own promises ----
@@ -76,7 +89,7 @@ test('random tasks: bars are always well-formed', () => {
 		const b = barFor(task);
 		const realOnes = (['start', 'scheduled', 'due', 'done', 'cancelled'] as const).filter((k) => task[k] && isRealDate(task[k] ?? ''));
 		if (!b) {
-			const finished = ['x', 'X', '-'].includes(task.status);
+			const finished = ['done', 'cancelled'].includes(statusKind(task.status));
 			assert.ok(!realOnes.some((k) => k === 'start' || k === 'scheduled' || k === 'due' || (finished && (k === 'done' || k === 'cancelled'))), JSON.stringify(task));
 			continue;
 		}
@@ -102,9 +115,44 @@ test('a very long span is cut to MAX_DAYS and always keeps today', () => {
 		assert.equal(range.clipped, true, JSON.stringify(bars));
 		assert.equal(daysBetween(range.from, range.to) + 1, MAX_DAYS);
 		assert.ok(range.from <= TODAY && TODAY <= range.to, `today in ${JSON.stringify(range)}`);
+		assert.ok(daysBetween(range.from, TODAY) <= MAX_DAYS_BEFORE_TODAY, 'at most nine months of the past');
 	}
-	const past = timelineRange([{ from: '2020-01-01', to: '2026-11-01' }], TODAY);
-	assert.equal(past.to, TODAY, 'all history: ends at today, showing as much of it as fits');
+});
+
+test('one old date never pushes the coming weeks off the chart (review finding)', () => {
+	const tasks = [{ status: 'x', done: '2023-06-01' }, { status: ' ', start: '2026-12-03', due: '2026-12-20' }, { status: ' ', due: '2027-01-15' }];
+	const bars = tasks.map((x) => barFor(x)).filter((b): b is Bar => b !== null);
+	const range = timelineRange(bars, TODAY);
+	assert.ok(placeBar(bars[1] ?? bars[0]!, range), 'the bar starting in two days is drawn');
+	assert.ok(placeBar(bars[2] ?? bars[0]!, range), 'the milestone next month is drawn');
+	// Even an old open task can't do it.
+	const old = timelineRange([{ from: '2019-01-01', to: '2019-01-01' }, { from: '2026-12-03', to: '2026-12-20' }, { from: '2027-01-15', to: '2027-01-15' }], TODAY);
+	assert.ok(old.clipped && old.to >= '2027-01-15', JSON.stringify(old));
+});
+
+test('finished tasks are drawn but do not stretch the range', () => {
+	const range = timelineRange([{ from: '2020-01-01', to: '2020-01-01', finished: true }, { from: '2026-12-03', to: '2026-12-20' }], TODAY, 0);
+	assert.deepEqual(range, { from: TODAY, to: '2026-12-20', clipped: false });
+	const onlyFinished = timelineRange([{ from: '2026-11-01', to: '2026-11-05', finished: true }], TODAY, 0);
+	assert.equal(onlyFinished.from, '2026-11-01', 'with no open task, finished ones set the range');
+});
+
+test('random task sets: open bars near today are always drawn', () => {
+	let seed = 7;
+	const r = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+	for (let i = 0; i < 3000; i++) {
+		const bars = Array.from({ length: 1 + Math.floor(r() * 8) }, () => {
+			const a = addDays(TODAY, Math.floor((r() - 0.5) * 20000));
+			return { from: a, to: addDays(a, Math.floor(r() * 400)), finished: r() < 0.4 };
+		});
+		const range = timelineRange(bars, TODAY);
+		assert.ok(range.from <= TODAY && TODAY <= range.to);
+		assert.ok(daysBetween(range.from, range.to) + 1 <= MAX_DAYS);
+		for (const b of bars) {
+			const near = !b.finished && b.to >= addDays(TODAY, -30) && b.from <= addDays(TODAY, 30);
+			if (near) assert.ok(placeBar(b, range), `${JSON.stringify(b)} near today in ${JSON.stringify(range)}`);
+		}
+	}
 });
 
 test('placing bars: inside, cut at either edge, or not at all', () => {
@@ -139,6 +187,22 @@ test('month zoom: months, with the year on January and on the first tick', () =>
 	assert.deepEqual(ticks.map((x) => x.major), [false, false, true, false]);
 });
 
+test('a cramped label at the start is dropped, and the first month still says the year', () => {
+	const week = axisTicks({ from: '2026-10-30', to: '2026-11-20' }, 'week', 1);
+	assert.deepEqual(week.slice(0, 2).map((x) => `${x.label}@${x.offset}`), ['Nov 2@3', 'Nov 9@10'], 'no "Oct 30" three days before "Nov 2"');
+	const month = axisTicks({ from: '2026-10-29', to: '2027-01-10' }, 'month');
+	assert.deepEqual(month.map((x) => x.label), ['Nov 2026', 'Dec', 'Jan 2027']);
+	const short = axisTicks({ from: '2026-11-28', to: '2026-12-04' }, 'month');
+	assert.deepEqual(short.map((x) => `${x.label}@${x.offset}`), ['Dec 2026@3'], 'a short range: just the month that starts in it');
+});
+
+test('month names follow the language', () => {
+	assert.equal(monthNames('en')[11], 'Dec');
+	const fr = monthNames('fr');
+	assert.notEqual(fr[11], 'Dec');
+	assert.ok(axisTicks({ from: '2026-11-15', to: '2027-02-10' }, 'month', 1, 'fr').some((x) => x.label.startsWith(fr[11] ?? '?')));
+});
+
 test('zoom names are checked, with a sensible default', () => {
 	assert.equal(normalizeZoom('day'), 'day');
 	assert.equal(normalizeZoom('fortnight'), 'week');
@@ -150,11 +214,26 @@ test('zoom names are checked, with a sensible default', () => {
 
 test('bar labels say what a sighted user sees', () => {
 	const bar = (o: Partial<Bar>): Bar => ({ shape: 'bar', from: '2026-12-02', to: '2026-12-09', fromField: 'start', toField: 'due', finished: false, problems: [], ...o });
+	const ms = (field: Bar['toField'], date: string, o: Partial<Bar> = {}) => bar({ shape: 'milestone', from: date, to: date, fromField: field, toField: field, ...o });
 	assert.equal(barLabel('Write report', bar({}), TODAY), 'Write report, 2 Dec to 9 Dec');
 	assert.equal(barLabel('Write report', bar({ from: '2026-11-20', to: '2026-11-28' }), TODAY), 'Write report, 20 Nov to 28 Nov, overdue');
-	assert.equal(barLabel('Ship', bar({ shape: 'milestone', from: '2027-01-05', to: '2027-01-05', fromField: 'due' }), TODAY), 'Ship, due 5 Jan 2027', 'another year is spelled out');
-	assert.equal(barLabel('Start', bar({ shape: 'milestone', from: '2026-12-04', to: '2026-12-04', fromField: 'start', toField: 'start' }), TODAY), 'Start, start 4 Dec');
-	assert.equal(barLabel('Old', bar({ to: '2026-11-01', toField: 'done', finished: true }), TODAY), 'Old, 2 Dec to 1 Nov, finished', 'finished, never overdue');
+	assert.equal(barLabel('Ship', ms('due', '2027-01-05'), TODAY), 'Ship, due 5 Jan 2027', 'another year is spelled out');
+	assert.equal(barLabel('Begin', ms('start', '2026-12-04'), TODAY), 'Begin, starts 4 Dec');
+	assert.equal(barLabel('Meet', ms('scheduled', '2026-12-04'), TODAY), 'Meet, scheduled 4 Dec');
+	assert.equal(barLabel('Old', ms('done', '2026-11-20', { finished: true }), TODAY), 'Old, done 20 Nov, finished');
+	assert.equal(barLabel('Dropped', ms('cancelled', '2026-11-20', { finished: true }), TODAY), 'Dropped, cancelled 20 Nov, finished');
+	assert.equal(barLabel('Late', bar({ from: '2026-11-01', to: '2026-11-05', toField: 'done', finished: true }), TODAY), 'Late, 1 Nov to 5 Nov, finished', 'finished, never overdue');
 	assert.equal(barLabel('', bar({ problems: ['start-after-end', 'not-a-real-date'] }), TODAY), '(empty), 2 Dec to 9 Dec, starts after it ends, has a date that is not a real day');
-	assert.equal(addDays(TODAY, 0), TODAY);
+});
+
+// ---- Row limit (review finding: rows past it vanished without the note) ----
+
+test('the row limit counts every hidden row, at a group boundary too', () => {
+	const g = (n: number) => ({ rows: Array.from({ length: n }, (_, i) => i) });
+	for (const [sizes, hidden] of [[[500, 40], 40], [[300, 200, 10], 10], [[499, 1, 1], 1], [[10, 20], 0], [[], 0], [[600], 100]] as Array<[number[], number]>) {
+		const out = limitRows(sizes.map(g), 500);
+		assert.equal(out.hidden, hidden, JSON.stringify(sizes));
+		assert.equal(out.shown.reduce((n, rows) => n + rows.length, 0), Math.min(500, sizes.reduce((a, b) => a + b, 0)));
+		assert.equal(out.shown.length, sizes.length);
+	}
 });
