@@ -297,3 +297,30 @@ test('nothing is recorded for a change that wrote nothing', async () => {
 	assert.equal(s.history.push('x', []), null);
 	assert.equal(s.history.size, 0);
 });
+
+// ---- Notes with Windows line endings (CRLF): every undo path keeps them ----
+
+test('CRLF note: edits, ticks, an added task and a bulk change all undo byte for byte', async () => {
+	const crlf = NOTE.replace(/\n/g, '\r\n');
+	const s = new Session({ 'W.md': crlf });
+	await s.edit('W.md', 1, due('2026-12-01'));
+	await s.toggle('W.md', 2);
+	await s.edit('W.md', 4, { kind: 'text', value: 'Call Sam back' });
+	await s.add('W.md', 1, 'Inserted');
+	assert.ok(!/[^\r]\n/.test(s.notes.get('W.md') ?? ''), 'every write kept CRLF');
+	// A bulk change on top, then undo everything.
+	const steps: UndoStep[] = [];
+	for (const n of [1, 4]) {
+		const raw = s.line('W.md', n);
+		const target = { path: 'W.md', line: n, raw };
+		const r = await checkedWrite(s.note('W.md'), target, s.pending, (d) => editInContent(d, target, { kind: 'priority', value: 'high' }, OPTS));
+		assert.ok(r.status === 'written');
+		steps.push({ path: 'W.md', line: n, written: r.lines[0] ?? '', original: raw });
+	}
+	s.history.push('change', steps);
+	while (s.history.size) await s.undo();
+	// Only the added task remains, which isn't undone; with it removed the note is as it started.
+	const now = s.notes.get('W.md') ?? '';
+	assert.ok(!/[^\r]\n/.test(now), 'still CRLF after every undo');
+	assert.equal(now.replace('- [ ] Inserted\r\n', ''), crlf);
+});

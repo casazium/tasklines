@@ -757,6 +757,27 @@ Covers what #88 and #89 hadn't been checked with on a phone. Run on 2026-12-01 o
 - [x] **Already undone:** after a board move to In progress was undone by the command, tapping the move's own notice **Undo** says "That change was already undone." and writes nothing.
 - [x] No console errors with the three bases open. Afterwards the emulator's vault was put back: Obsidian had re-saved `Project tasks.base`. It matches the repo again.
 
+## Windows pass for Undo and F2
+
+Run on 2026-12-01 on hypatia over Tailscale, with Obsidian 1.15.1 and Tasks 8.6.0. It used a separate profile and a throwaway copy of the test vault with a CRLF copy of Beta.md, was driven over SSH and the DevTools protocol, and used the build from this branch. After every step the CRLF note was read back as raw bytes.
+
+- [x] **Undo on CRLF:** each change below kept all 15 CRLF endings with no bare LF, and its undo left the file byte for byte as before:
+  - a table priority edit, undone with **Undo last change**;
+  - a tick (`[completion:: 2026-12-01]`), undone with the command;
+  - a text edit, undone with the command ("Undid the text change on “Has a block id”."). Its old notice Undo then says "That change was already undone." and writes nothing;
+  - a bulk Lowest on two tasks, undone with the bar's **Undo** ("Undid 2 of 2 changes.").
+- [x] **F2 with real key presses:**
+  - opens the editor from a task's link, checkbox and due cell, from a board card, and from a task again after the toolbar;
+  - Shift+F2 opens nothing; on the Tasklines toolbar F2 starts Obsidian's rename;
+  - no F2 scope is left over;
+  - no console errors in the three bases.
+- [x] A stale ✎ button (its row redrawn by a tick) still opens the right task.
+- [x] With a cell dropdown open, clicking ✎ on another row opens the editor and closes the dropdown.
+- **Not reproduced:** one scripted click on ✎ didn't open the window. It came straight after a script error whose output was hidden. The same click with a cell dropdown open, and after a redraw, both worked.
+- **Note for testers:** on this Obsidian the window's close control is a header button, not `.modal-close-button`, and Escape closes only the focused window. Count open windows (`.modal-container`) rather than reading the first one's title, or a leftover window hides the result.
+- [x] **Unit:** a CRLF test in `tests/undo-history.test.ts` covers edits, a tick, an added task and a bulk change on one note, all undone with CRLF kept.
+- [x] **Cleanup:** Obsidian was stopped and the test folder removed. The real `obsidian.json` wasn't touched (last written 20 Nov).
+
 ## Release 1.6.0
 
 Batch: editing task text (#84), tests for the checked write (#85), the platform pass for text editing with the block-id message fix (#86), editing text when tags follow the fields (#88), and the **Undo last change** command (#89). The full pass ran on 2026-12-01: first on `main` at 6e4d6d8, then again for #88 and #89 on `main` at 2563511, plus this release commit (version and the test vault's manifest only):
