@@ -69,8 +69,8 @@ export function waitingOn<T extends DepTask>(task: DepTask, ids: Map<string, T[]
 	const on: T[] = [];
 	for (const d of taskDeps(task)) {
 		for (const dep of ids.get(d) ?? []) {
-			const self = dep.path === task.path && dep.line === task.line;
-			if (!self && isOpen(dep) && !on.includes(dep)) on.push(dep);
+			const isSelf = dep.path === task.path && dep.line === task.line;
+			if (!isSelf && isOpen(dep) && !on.includes(dep)) on.push(dep);
 		}
 	}
 	return on.length ? { on } : null;

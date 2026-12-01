@@ -80,7 +80,8 @@ export class TaskTimeline {
 		this.el = parent.createDiv({ cls: 'tasklines-timeline' });
 		this.statsEl = statsEl;
 		// The element's own window: a separate Obsidian window has its own ResizeObserver.
-		const Observer = (this.el.win as Window & typeof globalThis).ResizeObserver;
+		const win = this.el.win as Window & { ResizeObserver?: typeof ResizeObserver };
+		const Observer = win.ResizeObserver;
 		if (Observer) {
 			this.resize = new Observer(() => {
 				const scroll = this.scrollEl;
