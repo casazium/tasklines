@@ -78,8 +78,8 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		factory: (controller, containerEl) => new TaskBoardView(controller, containerEl, index, writer),
 		options: () => boardOptions(),
 	});
-	// Spike, not yet released. The timeline draws tasks and changes nothing by itself; its rows offer
-	// the same Edit text (✎, F2) and New task as the other views, and no select mode.
+	// The timeline changes dates by dragging a bar or its ends, or from a row's ⋯ menu; its rows offer
+	// the same Edit text (⋯ menu, F2) and New task as the other views, and no select mode.
 	plugin.registerBasesView(TIMELINE_VIEW_TYPE, {
 		name: 'Task timeline',
 		icon: 'lucide-gantt-chart',

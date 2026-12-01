@@ -290,6 +290,45 @@ export function dragDays(dx: number, dayWidth: number, rtl = false): number {
 }
 
 /**
+ * One press-drag-release on a bar or one of its ends, as days moved. The view feeds it pointer
+ * positions; it says when the preview needs redrawing and, at the end, how many days to write.
+ * - Releasing writes the days moved, if any; cancelling (Escape, a lost pointer) writes nothing.
+ * - Once ended, later moves and ends are ignored, so a gesture writes at most once.
+ * - `moved` stays true once the pointer has gone a day or more, even if it comes back, so the
+ *   click that follows the release isn't taken as a tap on the bar.
+ */
+export class DragGesture {
+	days = 0;
+	moved = false;
+	ended = false;
+	private readonly dayWidth: number;
+	private readonly rtl: boolean;
+
+	constructor(dayWidth: number, rtl = false) {
+		this.dayWidth = dayWidth;
+		this.rtl = rtl;
+	}
+
+	/** The pointer is `dx` px from where it went down: true when the day count changed (redraw the preview). */
+	move(dx: number): boolean {
+		if (this.ended) return false;
+		const next = dragDays(dx, this.dayWidth, this.rtl);
+		if (next !== 0) this.moved = true;
+		if (next === this.days) return false;
+		this.days = next;
+		return true;
+	}
+
+	/** Release (`commit`) or cancel: the days to write, or null to write nothing. A cancel puts `days` back to 0. */
+	end(commit: boolean): number | null {
+		if (this.ended) return null;
+		this.ended = true;
+		if (!commit) this.days = 0;
+		return commit && this.days !== 0 ? this.days : null;
+	}
+}
+
+/**
  * The edit for moving one end of a bar by `days`, or null when nothing would change or it can't
  * be moved. A start never passes its end and an end never passes its start: they stop on the same
  * day (a milestone), so a drag never creates "starts after it ends".
