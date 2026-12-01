@@ -142,6 +142,8 @@ views:
 
 Add a **Task timeline** view to a base to see tasks on a time axis, Gantt-style, from the dates they already have.
 
+![The task timeline at Days zoom, grouped by section: bars between start and due dates under each section's summary bar, subtasks indented, two bars hatched because they wait on another task, a diamond for a one-day task, and a red line at today](docs/screenshots/timeline.png)
+
 - **Shapes:** a task with a start (`🛫`, or a scheduled date `⏳`) and a due date (`📅`) is a bar between them. A task with only one of those dates is a diamond on that day. Finished tasks end on their done (`✅`) or cancelled (`❌`) date and are faded.
 - **Problem dates are outlined, never "fixed":** a start after its due date, or a day that doesn't exist (`2026-11-31`). Change those in the note.
 - **Layout:**

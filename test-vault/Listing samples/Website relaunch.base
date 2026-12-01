@@ -1,0 +1,10 @@
+filters:
+  and:
+    - file.inFolder("Listing samples")
+views:
+  - type: tasklines-timeline
+    name: Timeline
+    timelineZoom: day
+    colorBy: priority
+    taskQuery:
+      group: section
