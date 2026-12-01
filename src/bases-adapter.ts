@@ -683,7 +683,9 @@ abstract class TaskViewBase extends BasesView {
 			else this.dropEditKeyScope();
 		});
 		this.registerDomEvent(this.rootEl, 'focusout', (ev) => {
-			if (ev.relatedTarget instanceof Node && this.rootEl.contains(ev.relatedTarget)) return;
+			// relatedTarget is a node (or null) for focus events; .instanceOf also works in a separate window.
+			const next = ev.relatedTarget as Node | null;
+			if (next?.instanceOf(Node) && this.rootEl.contains(next)) return;
 			this.dropEditKeyScope();
 		});
 	}

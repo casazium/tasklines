@@ -112,7 +112,7 @@ Status as of 0.9.9 (checked against the docs on 2026-11-20): ✅ done · ⬜ nee
 
 | File | Shows |
 | --- | --- |
-| `overview.png` | `Project tasks.base` → **Open tasks** in `test-vault/`, set to **then by** Section, **Color** Due date and the Section column off: tasks grouped by `area` then section, overdue ones red, with note columns, the toolbar and the counts line |
+| `overview.png` | `Project tasks.base` → **Open tasks** in `test-vault/`, set to **Then by** Section, **Color** Due date and the Section column off: tasks grouped by `area` then section, overdue ones red, with note columns, the toolbar and the counts line |
 | `editing.png` | **Due soon by owner**: a **Due** cell being edited |
 | `new-task.png` | The **New task** window over the view |
 | `mobile.png` | The view on a phone (Android emulator), with taller rows and the folded toolbar |

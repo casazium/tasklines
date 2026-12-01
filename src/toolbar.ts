@@ -77,7 +77,8 @@ export class TaskToolbar {
 		const propsChanged = props.map((p) => p.id + p.label).join() !== this.props.map((p) => p.id + p.label).join();
 		const queryChanged = JSON.stringify(query) !== JSON.stringify(this.query);
 		if (!propsChanged && !queryChanged) return;
-		if (this.el.contains(document.activeElement) && !propsChanged) return;
+		// The toolbar's own document: in a separate window, `document` is the main window's.
+		if (this.el.contains(this.el.doc.activeElement) && !propsChanged) return;
 		this.props = props;
 		this.query = query;
 		this.build();
@@ -185,7 +186,7 @@ export class TaskToolbar {
 			// A second level, inside each group. Hidden while there are no groups to split.
 			if (q.group !== 'none') {
 				const thenWrap = order.createSpan({ cls: 'tasklines-control' });
-				thenWrap.createSpan({ cls: 'tasklines-label', text: 'then by' });
+				thenWrap.createSpan({ cls: 'tasklines-label', text: 'Then by' });
 				const thenChoices: Array<[string, string]> = [['none', 'Nothing'], ...groupChoices.filter(([k]) => k !== 'none' && k !== q.group)];
 				const then = this.select(thenWrap, 'Then group by', thenChoices, q.subgroup === q.group ? 'none' : q.subgroup);
 				then.addEventListener('change', () => this.set({ subgroup: then.value }));

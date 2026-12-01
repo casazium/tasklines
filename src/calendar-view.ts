@@ -390,8 +390,8 @@ export class TaskCalendar {
 			if (date && !valid) meta.createSpan({ cls: 'tasklines-card-due is-overdue', text: `Not a real date: ${date}` });
 			else if (date && showDate) {
 				const d = meta.createSpan({ cls: `tasklines-card-due${overdue ? ' is-overdue' : ''}`, text: shortDate.format(utc(date)) });
-				if (overdue) d.createSpan({ cls: 'tasklines-sr-only', text: ' (overdue)' });
-			} else if (overdue) meta.createSpan({ cls: 'tasklines-sr-only', text: '(overdue)' });
+				if (overdue) d.createSpan({ cls: 'tasklines-sr-only', text: ' (Overdue)' });
+			} else if (overdue) meta.createSpan({ cls: 'tasklines-sr-only', text: '(Overdue)' });
 			if (task.recurrence) meta.createSpan({ text: '🔁', attr: { role: 'img', 'aria-label': `Repeats ${task.recurrence}` } });
 			drawWaiting(meta, waitingWords);
 		}

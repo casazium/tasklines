@@ -1,7 +1,7 @@
 // Task timeline (spike): bar rules, the range, placement, the axis and the words for each bar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, MAX_DAYS, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, timelineRange, timelineSummary, type Bar } from '../src/timeline.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, labelWidth, MAX_DAYS, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, timelineRange, timelineSummary, type Bar } from '../src/timeline.ts';
 import { limitRows, ROW_PAGE } from '../src/timeline-view.ts';
 import { configureStatuses, DEFAULT_STATUSES, statusKind } from '../src/parser.ts';
 import { addDays, daysBetween } from '../src/query.ts';
@@ -170,7 +170,8 @@ test('placing bars: inside, cut at either edge, or not at all', () => {
 
 test('day zoom: one tick a day, months marked', () => {
 	const ticks = axisTicks({ from: '2026-11-29', to: '2026-12-02' }, 'day');
-	assert.deepEqual(ticks.map((x) => x.label), ['29', '30', 'Dec 1', '2']);
+	// "Dec 1" is wider than a day: the day it covers keeps its tick but not its label.
+	assert.deepEqual(ticks.map((x) => x.label), ['29', '30', 'Dec 1', '']);
 	assert.deepEqual(ticks.map((x) => x.major), [false, false, true, false]);
 	assert.deepEqual(ticks.map((x) => x.offset), [0, 1, 2, 3]);
 });
@@ -182,9 +183,12 @@ test('week zoom: the first day, then each week start (Monday or Sunday)', () => 
 });
 
 test('month zoom: months, with the year on January and on the first tick', () => {
-	const ticks = axisTicks({ from: '2026-11-15', to: '2027-02-10' }, 'month');
-	assert.deepEqual(ticks.map((x) => x.label), ['Nov 2026', 'Dec', 'Jan 2027', 'Feb']);
-	assert.deepEqual(ticks.map((x) => x.major), [false, false, true, false]);
+	const ticks = axisTicks({ from: '2026-12-01', to: '2027-02-10' }, 'month');
+	assert.deepEqual(ticks.map((x) => x.label), ['Dec 2026', 'Jan 2027', 'Feb']);
+	assert.deepEqual(ticks.map((x) => x.major), [false, true, false]);
+	// Starting mid-month: "Nov 2026" would run into "Dec" (16 days at 3 px is 48 px), so the start isn't labelled.
+	assert.deepEqual(axisTicks({ from: '2026-11-15', to: '2027-02-10' }, 'month').map((x) => x.label), ['Dec 2026', 'Jan 2027', 'Feb']);
+	assert.deepEqual(axisTicks({ from: '2026-11-01', to: '2027-02-10' }, 'month').map((x) => x.label), ['Nov 2026', 'Dec', 'Jan 2027', 'Feb']);
 });
 
 test('a cramped label at the start is dropped, and the first month still says the year', () => {
@@ -265,4 +269,17 @@ test('the summary line counts open, overdue, done and filtered out', () => {
 	assert.equal(timelineSummary(rows, 9, TODAY), '3 open · 1 overdue · 1 done · 1 cancelled · 4 filtered out');
 	assert.equal(timelineSummary([], 0, TODAY), '0 open');
 	assert.equal(timelineSummary(rows.slice(1, 2), 1, TODAY), '1 open', 'nothing filtered: no count');
+});
+
+test('axis labels never overlap: widths measured in Obsidian stay under the estimate', () => {
+	// Rendered widths (padding and border included) at the axis's font size, Obsidian 1.15.1, macOS.
+	const measured: Record<string, number> = { 'Dec 1': 35, 'Nov 23': 44, 'Jan 2027': 56, 'Sept 30': 49, 'déc. 1': 37, 'janv. 2027': 62, 'ديسمبر 1': 47, 'نوفمبر 16': 51, 'يناير 2027': 55, '12月 1': 37, '2027年1月': 61, 'Dez 1': 35, 'мар. 30': 49, '0123456789': 77 };
+	for (const [label, px] of Object.entries(measured)) assert.ok(labelWidth(label) >= px + 3, `${label}: estimate ${labelWidth(label)} vs ${px}`);
+	// Not so generous that labels go missing: a month name and day fit in two days at day zoom,
+	// and every week label shows at week zoom, in English and Arabic.
+	for (const locale of ['en', 'ar']) {
+		const day = axisTicks({ from: '2026-11-28', to: '2026-12-05' }, 'day', 1, locale);
+		assert.deepEqual(day.map((t) => t.label === ''), [false, false, false, false, true, false, false, false], locale);
+		assert.ok(axisTicks({ from: '2026-11-02', to: '2027-01-05' }, 'week', 1, locale).every((t) => t.label !== ''), locale);
+	}
 });

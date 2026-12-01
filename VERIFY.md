@@ -948,9 +948,30 @@ Checked on 2026-12-01 in Obsidian 1.15.1 (macOS) on `main` at da616e8, with no c
   - Tab to a task whose bar was off screen scrolled the chart (844 px) so the bar was in view.
 - The note ended byte for byte as it started, and the menu setting was put back.
 
+## Newer review rules and the minimum Obsidian version
+
+Checked on 2026-12-01 before 1.7.0.
+
+- **Minimum version:** every API marked `@since` later than 1.13.0 (the `minAppVersion`) in `obsidian.d.ts` 1.14.4 was matched against `src/`. The only one used is `placeholder` on a settings text area (1.13.1), which is optional and unchanged since 1.6.0; `groupOrder` in `query.ts` is the plugin's own function. Nothing in 1.7.0 needs a newer Obsidian.
+- **Review rules:** `eslint-plugin-obsidianmd` 0.6.0 (the directory's current rules; we had 0.4.0) reported 8 warnings, all fixed, and is now the project's version:
+  - code that used the main window's `document` or `instanceof` where a separate window has its own: F2's focus check, the select bar's focus keeping, and the toolbar's "is the user typing" check;
+  - screen-reader text "(overdue)" and the "then by" label, now "(Overdue)" and "Then by" (sentence case).
+- [x] **Separate window, desktop** (macOS, Obsidian 1.15.1): F2 on a focused task opens Edit task text in that window (on two tasks in turn), and F2 in the search box doesn't. Typing in that window's search while the base was changed from the main window kept focus and the text. Select mode kept focus on the bar's control across a tick. The same checks with the previous build behaved the same: these paths happened to work, so the fixes are for correctness under the rules rather than for a bug anyone saw.
+- **Settings and saved data:** `settings.ts`, `main.ts` and the plugin's saved settings are unchanged since 1.6.0; the only new saved key is a timeline view's `timelineZoom`.
+
+## Timeline: embeds, themes, tablets, labels and dependencies at scale
+
+Checked on 2026-12-01 (macOS, Obsidian 1.15.1; Android emulator), on the build with the newer review rules.
+
+- [x] **Embedded in a note**, as a `base` code block and as `![[Task timeline.base]]`, with the page 700 px wide: both draw all 20 rows without sideways page scrolling. In each, a body drag, an end handle, Escape and a plain click behave as in a tab, and the code block never turned back into raw text in the editing view. The ⋯ menu works in an embed, and so does dragging in Reading view.
+- [x] **Light and dark themes** (the default theme): contrast against the chart's background, from computed colours. Open bars and diamonds 3.2 (light) and 3.5 (dark), overdue 3.9 and 4.3, the problem outline 2.7 and 6.3, the today line about 2.0, finished bars about 1.5 (faded on purpose; their words say "finished"). No community theme was installed to try.
+- [x] **Axis labels:** at day zoom, "Dec 1" ran into the next day's "2" (a month name is wider than a day). Fixed: a label now blanks the labels it would cover (the tick lines stay), by an estimate of its width set from widths measured in Obsidian (`labelWidth`), and the range's first label is left off when it would run into the next one (it ran into "Dec" at month zoom when the range started mid-month). A property test over many languages and zooms checks no two shown labels overlap; in Obsidian, the rendered labels didn't overlap at day, week or month zoom, in English or Arabic.
+- [x] **Tablet** (Android emulator at 1600×2560, 320 dpi, so Obsidian's tablet layout): 20 rows, no drag handles, a ⋯ on every row, no sideways page scrolling; a tap shows a task's dates, and Move one day later wrote and was undone. The name column is the touch width (120 px) on a tablet too, so names are cut short with room to spare; a wider column on wide touch screens is a possible later change. The emulator was put back to its own size.
+- [x] **Waiting markers at scale:** 2,500 tasks in a base and 2,500 outside it (half with an id, a third depending on up to three others, some across folders, some on ids no task has), against the same tasks with no dependency fields. Opening the list took 88–91 ms with dependencies and 87–94 without; the timeline 119–123 and 115–118. A redraw after a note changed: list 76–83 and 66–86 ms; timeline 94–114 and 93–110. The generated notes were removed.
+
 ## Release 1.7.0
 
-Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94), the drag fixes from the second pass (#96) and keeping a Dataview date's time (#97), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
+Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94), the drag fixes from the second pass (#96) keeping a Dataview date's time (#97) and the newer review rules (#99), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
 
 - [x] Build, lint (no warnings) and 3,429 tests. Fuzz at 200,000 cases (seed 7): no failures, 199,191 two-date moves and 809 refused. Seeds 42 and 20261201 also ran clean on the same code (see "Timeline: moving a whole bar").
 - [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):

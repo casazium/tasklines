@@ -62,8 +62,9 @@ export class SelectionBar {
 	render(state: SelectionBarState): void {
 		// Keep keyboard focus on the same control when the bar is redrawn; while a batch runs
 		// every control but Cancel is off, so focus goes there.
-		const active = document.activeElement;
-		const inside = active instanceof HTMLElement && this.el.contains(active);
+		// The bar's own document: in a separate window, `document` is the main window's.
+		const active = this.el.doc.activeElement;
+		const inside = !!active?.instanceOf(HTMLElement) && this.el.contains(active);
 		const focusKey = inside ? active.dataset.focusKey : undefined;
 		this.draw(state);
 		if (!inside) return;

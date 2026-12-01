@@ -331,7 +331,7 @@ export class TaskBoard {
 			const overdue = open && task.due < input.today;
 			const due = meta.createSpan({ cls: `tasklines-card-due${overdue ? ' is-overdue' : ''}`, text: `📅 ${task.due}` });
 			// Red alone doesn't reach a screen reader.
-			if (overdue) due.createSpan({ cls: 'tasklines-sr-only', text: ' (overdue)' });
+			if (overdue) due.createSpan({ cls: 'tasklines-sr-only', text: ' (Overdue)' });
 		}
 		const mark = PRIORITY_MARK[task.priority];
 		if (mark && input.field !== 'priority') meta.createSpan({ text: mark, attr: { role: 'img', 'aria-label': `${task.priority} priority`, title: `${task.priority} priority` } });
