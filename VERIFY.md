@@ -971,7 +971,7 @@ Checked on 2026-12-01 (macOS, Obsidian 1.15.1; Android emulator), on the build w
 
 ## Release 1.7.0
 
-Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94), the drag fixes from the second pass (#96) keeping a Dataview date's time (#97) and the newer review rules (#99), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
+Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94), the drag fixes from the second pass (#96) keeping a Dataview date's time (#97) and the newer review rules (#99) and a name column that follows the view's width (#100), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
 
 - [x] Build, lint (no warnings) and 3,429 tests. Fuzz at 200,000 cases (seed 7): no failures, 199,191 two-date moves and 809 refused. Seeds 42 and 20261201 also ran clean on the same code (see "Timeline: moving a whole bar").
 - [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):
@@ -996,4 +996,7 @@ The task name column was 120 px on any touch screen and 260 px otherwise, so a t
 - [x] **Desktop** (macOS, Obsidian 1.15.1): a 754 px view gets 226 px, every name whole; narrowed to a 469 px view without reopening, the same elements change to 141 px. Focusing a task still scrolls its bar's start into view at both widths. In Arabic the column sits on the right at the new width.
 - [x] **iPad-sized** (Obsidian's mobile emulation in an 820 px window): 232 px, every name whole, no drag handles, a ⋯ on every row. A real iPad was not tried (skipped by choice); Xcode's iPad simulator can't run Obsidian, an App Store app.
 - [x] **Android emulator:** phone (374 px view) keeps 120 px; tablet portrait (763 px) gets 229 px and landscape (1,243 px) 260 px, with no name cut short. On each, Move one day later wrote and Undo restored it, nothing scrolls sideways, and the emulator was put back to its own size; its vault matched the repo afterwards.
-
+- [x] **Before release, on the 1.7.0 draft's own files** (2026-12-01):
+  - **Separate window** (macOS): the column follows that window's resizes (260 px at 1,200 px wide, 154 px at 560, back to 260) on the same elements, with no redraw. Opening, resizing and closing a separate timeline window three times threw no errors.
+  - **Windows** (hypatia, Obsidian 1.15.1, separate profile): the plugin loads as 1.7.0; the column was 191 px as opened, 120 px with the window narrowed and 260 px widened, without a redraw. On a CRLF copy of the timeline note, a whole-bar drag and Move one week later on a Dataview line each changed only their own line, all 27 CRLF endings were kept, and Undo restored the file byte for byte. The test folder was removed; the real `obsidian.json` wasn't touched.
+  - **iPhone** (iPhone Mirroring, after Reload app without saving; the iCloud vault's `main.js` was the draft's byte for byte): the timeline loads with the phone's 120 px column, the ⋯ menu lists the Move items, Move one day later wrote ("Moved to 25 Nov – 5 Dec.") and Undo put it back. The iCloud vault matched the repo afterwards.
