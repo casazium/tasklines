@@ -341,6 +341,7 @@ test(`fuzz: ${CASES} Dataview lines with timed dates (seed ${SEED})`, () => {
 		if (!res.ok) {
 			stats.refused++;
 			assert.equal(res.reason, 'invalid-edit', `${label}: unexpected refusal ${res.reason}`);
+			if (process.env.FUZZ_SHOW) console.log('timed refused', JSON.stringify(raw), JSON.stringify(edit), res.detail);
 			continue;
 		}
 		stats.changed++;
