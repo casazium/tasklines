@@ -406,3 +406,7 @@
 /* A group's summary bar: faint, behind nothing, the span of its tasks. */
 .tasklines-tl-summary { position: absolute; top: 11px; height: 6px; inset-inline-start: var(--tl-x); width: var(--tl-w); min-width: 6px; border-radius: 3px; background: var(--text-faint); opacity: 0.6; }
 .tasklines-tl-track { cursor: default; }
+
+/* A task waiting on another (Tasks' 🆔 / ⛔): a small "Waiting" marker, and hatched bars on the timeline. */
+.tasklines-waiting { flex: none; margin-inline-start: 6px; padding: 0 5px; border-radius: var(--radius-s); border: 1px solid var(--background-modifier-border); color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.4; }
+.tasklines-tl-item.is-waiting { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 4px, transparent 4px 8px); }

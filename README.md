@@ -179,6 +179,7 @@ Every change follows the same safety rule. Tasklines re-reads the note and check
 - **Completion:** when the Tasks plugin (7.2.0 or later) is enabled, Tasklines asks it to complete tasks. Recurrence, done dates and custom status transitions then follow your Tasks settings, and a recurring task gets its next occurrence exactly as it would in the editor.
 - **Formats:** Tasks reads one format at a time (emoji or Dataview). If it's set to the other format than a line uses, Tasklines never writes the mixed result. One-off tasks are completed by Tasklines itself; recurring ones are refused, so the next occurrence is never lost.
 - **Without Tasks:** recurring tasks (marked 🔁) can't be completed from the view; open the note to complete them. Everything else works.
+- **Dependencies:** a task that depends on another (`⛔ id`, or `[dependsOn:: id]`) shows a **Waiting** marker in every view while the task it waits on (`🆔 id`, or `[id:: id]`) is still open. Point at it, or listen with a screen reader, for "Waiting on …"; on the timeline its bar is hatched. Ids work across the whole vault, as in Tasks, so the task it waits on can be in a note outside the base. Finished tasks, unknown ids and a task that depends on itself never count as blocking.
 
 ## Supported task syntax
 

@@ -801,3 +801,26 @@ Batch: editing task text (#84), tests for the checked write (#85), the platform 
 - [x] Android emulator and iPhone: see "Editing task text" above.
 - [x] #88 and #89: desktop checks in their own sections above ("Tags after the fields", "Undo last change"). Neither changes the interface beyond the new command, and the write path is unchanged, so the phone and Windows results above still apply.
 - [x] #90 (F2 for Edit text, and the undo recording moved where tests run it): see "F2 for Edit text", "Android pass for 1.6.0" and "Windows pass for Undo and F2" above. 3,159 tests pass.
+
+## Waiting markers (blocked tasks)
+
+`tests/blocked.test.ts` (15 tests) covers:
+- reading ids and dependencies in both formats, including Dataview's case-insensitive keys and fields inside code;
+- in-progress and custom statuses blocking, and finished ones not;
+- unknown ids, self-dependency, shared ids and dependency loops;
+- a custom done-kind status, and the lookup beyond the base;
+- a property test over 1,500 random graphs in both formats.
+
+Ten bugs were planted in `blocked.ts`; nine failed tests. The survivor, a guard against listing a task twice, can't make a difference, because dependencies are already de-duplicated and each task has one id.
+
+- [x] **Desktop** (2026-12-01, macOS, Obsidian 1.15.1). The sample notes in `test-vault/Timeline samples/` use both formats, plus `test-vault/Dependencies/Upstream.md` outside the base. Checked through a temporary base with all four views:
+  - The table, board, calendar and timeline all mark the same three tasks:
+    - "Polish the UI" (Dataview `dependsOn`);
+    - "Review with the team" (emoji `⛔`);
+    - "Launch day", waiting on a task in a note outside the base and on one inside it.
+
+    "Start the newsletter", which waits on a finished task, has no marker.
+  - On the timeline, waiting bars are hatched, and their labels end "waiting on …".
+  - Ticking the outside task in its own note removed it from "Launch day"'s marker without a reload. Ticking "Draft the spec" cleared both tasks waiting on it.
+  - There were no console errors in any of the four views.
+- [ ] Phones and Windows: not run yet. There's no new interaction, only a marker and a label, so it can go in the next release's device pass.

@@ -162,3 +162,7 @@ The cost follows rows drawn, not tasks in the base. Everything stays under about
   - Days, Today and ✎ (which opens Edit text) work;
   - no console errors.
 - **Not yet:** iPhone and Windows. That's part of the full device pass before release.
+
+## Step 2 built: blocked markers (2026-12-01)
+
+A **Waiting** marker in every view, with hatched bars on the timeline, for tasks whose `⛔` / `dependsOn` names an open task. The rules (pure, following the Tasks plugin) are in `src/blocked.ts`, and the checks are in VERIFY.md under "Waiting markers". Next: dragging a bar's ends.

@@ -67,7 +67,8 @@ export class TaskIndex {
 		return this.files.size;
 	}
 
-	async tasksFor(files: TFile[]): Promise<Map<string, IndexedTask[]>> {
+	/** Tasks in `files`. `record` false: don't overwrite lastStats (a lookup beyond the base, not the base itself). */
+	async tasksFor(files: TFile[], record = true): Promise<Map<string, IndexedTask[]>> {
 		const t0 = performance.now();
 		const stats: IndexStats = { filesSeen: files.length, filesSkippedNoTasks: 0, filesRead: 0, cacheHits: 0, ms: 0 };
 		const out = new Map<string, IndexedTask[]>();
@@ -101,7 +102,7 @@ export class TaskIndex {
 		);
 
 		stats.ms = performance.now() - t0;
-		this.lastStats = stats;
+		if (record) this.lastStats = stats;
 		return out;
 	}
 }
