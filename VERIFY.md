@@ -892,3 +892,22 @@ Also:
   - ⋯ menu: a bar and a same-day diamond list Move one day earlier, one day later and one week later; each wrote both dates, on emoji and Dataview lines, and Undo restored them;
   - the note ended byte for byte as it started.
 - [ ] Android, iPhone and Windows: in the next release's device pass. Touch devices get no drag, only the menu's Move items, which share the menu code checked on Android in the step above.
+
+## Release 1.7.0
+
+Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93) and moving a whole bar (#94), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
+
+- [x] Build, lint (no warnings) and 3,429 tests. Fuzz at 200,000 cases (seed 7): no failures, 199,191 two-date moves and 809 refused. Seeds 42 and 20261201 also ran clean on the same code (see "Timeline: moving a whole bar").
+- [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):
+  - **Feature sections:** "Timeline", "Waiting markers", "Timeline: changing dates" and "Timeline: moving a whole bar" above.
+  - **Quick pass:** the list shows 14 tasks, the board 15 cards, and the timeline 20 rows with 3 Waiting markers.
+  - **Redraw:** `Task timeline.base` reopened with Tasklines off showed "Unknown view type: tasklines-timeline"; turning it back on redrew its 20 rows. `Project tasks.base` redrew its 14 tasks, and the embedded base in `Manual tests/Other languages.md` its 7.
+  - **Arabic and right-to-left:** the timeline runs right to left, and dragging the middle of a bar to the right moved it 2 days earlier. Undo restored the note, and Obsidian was switched back to its original language.
+- [x] Android emulator (scripted taps): the list (14), board (15) and timeline (20 rows, 3 waiting) load. Touch gets no drag handles and no movable bars. The ⋯ menu has 11 items including Move; "Move one day later" wrote both dates ("Moved to 25 Nov – 5 Dec.") and the notice's Undo restored them. The emulator's vault matched the repo afterwards.
+- [x] iPhone (iPhone Mirroring, after "Reload app without saving" picked up the synced build): the timeline loads with its bars, diamonds and hatched waiting bars. The ⋯ menu lists the Move items; "Move one week later" wrote ("Moved to 1 Dec – 11 Dec.") and a tap on Undo put it back. A swipe across a bar wrote nothing. The iCloud vault matched the repo afterwards.
+  - Note for testers: iCloud can take a minute to bring a new `main.js` to the phone. Until then the base shows "Unknown view type: tasklines-timeline"; reload again once it arrives.
+- [x] Windows (hypatia over Tailscale, Obsidian 1.15.1, Tasks 8.6.0, separate profile, driven over SSH and the DevTools protocol), with `Launch plan.md` converted to CRLF:
+  - the timeline showed 20 rows, 7 movable bars and 3 waiting;
+  - Move one week later (emoji line), Move one day earlier (Dataview line), a whole-bar drag of 3 days and an end-handle drag of 2 days each changed only their own line;
+  - every write kept all 27 CRLF endings with no bare LF, and Undo restored the file byte for byte each time;
+  - cleanup: Obsidian was stopped and the test folder removed. The real `obsidian.json` wasn't touched (last written 20 Nov).
