@@ -4,7 +4,7 @@
 
 import type { IndexedTask } from './extract.ts';
 import { daysBetween, type RowGroup } from './query.ts';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, placeBar, timelineRange, timelineSummary, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, groupSpan, placeBar, shortDate, spanLabel, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
 
@@ -28,7 +28,7 @@ export interface TimelineInput {
 /** Rows drawn at first, and added by each Show more (like the calendar's paging). */
 export const ROW_PAGE = 200;
 const NAME_WIDTH = 260;
-const TOUCH_NAME_WIDTH = 140;
+const TOUCH_NAME_WIDTH = 120;
 
 const key = (t: IndexedTask) => `${t.path}\n${t.line}`;
 
@@ -93,7 +93,11 @@ export class TaskTimeline {
 		const range = timelineRange(placed, input.today);
 		const px = DAY_WIDTH[input.zoom];
 		const width = (daysBetween(range.from, range.to) + 1) * px;
-		const { shown, hidden } = limitRows(input.groups, this.limit);
+		// Each group in outline order (subtasks under their parent) before paging, so a page can't split them.
+		const outlined = input.groups.map((g) => treeOrder(g.rows));
+		const depthOf = new Map<ViewRow, number>();
+		for (const o of outlined) for (const x of o) depthOf.set(x.row, x.depth);
+		const { shown, hidden } = limitRows(outlined.map((o) => ({ rows: o.map((x) => x.row) })), this.limit);
 
 		const bar = this.el.createDiv({ cls: 'tasklines-tl-bar' });
 		const zooms = bar.createDiv({ cls: 'tasklines-tl-zooms', attr: { role: 'group', 'aria-label': 'Zoom' } });
@@ -133,9 +137,18 @@ export class TaskTimeline {
 				const gh = grid.createDiv({ cls: 'tasklines-tl-row tasklines-tl-group', attr: { role: 'row' } });
 				const count = rows.length === g.rows.length ? String(g.rows.length) : `${rows.length} of ${g.rows.length}`;
 				gh.createDiv({ cls: 'tasklines-tl-name', text: `${g.label || '(none)'} · ${count}`, attr: { role: 'rowheader' } });
-				gh.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
+				const ghTrack = gh.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
+				// The group's summary bar: from its tasks' earliest to latest date (all of them, not just this page).
+				const span = groupSpan(g.rows.map((r) => bars.get(r) ?? null));
+				const place = span && placeBar(span, range);
+				if (span && place) {
+					const words = spanLabel(g.label ?? '', span, input.today, input.locale);
+					const sum = ghTrack.createDiv({ cls: 'tasklines-tl-summary', attr: { role: 'img', 'aria-label': words } });
+					sum.setAttr('title', words);
+					sum.setCssProps({ '--tl-x': `${place.left * px}px`, '--tl-w': `${place.width * px}px` });
+				}
 			}
-			for (const r of rows) this.drawRow(grid, r, bars.get(r) ?? null, range, px, input);
+			for (const r of rows) this.drawRow(grid, r, bars.get(r) ?? null, range, px, input, depthOf.get(r) ?? 0);
 		});
 		if (hidden) {
 			const more = this.el.createEl('button', { cls: 'tasklines-btn tasklines-more', text: `Show ${Math.min(ROW_PAGE, hidden)} more`, attr: { 'data-focus-key': 'more' } });
@@ -162,10 +175,11 @@ export class TaskTimeline {
 		}
 	}
 
-	private drawRow(grid: HTMLElement, r: ViewRow, b: Bar | null, range: { from: string; to: string }, px: number, input: TimelineInput): void {
+	private drawRow(grid: HTMLElement, r: ViewRow, b: Bar | null, range: { from: string; to: string }, px: number, input: TimelineInput, depth: number): void {
 		const row = grid.createDiv({ cls: 'tasklines-tl-row', attr: { role: 'row' } });
 		row.dataset.key = key(r.task);
 		const name = row.createDiv({ cls: 'tasklines-tl-name', attr: { role: 'cell' } });
+		if (depth) name.setCssProps({ '--tl-depth': String(depth) });
 		const link = name.createEl('a', { text: r.task.text || '(empty)', href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
 		link.dataset.focusKey = 'open';
 		link.addEventListener('click', (ev) => {
@@ -178,19 +192,25 @@ export class TaskTimeline {
 			input.editText(r.task);
 		});
 		const track = row.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
+		const label = b ? barLabel(r.task.text, b, input.today, input.locale) : `${r.task.text || '(empty)'}, no dates`;
+		const place = b ? placeBar(b, range) : null;
+		const detail = b && !place ? `${label} (outside the chart)` : label;
+		// Tapping anywhere on the row's track shows its full text and dates: on a phone the name is cut short.
+		track.addEventListener('click', () => this.showDetail(detail));
+		if (!b || !place) row.addEventListener('focusin', () => this.showDetail(detail));
 		if (!b) {
 			track.createSpan({ cls: 'tasklines-tl-nodate', text: 'No dates' });
 			return;
 		}
-		const label = barLabel(r.task.text, b, input.today, input.locale);
-		const place = placeBar(b, range);
 		if (!place) {
 			// Outside the drawn window (only when the range was cut): say where it went.
 			// The arrow points the way time runs: toward the start for earlier, the end for later.
 			const before = b.to < range.from;
 			const towardStart = this.rtl() ? '→' : '←';
 			const towardEnd = this.rtl() ? '←' : '→';
-			name.createSpan({ cls: 'tasklines-tl-offrange', text: before ? `${towardStart} ${b.to}` : `${towardEnd} ${b.from}`, attr: { 'aria-label': `${label} (outside the chart)` } });
+			// In the track, like "No dates", where there is room for the whole date on a phone too.
+			const when = shortDate(before ? b.to : b.from, input.today, input.locale);
+			track.createSpan({ cls: 'tasklines-tl-offrange', text: `${before ? towardStart : towardEnd} ${when}`, attr: { 'aria-label': detail } });
 			return;
 		}
 		const overdue = !b.finished && b.toField === 'due' && b.to < input.today;
@@ -199,7 +219,10 @@ export class TaskTimeline {
 		// and the detail line to touch and keyboard users (tap the bar, or focus the task).
 		const item = track.createDiv({ cls: cls.join(' '), attr: { role: 'img', 'aria-label': label } });
 		item.setAttr('title', label);
-		item.addEventListener('click', () => this.showDetail(label));
+		item.addEventListener('click', (ev) => {
+			ev.stopPropagation(); // the track's own listener would show the same words again
+			this.showDetail(label);
+		});
 		row.addEventListener('focusin', () => {
 			this.showDetail(label);
 			this.bringIntoView(start, start + size);

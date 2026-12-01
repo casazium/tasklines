@@ -157,7 +157,8 @@ export function axisTicks(range: { from: string; to: string }, zoom: TimelineZoo
 
 const FIELD_WORDS: Record<DateKey, string> = { start: 'starts', scheduled: 'scheduled', due: 'due', done: 'done', cancelled: 'cancelled' };
 
-const shortDate = (date: string, today: string, locale: string): string => {
+/** A short date in `locale`, with the year only when it isn't today's: "1 Jun 2031", "3 Dec". */
+export const shortDate = (date: string, today: string, locale = 'en'): string => {
 	const [y, m, d] = date.split('-').map(Number) as [number, number, number];
 	return `${d} ${monthNames(locale)[m - 1] ?? ''}${date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${y}`}`;
 };
@@ -197,4 +198,62 @@ export function timelineSummary(shown: Array<{ task: Pick<IndexedTask, 'status' 
 	const hidden = total - shown.length;
 	if (hidden > 0) parts.push(`${hidden} filtered out`);
 	return parts.join(' · ');
+}
+
+type TreeTask = Pick<IndexedTask, 'path' | 'line' | 'parentLine'>;
+
+/**
+ * Rows in outline order: each subtask right after its parent (and its parent's earlier subtasks),
+ * siblings in the order given. `depth` is how many of a row's parent tasks are also in the list:
+ * a subtask whose parent was filtered out sits at the top level rather than indented under nothing.
+ */
+export function treeOrder<R extends { task: TreeTask }>(rows: R[]): Array<{ row: R; depth: number }> {
+	const keyOf = (path: string, line: number) => `${path}\n${line}`;
+	const present = new Map<string, R>();
+	for (const r of rows) present.set(keyOf(r.task.path, r.task.line), r);
+	const children = new Map<R, R[]>();
+	const roots: R[] = [];
+	for (const r of rows) {
+		const parent = r.task.parentLine === undefined ? undefined : present.get(keyOf(r.task.path, r.task.parentLine));
+		if (parent && parent !== r) {
+			const list = children.get(parent) ?? [];
+			list.push(r);
+			children.set(parent, list);
+		} else roots.push(r);
+	}
+	const out: Array<{ row: R; depth: number }> = [];
+	const seen = new Set<R>();
+	const visit = (r: R, depth: number) => {
+		if (seen.has(r)) return; // a row listed twice is shown once
+		seen.add(r);
+		out.push({ row: r, depth });
+		for (const c of children.get(r) ?? []) visit(c, depth + 1);
+	};
+	for (const r of roots) visit(r, 0);
+	// Anything not reached (a parent loop, which the indexer never produces) still appears, at the top level.
+	for (const r of rows) visit(r, 0);
+	return out;
+}
+
+/**
+ * The summary bar for a group heading: its tasks' earliest to latest date, or null when none has
+ * one. Like the chart's range, finished tasks only count when the group has no open dated task, so
+ * a project's bar shows the work still ahead, not years of history.
+ */
+export function groupSpan(bars: Array<(Pick<Bar, 'from' | 'to'> & { finished?: boolean }) | null>): { from: string; to: string } | null {
+	const dated = bars.filter((b): b is Pick<Bar, 'from' | 'to'> & { finished?: boolean } => b !== null);
+	const open = dated.filter((b) => !b.finished);
+	let from: string | null = null;
+	let to: string | null = null;
+	for (const b of open.length ? open : dated) {
+		if (from === null || b.from < from) from = b.from;
+		if (to === null || b.to > to) to = b.to;
+	}
+	return from !== null && to !== null ? { from, to } : null;
+}
+
+/** Words for a group's summary bar: "Launch plan: 24 Nov to 21 Dec". */
+export function spanLabel(group: string, span: { from: string; to: string }, today: string, locale = 'en'): string {
+	const name = group || '(none)';
+	return span.from === span.to ? `${name}: ${shortDate(span.from, today, locale)}` : `${name}: ${shortDate(span.from, today, locale)} to ${shortDate(span.to, today, locale)}`;
 }

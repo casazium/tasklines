@@ -113,3 +113,52 @@ Agreed with the maintainer after the spike.
 3. Dragging a bar's ends.
 4. Dragging a whole bar.
 5. Arrows and property bars, only on request.
+
+## Step 1 built: the read-only timeline (2026-12-01)
+
+What the decisions above added to the spike:
+- **Subtasks:** shown in outline order under their parent and indented (`treeOrder`). The order is applied per group before paging, so a page never separates a subtask from its parent. A subtask whose parent is filtered out moves to the top level.
+- **Summary bars:** each group heading has a faint bar from its tasks' earliest to latest date (`groupSpan`). Like the range, it counts open work, or the history when nothing is open, and has localized words for screen readers (`spanLabel`).
+- **Phones:** a 120 px name column. Tapping anywhere on a row's track shows its full text and dates in the detail line. Off-chart markers sit in the track with the full date ("→ 1 Jun 2031") rather than squeezed beside the name.
+
+### Performance (desktop, the decision for a virtual list)
+
+| Tasks in base | First draw (incl. indexing) | Redraw, 200 rows | After 3× Show more (800 rows) | Scroll layout |
+| --- | --- | --- | --- | --- |
+| 1,000 | 107 ms | 26 ms | 81 ms | 4 ms |
+| 5,000 | 102 ms | 31 ms | 87 ms | 4 ms |
+| 10,000 | 121 ms | 37 ms | 98 ms | 4 ms |
+
+The cost follows rows drawn, not tasks in the base. Everything stays under about 100 ms, so we keep **Show more**; the virtual list waits until someone needs it. The notes were generated with subtasks, undated and finished tasks mixed in, then deleted.
+
+### Tests
+
+- **New test files:**
+  - `tests/timeline-tree.test.ts` (outline order and summary bars, with property tests over 2,000 random task trees);
+  - `tests/timeline-pipeline.test.ts` (the view's whole chain over 400 random vaults, axis ticks in 9 languages and 3 zooms, empty and broken inputs, all-finished and all-future vaults, and a 10,000-task timing budget).
+- **Totals:** 3,210 tests pass. `timeline.ts` is at 100% of lines.
+- **Planted bugs:** ten were planted in `timeline.ts`, and every one failed at least one test:
+  - un-indented subtasks;
+  - subtasks not placed under their parent;
+  - duplicate rows;
+  - dropped rows;
+  - wrong group spans;
+  - finished tasks stretching the range;
+  - cramped leading labels;
+  - the first month without its year;
+  - no "started" wording;
+  - unreal due dates counted as overdue.
+
+### Checked in Obsidian
+
+- **Desktop, English and Arabic:**
+  - subtasks indent inward in both directions;
+  - summary bars start exactly at their group's earliest open task, with localized words;
+  - tapping a row's track shows the details, including for undated and off-chart tasks.
+- **Android emulator,** with real taps and swipes:
+  - the chart renders at Weeks with today in view, with indented subtasks and all the bar kinds;
+  - swiping scrolls the chart both ways without opening Obsidian's sidebars;
+  - tapping rows shows their details;
+  - Days, Today and ✎ (which opens Edit text) work;
+  - no console errors.
+- **Not yet:** iPhone and Windows. That's part of the full device pass before release.
