@@ -52,23 +52,39 @@ Code: rules in `src/timeline.ts` (pure, `tests/timeline.test.ts`), rendering in 
 | 4 | Rows past the 500 limit vanished without the note when the limit fell on a group boundary. | **Fixed:** a pure `limitRows`, with tests for the review's cases. Group counts read "N of M". |
 | 5 | Every redraw reset the vertical scroll and dropped keyboard focus. | **Fixed:** both scroll positions and focus are kept, as the calendar does. Checked by editing the note and clicking a zoom button. |
 | 6 | The saved scroll position was keyed on the range start, and a timing race could open at the far left. | **Fixed:** keyed on the zoom; the scroll to today happens in the same draw. |
-| 7 | Right-to-left mixed physical and logical positions. | **Interim:** the chart is drawn left to right in every language. A right-to-left time axis is an open question. |
+| 7 | Right-to-left mixed physical and logical positions. | **Fixed:** positions are logical (CSS variables with `inset-inline-start`), so in Arabic or Hebrew the names sit on the right and time runs leftward. Scrolling handles right-to-left's negative positions, and the off-chart arrows point the way time runs. Checked in Obsidian in Arabic. |
 | 8 | The first axis label overlapped the next. | **Fixed:** a cramped leading label is dropped, and the first month label always gives the year. |
-| 9 | Finished tasks crowd the chart. | **Partly:** they no longer stretch the range. Whether to hide them by default is open. |
-| 10 | Bars aren't focusable: no tooltip on touch or keyboard, and no keyboard panning. | **Partly:** the scroll area is focusable, and labels are read once. Tap or focus to see a bar's dates is open. |
-| 11 | The Color option barely shows on solid bars. | **Open.** |
-| 12 | Plain DOM rows (500 at most), and 30,000 px at day zoom for a cut range. | **Partly:** one today line instead of one per row. A virtual list or "Show more" is open. |
+| 9 | Finished tasks crowd the chart. | **Fixed:** they no longer stretch the range, and the toolbar's existing completed filter ("All completed", "Completed in the last N days") hides them, as in every view. No new option is needed. |
+| 10 | Bars aren't focusable: no tooltip on touch or keyboard, and no keyboard panning. | **Fixed without adding tab stops:** a detail line, announced to screen readers, shows a bar's dates when it is tapped or clicked or when its task gets focus. Focusing a task scrolls its bar into view (keyboard panning). The scroll area is focusable for arrow-key scrolling. |
+| 11 | The Color option barely shows on solid bars. | **Fixed:** a tinted bar takes the tone as its colour (for example red when colouring by due date). |
+| 12 | Plain DOM rows (500 at most), and 30,000 px at day zoom for a cut range. | **Fixed for the spike:** 200 rows at a time with **Show more**, like the calendar, which then moves focus to the first new task. One today line instead of one per row. A virtual list remains a design choice for the real feature. |
 | 13 | English month names. | **Fixed:** `Intl`, in Obsidian's language, with a test. |
-| 14 | Small duplications, no stats line. | **Partly:** uses `daysBetween` and `weekday`, and has an empty state. A stats line is open. |
+| 14 | Small duplications, no stats line. | **Fixed:** it uses `daysBetween` and `weekday`, and has an empty state and a summary line (open, overdue, done, cancelled, filtered out; each task counted once). |
 | 15 | Zoom clicks rewrote the `.base` file (the spike's sample base had picked one up). | **Fixed:** zoom is kept in memory, and the stray line was removed from the sample base. |
-| 16 | Rule quirks: a cancelled task ended on its ✅; milestone wording. | **Fixed** ("starts", "scheduled", "done", "cancelled"). An open task with only a past start isn't marked late: open. |
-| 17 | `addDays` in local time misbehaves in `Pacific/Apia` 2011. | **Open:** this is a shared helper (`query.ts`) used by every view. Ordinary daylight-saving changes were checked and are fine. |
+| 16 | Rule quirks: a cancelled task ended on its ✅; milestone wording. | **Fixed:** "starts", "scheduled", "done", "cancelled", and "started" once a start has passed. An open task with only a past start is deliberately not "late", because only a due date can be missed; a test pins this down. |
+| 17 | `addDays` in local time misbehaves in `Pacific/Apia` 2011. | **Fixed:** `addDays` now works in UTC (shared by every view) and keeps years 0–99 as written. `tests/dates.test.ts` runs the date helpers in child processes under six time zones, including Samoa, and fails against the old code. |
 
 The review also confirmed what is sound:
 - the split between pure rules and rendering;
 - placement and date checks (with 20,000 random ranges);
 - leap years and month ends;
 - that every AGENTS.md rule is kept.
+
+## Second round (fixing the open findings)
+
+- **Unit:** 25 timeline tests and 4 date tests. `timeline.ts` is at 100% of lines; the full suite is 3,188 tests.
+- **Desktop Obsidian:**
+  - the summary line;
+  - 200 rows, then "Show 73 more", with focus moving to the first new task;
+  - the detail line when a bar is clicked;
+  - keyboard panning when a far task is focused;
+  - tinted bars with Color by due date (overdue in the theme's red).
+- **Arabic:**
+  - names on the right, earlier dates further right;
+  - today visible on opening, and the Today button working after scrolling away;
+  - panning to a focused task;
+  - Arabic month labels, and arrows pointing the way time runs.
+- **Not covered:** the drawing code (`timeline-view.ts`) has no automated tests, like every view in this repository. It needs Obsidian's DOM helpers. A DOM test setup would be new infrastructure, a separate decision.
 
 ## Open design questions
 
@@ -78,9 +94,7 @@ The review also confirmed what is sound:
 4. **Subtasks:** indent rows as a tree, using the existing `depth` and `parentLine`?
 5. **Many tasks:** reuse the table's virtual list, or add "Show more" like the calendar?
 6. **Phones:** scroll sideways with a narrower zoom (the spike's choice), or fall back to a list by date like the calendar's agenda?
-7. **Right to left:** should time run right to left?
-8. **Touch and keyboard:** tap or focus a bar to see its dates?
-9. **Project bars:** should a note's properties (a project's start and end) draw a bar for the note?
+7. **Project bars:** should a note's properties (a project's start and end) draw a bar for the note?
 
 ## Suggested next step
 

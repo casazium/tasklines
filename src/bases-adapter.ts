@@ -843,13 +843,18 @@ class TaskTimelineView extends TaskViewBase {
 
 	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter) {
 		super(controller, parentEl, index, writer, { showGroup: true, select: false });
-		this.timeline = new TaskTimeline(this.rootEl);
+		this.timeline = new TaskTimeline(this.rootEl, this.statsEl);
 		this.rootEl.addClass('tasklines-timeline-view');
 	}
 
 	onunload(): void {
 		super.onunload();
 		this.timeline.el.remove();
+	}
+
+	protected onQueryChange(q: TaskQuery): void {
+		this.timeline.resetLimit();
+		super.onQueryChange(q);
 	}
 
 	protected draw(rows: ViewRow[], _tasksByPath: Map<string, IndexedTask[]>, today: string): void {

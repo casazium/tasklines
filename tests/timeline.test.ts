@@ -1,8 +1,8 @@
 // Task timeline (spike): bar rules, the range, placement, the axis and the words for each bar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, MAX_DAYS, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, timelineRange, type Bar } from '../src/timeline.ts';
-import { limitRows } from '../src/timeline-view.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, MAX_DAYS, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, timelineRange, timelineSummary, type Bar } from '../src/timeline.ts';
+import { limitRows, ROW_PAGE } from '../src/timeline-view.ts';
 import { configureStatuses, DEFAULT_STATUSES, statusKind } from '../src/parser.ts';
 import { addDays, daysBetween } from '../src/query.ts';
 import { isRealDate } from '../src/calendar.ts';
@@ -219,6 +219,8 @@ test('bar labels say what a sighted user sees', () => {
 	assert.equal(barLabel('Write report', bar({ from: '2026-11-20', to: '2026-11-28' }), TODAY), 'Write report, 20 Nov to 28 Nov, overdue');
 	assert.equal(barLabel('Ship', ms('due', '2027-01-05'), TODAY), 'Ship, due 5 Jan 2027', 'another year is spelled out');
 	assert.equal(barLabel('Begin', ms('start', '2026-12-04'), TODAY), 'Begin, starts 4 Dec');
+	assert.equal(barLabel('Begun', ms('start', '2026-11-20'), TODAY), 'Begun, started 20 Nov', 'a start that has passed: "started", and not late');
+	assert.equal(barLabel('Today', ms('start', TODAY), TODAY), 'Today, starts 1 Dec', 'starting today is not past');
 	assert.equal(barLabel('Meet', ms('scheduled', '2026-12-04'), TODAY), 'Meet, scheduled 4 Dec');
 	assert.equal(barLabel('Old', ms('done', '2026-11-20', { finished: true }), TODAY), 'Old, done 20 Nov, finished');
 	assert.equal(barLabel('Dropped', ms('cancelled', '2026-11-20', { finished: true }), TODAY), 'Dropped, cancelled 20 Nov, finished');
@@ -226,7 +228,7 @@ test('bar labels say what a sighted user sees', () => {
 	assert.equal(barLabel('', bar({ problems: ['start-after-end', 'not-a-real-date'] }), TODAY), '(empty), 2 Dec to 9 Dec, starts after it ends, has a date that is not a real day');
 });
 
-// ---- Row limit (review finding: rows past it vanished without the note) ----
+// ---- Row paging (review finding: rows past the limit vanished without the note) ----
 
 test('the row limit counts every hidden row, at a group boundary too', () => {
 	const g = (n: number) => ({ rows: Array.from({ length: n }, (_, i) => i) });
@@ -236,4 +238,31 @@ test('the row limit counts every hidden row, at a group boundary too', () => {
 		assert.equal(out.shown.reduce((n, rows) => n + rows.length, 0), Math.min(500, sizes.reduce((a, b) => a + b, 0)));
 		assert.equal(out.shown.length, sizes.length);
 	}
+});
+
+test('paging: one page at first, a page more each time, never past the end', () => {
+	const g = (n: number) => ({ rows: Array.from({ length: n }, (_, i) => i) });
+	const groups = [g(150), g(150), g(150)];
+	const sizes = (limit: number) => limitRows(groups, limit).shown.map((r) => r.length);
+	assert.deepEqual(sizes(ROW_PAGE), [150, 50, 0]);
+	assert.deepEqual(sizes(ROW_PAGE * 2), [150, 150, 100]);
+	assert.deepEqual(sizes(ROW_PAGE * 3), [150, 150, 150]);
+	assert.equal(limitRows(groups, ROW_PAGE * 3).hidden, 0);
+	assert.equal(limitRows(groups, ROW_PAGE).hidden, 250);
+	assert.deepEqual(limitRows([g(5)], 0), { shown: [[]], hidden: 5 }, 'a limit of 0 shows nothing and hides all');
+});
+
+// ---- The summary line ----
+
+test('the summary line counts open, overdue, done and filtered out', () => {
+	const rows = [
+		{ task: { status: ' ', due: '2026-11-20' } },
+		{ task: { status: '/', due: '2026-12-20' } },
+		{ task: { status: ' ', due: '2026-11-31' } }, // not a real day: not counted overdue
+		{ task: { status: 'x', due: '2026-11-01' } },
+		{ task: { status: '-' } },
+	];
+	assert.equal(timelineSummary(rows, 9, TODAY), '3 open · 1 overdue · 1 done · 1 cancelled · 4 filtered out');
+	assert.equal(timelineSummary([], 0, TODAY), '0 open');
+	assert.equal(timelineSummary(rows.slice(1, 2), 1, TODAY), '1 open', 'nothing filtered: no count');
 });

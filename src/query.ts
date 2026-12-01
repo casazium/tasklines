@@ -116,10 +116,14 @@ export function normalizeTag(tag: string): string {
 }
 
 export function addDays(isoDate: string, days: number): string {
+	// In UTC, so a time zone that skipped a day (Samoa, 30 Dec 2011) can't shift the result.
 	const [y, m, d] = isoDate.split('-').map(Number);
-	const date = new Date(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days);
-	const pad = (n: number) => String(n).padStart(2, '0');
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	const date = new Date(0);
+	// setUTCFullYear takes the year as given (Date.UTC reads 0-99 as 1900-1999).
+	date.setUTCFullYear(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+	date.setUTCDate(date.getUTCDate() + days);
+	const pad = (n: number, w = 2) => String(n).padStart(w, '0');
+	return `${pad(date.getUTCFullYear(), 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
 /** Whole days from `a` to `b` (both YYYY-MM-DD); negative if b is earlier. */

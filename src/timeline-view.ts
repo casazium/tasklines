@@ -4,7 +4,7 @@
 
 import type { IndexedTask } from './extract.ts';
 import { daysBetween, type RowGroup } from './query.ts';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, placeBar, timelineRange, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, placeBar, timelineRange, timelineSummary, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
 
@@ -25,8 +25,8 @@ export interface TimelineInput {
 	touch: boolean;
 }
 
-/** Rows drawn at most, for the spike: the table's virtual list would take over here. */
-export const ROW_LIMIT = 500;
+/** Rows drawn at first, and added by each Show more (like the calendar's paging). */
+export const ROW_PAGE = 200;
 const NAME_WIDTH = 260;
 const TOUCH_NAME_WIDTH = 140;
 
@@ -47,17 +47,30 @@ export function limitRows<R>(groups: Array<{ rows: R[] }>, limit: number): { sho
 
 export class TaskTimeline {
 	readonly el: HTMLElement;
+	private statsEl: HTMLElement;
 	/** Zoom of the last draw: a new zoom starts at today, a redraw keeps the reader's place. */
 	private lastZoom: TimelineZoom | null = null;
+	/** Rows shown; grows with Show more, back to one page when the filters change. */
+	private limit = ROW_PAGE;
+	private input: TimelineInput | null = null;
+	/** Shows the dates of the bar last tapped or focused: touch and keyboard users get no tooltip. */
+	private detailEl: HTMLElement | null = null;
+	private scrollEl: HTMLElement | null = null;
 
-	constructor(parent: HTMLElement) {
+	resetLimit(): void {
+		this.limit = ROW_PAGE;
+	}
+
+	constructor(parent: HTMLElement, statsEl: HTMLElement) {
 		this.el = parent.createDiv({ cls: 'tasklines-timeline' });
+		this.statsEl = statsEl;
 	}
 
 	render(input: TimelineInput): void {
+		this.input = input;
 		// Keep the reader's place and keyboard focus across the redraw, as the calendar does.
 		const old = this.el.querySelector<HTMLElement>('.tasklines-tl-scroll');
-		const keep = old && this.lastZoom === input.zoom ? { left: old.scrollLeft, top: old.scrollTop } : null;
+		const keep = old && this.lastZoom === input.zoom ? { start: this.scrollStart(old), top: old.scrollTop } : null;
 		const focused = this.el.ownerDocument.activeElement;
 		const inView = focused?.instanceOf(HTMLElement) && this.el.contains(focused);
 		const focusRow = inView ? focused.closest<HTMLElement>('[data-key]')?.dataset.key : undefined;
@@ -66,10 +79,12 @@ export class TaskTimeline {
 		this.lastZoom = input.zoom;
 		this.el.empty();
 
+		this.statsEl.empty();
 		if (input.total === 0) {
 			this.el.createDiv({ cls: 'tasklines-empty', text: 'No checkbox tasks in the notes this base selects.' });
 			return;
 		}
+		this.statsEl.createSpan({ cls: 'tasklines-summary', text: timelineSummary([...new Map(input.groups.flatMap((g) => g.rows).map((r) => [key(r.task), r])).values()], input.total, input.today) });
 
 		const bars = new Map<ViewRow, Bar | null>();
 		for (const g of input.groups) for (const r of g.rows) bars.set(r, barFor(r.task));
@@ -78,7 +93,7 @@ export class TaskTimeline {
 		const range = timelineRange(placed, input.today);
 		const px = DAY_WIDTH[input.zoom];
 		const width = (daysBetween(range.from, range.to) + 1) * px;
-		const { shown, hidden } = limitRows(input.groups, ROW_LIMIT);
+		const { shown, hidden } = limitRows(input.groups, this.limit);
 
 		const bar = this.el.createDiv({ cls: 'tasklines-tl-bar' });
 		const zooms = bar.createDiv({ cls: 'tasklines-tl-zooms', attr: { role: 'group', 'aria-label': 'Zoom' } });
@@ -90,10 +105,12 @@ export class TaskTimeline {
 		const notes: string[] = [];
 		if (undated) notes.push(`${undated} without dates`);
 		if (range.clipped) notes.push('dates far from today are marked with an arrow');
-		if (hidden) notes.push(`showing the first ${ROW_LIMIT} tasks, ${hidden} more not shown`);
+		if (hidden) notes.push(`${hidden} more below`);
 		if (notes.length) bar.createSpan({ cls: 'tasklines-tl-note', text: notes.join(' · ') });
+		this.detailEl = this.el.createDiv({ cls: 'tasklines-tl-detail', attr: { 'aria-live': 'polite' } });
 
 		const scroll = this.el.createDiv({ cls: 'tasklines-tl-scroll', attr: { tabindex: '0', 'aria-label': 'Timeline, scrolls sideways' } });
+		this.scrollEl = scroll;
 		scroll.setCssProps({ '--tl-name-width': `${input.touch ? TOUCH_NAME_WIDTH : NAME_WIDTH}px`, '--tl-width': `${width}px`, '--tl-day': `${px}px` });
 		const grid = scroll.createDiv({ cls: 'tasklines-tl-grid', attr: { role: 'table', 'aria-label': 'Task timeline' } });
 
@@ -103,11 +120,11 @@ export class TaskTimeline {
 		const axis = head.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'columnheader', 'aria-label': 'Dates' } });
 		for (const tick of axisTicks(range, input.zoom, input.weekStart, input.locale)) {
 			const el = axis.createDiv({ cls: `tasklines-tl-tick${tick.major ? ' is-major' : ''}`, text: tick.label, attr: { 'aria-hidden': 'true' } });
-			el.setCssProps({ left: `${tick.offset * px}px` });
+			el.setCssProps({ '--tl-x': `${tick.offset * px}px` });
 		}
 		const todayLeft = placeBar({ from: input.today, to: input.today }, range)?.left;
 		// One today line over the whole chart, not one per row.
-		if (todayLeft !== undefined) grid.createDiv({ cls: 'tasklines-tl-today', attr: { 'aria-hidden': 'true' } }).setCssProps({ left: `calc(var(--tl-name-width) + ${todayLeft * px + px / 2}px)` });
+		if (todayLeft !== undefined) grid.createDiv({ cls: 'tasklines-tl-today', attr: { 'aria-hidden': 'true' } }).setCssProps({ '--tl-x': `${todayLeft * px + px / 2}px` });
 
 		input.groups.forEach((g, gi) => {
 			const rows = shown[gi] ?? [];
@@ -120,13 +137,23 @@ export class TaskTimeline {
 			}
 			for (const r of rows) this.drawRow(grid, r, bars.get(r) ?? null, range, px, input);
 		});
+		if (hidden) {
+			const more = this.el.createEl('button', { cls: 'tasklines-btn tasklines-more', text: `Show ${Math.min(ROW_PAGE, hidden)} more`, attr: { 'data-focus-key': 'more' } });
+			more.addEventListener('click', () => {
+				const firstNew = this.limit;
+				this.limit += ROW_PAGE;
+				if (this.input) this.render(this.input);
+				// The button may be gone now; keyboard focus moves to the first task it brought in.
+				this.el.querySelectorAll<HTMLElement>('.tasklines-tl-row[data-key] .tasklines-open')[firstNew]?.focus();
+			});
+		}
 
 		const scrollToToday = () => {
-			if (todayLeft !== undefined) scroll.scrollLeft = Math.max(0, todayLeft * px - scroll.clientWidth / 3);
+			if (todayLeft !== undefined) this.setScrollStart(scroll, Math.max(0, todayLeft * px - scroll.clientWidth / 3));
 		};
 		todayBtn.addEventListener('click', scrollToToday);
 		if (keep) {
-			scroll.scrollLeft = keep.left;
+			this.setScrollStart(scroll, keep.start);
 			scroll.scrollTop = keep.top;
 		} else if (startAtToday) scrollToToday();
 		if (focusKey) {
@@ -159,18 +186,55 @@ export class TaskTimeline {
 		const place = placeBar(b, range);
 		if (!place) {
 			// Outside the drawn window (only when the range was cut): say where it went.
+			// The arrow points the way time runs: toward the start for earlier, the end for later.
 			const before = b.to < range.from;
-			name.createSpan({ cls: 'tasklines-tl-offrange', text: before ? `← ${b.to}` : `→ ${b.from}`, attr: { 'aria-label': `${label} (outside the chart)` } });
+			const towardStart = this.rtl() ? '→' : '←';
+			const towardEnd = this.rtl() ? '←' : '→';
+			name.createSpan({ cls: 'tasklines-tl-offrange', text: before ? `${towardStart} ${b.to}` : `${towardEnd} ${b.from}`, attr: { 'aria-label': `${label} (outside the chart)` } });
 			return;
 		}
 		const overdue = !b.finished && b.toField === 'due' && b.to < input.today;
 		const cls = ['tasklines-tl-item', b.shape === 'milestone' ? 'is-milestone' : 'is-bar', b.finished ? 'is-finished' : '', overdue ? 'is-overdue' : '', b.problems.length ? 'has-problem' : '', place.cutStart ? 'is-cut-start' : '', place.cutEnd ? 'is-cut-end' : ''].filter(Boolean);
-		// The words go to screen readers once (aria-label); the tooltip shows them to pointer users.
+		// The words go to screen readers once (aria-label); the tooltip shows them to pointer users,
+		// and the detail line to touch and keyboard users (tap the bar, or focus the task).
 		const item = track.createDiv({ cls: cls.join(' '), attr: { role: 'img', 'aria-label': label } });
 		item.setAttr('title', label);
+		item.addEventListener('click', () => this.showDetail(label));
+		row.addEventListener('focusin', () => {
+			this.showDetail(label);
+			this.bringIntoView(start, start + size);
+		});
 		// A milestone is a fixed-size diamond centred on its day; a bar spans its days.
-		if (b.shape === 'milestone') item.setCssProps({ left: `${place.left * px + px / 2 - 6}px` });
-		else item.setCssProps({ left: `${place.left * px}px`, width: `${place.width * px}px` });
+		const start = b.shape === 'milestone' ? place.left * px + px / 2 - 6 : place.left * px;
+		const size = b.shape === 'milestone' ? 12 : place.width * px;
+		item.setCssProps({ '--tl-x': `${start}px`, '--tl-w': `${size}px` });
 		drawTint(item, name, input.tint?.(r));
+	}
+
+	private showDetail(text: string): void {
+		this.detailEl?.setText(text);
+	}
+
+	/** Keyboard panning: scroll sideways so a focused task's bar (from `a` to `b` px along the time axis) is in view. */
+	private bringIntoView(a: number, b: number): void {
+		const scroll = this.scrollEl;
+		if (!scroll) return;
+		const nameWidth = parseFloat(scroll.style.getPropertyValue('--tl-name-width')) || 0;
+		const view = scroll.clientWidth - nameWidth;
+		const at = this.scrollStart(scroll);
+		if (a < at || b > at + view) this.setScrollStart(scroll, Math.max(0, a - view / 3));
+	}
+
+	private rtl(): boolean {
+		return this.el.win.getComputedStyle(this.el).direction === 'rtl';
+	}
+
+	/** How far the chart is scrolled from the start of time, in either text direction (right-to-left scrolls to negative values). */
+	private scrollStart(scroll: HTMLElement): number {
+		return this.rtl() ? -scroll.scrollLeft : scroll.scrollLeft;
+	}
+
+	private setScrollStart(scroll: HTMLElement, x: number): void {
+		scroll.scrollLeft = this.rtl() ? -x : x;
 	}
 }

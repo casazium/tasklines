@@ -164,11 +164,37 @@ const shortDate = (date: string, today: string, locale: string): string => {
 
 /** Words for a bar, for screen readers and the tooltip: "Write report, 2 Dec to 9 Dec, overdue". */
 export function barLabel(text: string, bar: Bar, today: string, locale = 'en'): string {
-	const when = bar.shape === 'milestone' ? `${FIELD_WORDS[bar.toField]} ${shortDate(bar.to, today, locale)}` : `${shortDate(bar.from, today, locale)} to ${shortDate(bar.to, today, locale)}`;
+	// A start that has passed reads "started"; it isn't late, since only a due date can be missed.
+	const word = bar.toField === 'start' && bar.to < today ? 'started' : FIELD_WORDS[bar.toField];
+	const when = bar.shape === 'milestone' ? `${word} ${shortDate(bar.to, today, locale)}` : `${shortDate(bar.from, today, locale)} to ${shortDate(bar.to, today, locale)}`;
 	const notes: string[] = [];
 	if (bar.finished) notes.push('finished');
 	else if (bar.toField === 'due' && bar.to < today) notes.push('overdue');
 	if (bar.problems.includes('start-after-end')) notes.push('starts after it ends');
 	if (bar.problems.includes('not-a-real-date')) notes.push('has a date that is not a real day');
 	return [text || '(empty)', when, ...notes].join(', ');
+}
+
+/** The line under the toolbar: open, overdue and done counts, and how many filters hid. */
+export function timelineSummary(shown: Array<{ task: Pick<IndexedTask, 'status' | 'due'> }>, total: number, today: string): string {
+	let open = 0;
+	let overdue = 0;
+	let done = 0;
+	let cancelled = 0;
+	for (const { task } of shown) {
+		const kind = statusKind(task.status);
+		if (kind === 'done') done++;
+		else if (kind === 'cancelled') cancelled++;
+		else {
+			open++;
+			if (task.due && isRealDate(task.due) && task.due < today) overdue++;
+		}
+	}
+	const parts = [`${open} open`];
+	if (overdue) parts.push(`${overdue} overdue`);
+	if (done) parts.push(`${done} done`);
+	if (cancelled) parts.push(`${cancelled} cancelled`);
+	const hidden = total - shown.length;
+	if (hidden > 0) parts.push(`${hidden} filtered out`);
+	return parts.join(' · ');
 }
