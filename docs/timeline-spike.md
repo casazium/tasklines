@@ -96,13 +96,20 @@ The review also confirmed what is sound:
 6. **Phones:** scroll sideways with a narrower zoom (the spike's choice), or fall back to a list by date like the calendar's agenda?
 7. **Project bars:** should a note's properties (a project's start and end) draw a bar for the note?
 
-## Suggested next step
+## Decisions (2026-12-01)
 
-Keep the spike unmerged until jeanys or others answer in #61, or until we choose without them.
+Agreed with the maintainer after the spike.
 
-If we go ahead, build the real feature from this branch:
-- keep `timeline.ts` and its tests;
-- rebuild the view on the table's virtual list;
-- decide questions 1, 2 and 6 first.
+1. **Read-only first.** Then dragging a bar's ends, which reuses the calendar's single-date edits and Undo. Last, dragging a whole bar, the only new kind of write (two dates on one line), with its own fuzz coverage. On phones, dragging becomes a ⋯ menu, as in the calendar.
+2. **Phones keep the chart** (not a second agenda), with a narrower name column. Tapping a row's track shows the full text and dates in the detail line. It gets a proper device pass.
+3. **Many tasks:** measure at 1,000, 5,000 and 10,000 tasks. Keep Show more if 5,000 stays responsive; otherwise reuse the table's virtual list.
+4. **Dependencies:** "blocked" markers from `🆔` / `⛔` first, useful in every view and readable by screen readers. Arrows only if people ask.
+5. **Project bars:** a summary bar on each note's group heading (earliest to latest date of its tasks), computed with no settings. Bars from note properties only on request.
+6. **Subtasks:** indented under their parent, each right after its parent, as the table shows nesting. No collapsible tree.
 
-Run the full device pass before releasing. It is roughly calendar-sized work.
+**Order of work:**
+1. The read-only timeline (performance, phones, subtasks, summary bars), with a full device pass, then release.
+2. Blocked markers.
+3. Dragging a bar's ends.
+4. Dragging a whole bar.
+5. Arrows and property bars, only on request.
