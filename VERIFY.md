@@ -650,3 +650,17 @@ Batch: bases redraw after Tasklines turns on, and mixed tab and space nesting (#
   - Note for testers: the tab had remembered a view named "View", which `Task board.base` doesn't have, so it opened with 'View "View" not found'. Choosing a view fixed it. This was leftover state, not a Tasklines problem.
 - [ ] iPhone and Windows: not needed. The batch doesn't change touch, pickers, the keyboard, files, line endings or paths.
 - [x] Found during the pass: the committed `test-vault/.obsidian/plugins/tasklines/styles.css` predated the 1.5.1 right-to-left styles, so `git checkout -- test-vault/` restored an old stylesheet. It now matches `styles.css`.
+
+## Editing task text
+
+Unit, fixture and fuzz tests cover the line rules (`tests/text-edit.test.ts`, the text branch in `tests/fuzz.test.ts`). These checks are for the app itself.
+
+- [ ] **Desktop table:** pointing at a row shows ✎ after the text; Tab from the text link reaches it. It opens "Edit task text" with the text selected. Change `Buy milk 📅 … ⏫` to `Buy oat milk`: only the words change, and the notice reads "Text changed." with **Undo**, which puts the line back exactly.
+- [ ] **Refused as you type:** typing `📅 2026-12-01`, `[due:: 2026-12-01]`, `^id` or clearing the field disables **Save** and shows the reason. Enter does nothing then; Escape closes without writing.
+- [ ] **Split text:** on `- [ ] Buy milk 📅 2026-12-01 #shop` the window opens with the field disabled and says the text can only be edited in the note.
+- [ ] **Board and calendar:** the card ⋯ menu (now "Actions: …" for screen readers) starts with **Edit text…** on the board and ends with it on the calendar. Editing from both works.
+- [ ] **Styles kept:** edit a Dataview line (`[due:: …] (owner:: …)`), a callout task, a numbered-list task, a task with `^block-id` and a recurring task. Only the description changes on each; the file's line endings are unchanged.
+- [ ] **Changed underneath:** open the window, edit the line in the note, then Save: refused with **Open at line**, nothing written.
+- [ ] **Phones (Android, iPhone):** ✎ is always visible in the table and easy to tap; the keyboard's action key says Done and saves; the window isn't hidden by the keyboard.
+- [ ] **Tasks plugin global filter:** removing the filter tag (e.g. `#task`) from the text is allowed, and the task then leaves Tasks' own queries. Check that this is clear enough, or whether the window should warn.
+

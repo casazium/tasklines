@@ -27,9 +27,10 @@ import { TaskCalendar } from './calendar-view.ts';
 import { copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
 import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
-import type { TaskEdit } from './edit.ts';
+import { textEditProblem, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { ALL_PATHS, type TaskIndex } from './indexer.ts';
+import { parseTaskLine } from './parser.ts';
 import type { TaskWriter } from './writer.ts';
 import { COLOR_BY, COLOR_BY_LABELS, normalizeColorBy, tintFor, type Tint } from './tint.ts';
 import { addDays, applyQuery, normalizeQuery, summarize, type TaskQuery } from './query.ts';
@@ -615,6 +616,11 @@ abstract class TaskViewBase extends BasesView {
 		return this.allProperties.map((id) => ({ id, label: this.config.getDisplayName(id) }));
 	}
 
+	/** Ask for new text for a task, check it against the line, and write it with an Undo. */
+	protected editText(task: IndexedTask): void {
+		new TextEditModal(this.app, task, (value) => void editWithUndo(this.writer, task, { kind: 'text', value }, 'Text changed.')).open();
+	}
+
 	protected openTask(path: string, line: number, newTab: boolean): void {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) return;
@@ -663,6 +669,7 @@ class TasklinesView extends TaskViewBase {
 			tasksPluginAvailable: this.writer.tasksPluginAvailable(),
 			touch: Platform.isMobile,
 			editTask: (task, edit) => this.writer.edit({ path: task.path, line: task.line, raw: task.raw }, edit),
+			editText: (task) => this.editText(task),
 			renderValue: (el, entry, prop) => {
 				const value = entry.values.get(prop);
 				if (value && !(value instanceof NullValue)) value.renderTo(el, this.app.renderContext);
@@ -713,6 +720,7 @@ class TaskBoardView extends TaskViewBase {
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),
+			editText: (task) => this.editText(task),
 			// Worked out when the move happens, so "Today" is today even after midnight.
 			moveFor: (task, column) => moveFor(task, column, localDate(new Date())),
 			move: (task, move, column) => this.move(task, move, column),
@@ -730,16 +738,16 @@ class TaskBoardView extends TaskViewBase {
 		}
 		// Completing a recurring task may add its next occurrence, so it is not undoable here.
 		if (move.kind === 'toggle') return this.writer.toggle(target, true);
-		return editWithUndo(this.writer, task, move.edit, column.label);
+		return editWithUndo(this.writer, task, move.edit, `Moved to ${column.label}.`);
 	}
 }
 
 /** Make one edit and offer to put the line back exactly as it was. */
-async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdit, label: string): Promise<boolean> {
+async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdit, said: string): Promise<boolean> {
 	const written = await writer.editLine({ path: task.path, line: task.line, raw: task.raw }, edit);
 	if (written === null) return false;
 	const message = new DocumentFragment();
-	message.createSpan({ text: `Moved to ${label}. ` });
+	message.createSpan({ text: `${said} ` });
 	const undo = message.createEl('button', { text: 'Undo', cls: 'tasklines-notice-btn' });
 	// Long enough to reach Undo on a phone.
 	const notice = new Notice(message, 8000);
@@ -801,15 +809,76 @@ class TaskCalendarView extends TaskViewBase {
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),
+			editText: (task) => this.editText(task),
 			move: (task, date, label) => {
 				const edit = moveToDate(task, field, date);
-				return edit ? editWithUndo(this.writer, task, edit, label) : Promise.resolve(false);
+				return edit ? editWithUndo(this.writer, task, edit, `Moved to ${label}.`) : Promise.resolve(false);
 			},
 			showMenu: (anchor, ev, choices) => showMenu(anchor, ev, choices),
 			pickDate: (current) => new Promise((resolve) => new DatePickModal(this.app, current, resolve).open()),
 			tasksPluginAvailable: this.writer.tasksPluginAvailable(),
 			touch: Platform.isMobile,
 		});
+	}
+}
+
+/**
+ * "Edit text": the task's description in one field, with Save and Cancel. The text is checked
+ * against the line as it is typed, so a change that would be refused says why before saving.
+ */
+class TextEditModal extends Modal {
+	private task: IndexedTask;
+	private done: (text: string) => void;
+
+	constructor(app: Plugin['app'], task: IndexedTask, done: (text: string) => void) {
+		super(app);
+		this.task = task;
+		this.done = done;
+	}
+
+	onOpen(): void {
+		this.setTitle('Edit task text');
+		const parsed = parseTaskLine(this.task.raw);
+		const input = this.contentEl.createEl('input', { type: 'text', cls: 'tasklines-text-edit', attr: { 'aria-label': 'Task text', enterkeyhint: 'done' } });
+		input.value = this.task.text;
+		const error = this.contentEl.createDiv({ cls: 'tasklines-date-error', attr: { role: 'alert' } });
+		this.contentEl.createDiv({ cls: 'setting-item-description', text: 'Dates, priority and other fields stay as they are.' });
+		const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
+		const save = buttons.createEl('button', { text: 'Save', cls: 'mod-cta' });
+		const cancel = buttons.createEl('button', { text: 'Cancel' });
+		const problem = () => (parsed ? textEditProblem(this.task.raw, parsed, input.value) : 'That line is no longer a task.');
+		// A line the text can't be edited on says so straight away, with nothing to type.
+		const blocked = parsed ? textEditProblem(this.task.raw, parsed, this.task.text || 'x') : 'That line is no longer a task.';
+		const check = () => {
+			const why = blocked ?? problem();
+			save.disabled = why !== null;
+			error.setText(why ?? '');
+		};
+		const commit = () => {
+			if (blocked ?? problem()) return check();
+			const value = input.value.trim();
+			this.close();
+			if (value !== this.task.text) this.done(value);
+		};
+		input.addEventListener('input', check);
+		save.addEventListener('click', commit);
+		cancel.addEventListener('click', () => this.close());
+		input.addEventListener('keydown', (ev) => {
+			if (ev.key === 'Enter') {
+				ev.preventDefault();
+				commit();
+			}
+		});
+		if (blocked) input.disabled = true;
+		check();
+		window.setTimeout(() => {
+			input.focus();
+			input.select();
+		}, 0);
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
 	}
 }
 

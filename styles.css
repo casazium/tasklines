@@ -354,3 +354,14 @@
 .tasklines-summary,
 .tasklines-group-label,
 .tasklines-group-summary { unicode-bidi: plaintext; }
+
+/* Edit text: a pencil after the task text. Where there is a mouse it shows on hover or keyboard
+   focus (it stays in the tab order); touch screens always show it, with a larger target. */
+.tasklines-edit-text { flex: none; padding: 0 4px; height: auto; line-height: 1.2; color: var(--text-muted); }
+.tasklines-touch .tasklines-edit-text { padding: 4px 10px; }
+@media (hover: hover) {
+	.tasklines-view:not(.tasklines-touch) .tasklines-row .tasklines-edit-text { opacity: 0; }
+	.tasklines-view:not(.tasklines-touch) .tasklines-row:hover .tasklines-edit-text,
+	.tasklines-view:not(.tasklines-touch) .tasklines-row:focus-within .tasklines-edit-text { opacity: 1; }
+}
+.tasklines-text-edit { width: 100%; }

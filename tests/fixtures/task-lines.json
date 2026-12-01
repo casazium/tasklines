@@ -789,5 +789,29 @@
         "#task"
       ]
     }
+  },
+  {
+    "name": "description starts with an emoji",
+    "line": "- [ ] 🚀 launch 📅 2026-01-01 ⏫",
+    "expect": {
+      "status": " ",
+      "text": "🚀 launch",
+      "format": "tasks-emoji",
+      "priority": "high",
+      "due": "2026-01-01"
+    }
+  },
+  {
+    "name": "tag after the fields splits the description",
+    "line": "- [ ] Buy milk 📅 2026-01-01 #shop",
+    "expect": {
+      "status": " ",
+      "text": "Buy milk #shop",
+      "format": "tasks-emoji",
+      "due": "2026-01-01",
+      "tags": [
+        "#shop"
+      ]
+    }
   }
 ]

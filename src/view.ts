@@ -36,6 +36,8 @@ export interface RenderInput {
 	toggleTask: (task: QueryRow['task']) => Promise<boolean>;
 	/** Change one field of a task in its note. */
 	editTask: (task: QueryRow['task'], edit: TaskEdit) => Promise<boolean>;
+	/** Open the text editor for a task. */
+	editText: (task: QueryRow['task']) => void;
 	renderValue: (el: HTMLElement, entry: RowSource, prop: BasesPropertyId) => void;
 	/** Whether the Tasks plugin can complete recurring tasks right now. */
 	tasksPluginAvailable: boolean;
@@ -175,6 +177,16 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 		link.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			input.openTask(task.path, task.line, ev.metaKey || ev.ctrlKey);
+		});
+		const editBtn = textCell.createEl('button', {
+			cls: 'clickable-icon tasklines-edit-text',
+			text: '✎',
+			attr: { 'aria-label': `Edit text: ${task.text}`, title: 'Edit text', 'data-focus-key': 'edit-text' },
+		});
+		editBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			input.editText(task);
 		});
 	}
 	for (const c of input.taskColumns) {

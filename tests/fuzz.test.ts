@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { maskInline, parseTaskLine, statusKind, type Priority } from '../src/parser.ts';
 import { editInContent, insertTaskInContent, splitLines, toggleInContent, type ToggleOptions } from '../src/writeback.ts';
-import type { TaskEdit } from '../src/edit.ts';
+import { textSpan, type TaskEdit } from '../src/edit.ts';
 
 const CASES = Number(process.env.FUZZ_CASES ?? 3000);
 const SEED = Number(process.env.FUZZ_SEED ?? 20261120);
@@ -114,7 +114,9 @@ const PRIORITY_VALUES: Priority[] = ['highest', 'high', 'medium', 'none', 'low',
 
 test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	const r = rng(SEED);
-	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0 };
+	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0 };
+	// Text edits draw from their own stream, so the other checks see the same lines as before.
+	const rt = rng(SEED ^ 0x7e57);
 	for (let n = 0; n < CASES; n++) {
 		const raw = genLine(r);
 		const label = `case ${n}: ${JSON.stringify(raw)}`;
@@ -195,6 +197,38 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 			keepsFormat(raw, outLine, `${label} edit`);
 		}
 
+		// 4b. Text edits: either only the description changes, or a refusal that writes nothing.
+		// Some new texts are plain words; some try to smuggle in fields, block ids or line breaks.
+		const hostile = chance(rt, 0.3);
+		const newText = hostile
+			? `${pick(rt, WORDS)} ${pick(rt, [...EMOJI_FIELDS, ...DV_FIELDS, ...DONE_EMOJI, '^blk', '\nsecond', '`', '``', '%%', '[['])} ${pick(rt, WORDS)}`
+			: Array.from({ length: 1 + Math.floor(rt() * 4) }, () => pick(rt, WORDS)).join(' ');
+		const span = textSpan(raw, task);
+		if (span) stats.textUnsplit++;
+		const te = editInContent(doc, ref, { kind: 'text', value: newText }, opts);
+		if (!te.ok) {
+			stats.textRefused++;
+			assert.equal(te.reason, 'invalid-edit', `${label}: unexpected text refusal ${te.reason}`);
+			if (process.env.FUZZ_SHOW) console.log('text refused', JSON.stringify(raw), JSON.stringify(newText), te.detail);
+		} else {
+			stats.textEdited++;
+			assert.ok(span, `${label}: text edit accepted without a clear description`);
+			sameOutside(doc, te.content, line, `${label} text ${JSON.stringify(newText)}`);
+			const outLine = splitLines(te.content)[line]?.text ?? '';
+			const p = parseTaskLine(outLine);
+			assert.ok(p, `${label}: text-edited line is a task`);
+			const strip = (t: typeof p) => {
+				const { raw: _r, text: _t, tags: _g, links: _l, ...rest } = t;
+				return rest;
+			};
+			assert.deepEqual(strip(p), strip(task), `${label}: fields unchanged by text ${JSON.stringify(newText)} → ${JSON.stringify(outLine)}`);
+			assert.equal(wordsOf(p.text), wordsOf(newText), `${label}: text set → ${JSON.stringify(outLine)}`);
+			assert.equal(outLine.slice(outLine.length - (raw.length - span.end)), raw.slice(span.end), `${label}: bytes after the text kept`);
+			// The format is in the fields compared above; the new text may hold emoji of its own.
+			const head = raw.slice(0, span.start);
+			assert.ok(outLine.startsWith(head) || (head === raw && outLine.startsWith(`${head} `)), `${label}: bytes before the text kept`);
+		}
+
 		// 5. Insert after this task: exactly one line is added and every existing line is kept.
 		const words = Array.from({ length: 1 + Math.floor(r() * 4) }, () => pick(r, WORDS)).join(' ');
 		const newTask = { text: chance(r, 0.1) ? `${words}\nsecond line` : words, due: chance(r, 0.4) ? '2026-12-24' : undefined, priority: chance(r, 0.3) ? pick(r, PRIORITY_VALUES) : undefined };
@@ -216,5 +250,7 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	assert.ok(stats.toggled > CASES * 0.5 && stats.edited > CASES * 0.5 && stats.inserted > CASES * 0.5 && stats.roundTrips > CASES * 0.05, JSON.stringify(stats));
 	// Refusing is safe but should stay rare: these are only the oddest generated lines.
 	assert.ok(stats.toggleRefused < stats.parsed * 0.02 && stats.editRefused < stats.parsed * 0.05, JSON.stringify(stats));
+	// Text edits must actually happen on generated lines, not be refused wholesale.
+	assert.ok(stats.textEdited > stats.parsed * 0.2, JSON.stringify(stats));
 	if (process.env.FUZZ_CASES) console.log('fuzz stats', stats);
 });
