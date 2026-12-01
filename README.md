@@ -152,9 +152,10 @@ Add a **Task timeline** view to a base to see tasks on a time axis, Gantt-style,
   - tasks far outside the chart show an arrow and their date.
 - **Changing dates:**
   - **Drag a bar's ends:** the left end changes the start (or scheduled) date, the right end the due date. A diamond drags whole. A start never passes its due date, and a due date never passes its start: they stop on the same day.
+  - **Drag the middle of a bar** to move it whole: both dates shift by the same number of days, in one change.
   - **Escape** while dragging cancels.
-  - **The ⋯ menu** on each row has the same changes, for phones and keyboards: nudge either end a day or a week, or pick a date. It also has **Edit text…**, which **F2** opens too.
-  - Every change is one ordinary date edit in the line's own format, with **Undo** in the notice and through **Undo last change**.
+  - **The ⋯ menu** on each row has the same changes, for phones and keyboards: nudge either end a day or a week, move the whole bar a day or a week, or pick a date. It also has **Edit text…**, which **F2** opens too.
+  - Every change is written in the line's own format, touching only the dates it moves, with **Undo** in the notice and through **Undo last change**.
   - Finished tasks and tasks with problem dates can't be dragged.
 - **Details:** point at a bar, or tap its row, to see its dates. On phones the names are short, and the row shows the rest.
 - **Right-to-left languages:** in Arabic or Hebrew, time runs from the right.

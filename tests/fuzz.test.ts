@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { maskInline, parseTaskLine, statusKind, type Priority } from '../src/parser.ts';
 import { editInContent, insertTaskInContent, splitLines, toggleInContent, type ToggleOptions } from '../src/writeback.ts';
 import { textSpan, type TaskEdit } from '../src/edit.ts';
+import { addDays } from '../src/query.ts';
 
 const CASES = Number(process.env.FUZZ_CASES ?? 3000);
 const SEED = Number(process.env.FUZZ_SEED ?? 20261120);
@@ -114,7 +115,9 @@ const PRIORITY_VALUES: Priority[] = ['highest', 'high', 'medium', 'none', 'low',
 
 test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	const r = rng(SEED);
-	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0, textTailEdited: 0 };
+	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0, textTailEdited: 0, datesMoved: 0, datesRefused: 0 };
+	// Two-date moves (a whole timeline bar) draw from their own stream too.
+	const rd = rng(SEED ^ 0xba5e);
 	// Text edits draw from their own stream, so the other checks see the same lines as before.
 	const rt = rng(SEED ^ 0x7e57);
 	for (let n = 0; n < CASES; n++) {
@@ -234,6 +237,38 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 			assert.ok(outLine.startsWith(head) || (head === raw && outLine.startsWith(`${head} `)), `${label}: bytes before the text kept`);
 		}
 
+		// 4c. Two dates in one write (moving a whole timeline bar): both land, nothing else moves.
+		{
+			const startField = pick(rd, ['start', 'scheduled'] as const);
+			const shift = Math.floor((rd() - 0.5) * 60);
+			const base = pick(rd, ['2026-12-02', '2027-02-27', '2028-02-28']);
+			const changes = [
+				{ field: startField, value: addDays(base, shift) },
+				{ field: 'due' as const, value: addDays(base, shift + Math.floor(rd() * 20)) },
+			];
+			const de = editInContent(doc, ref, { kind: 'dates', changes }, opts);
+			if (!de.ok) {
+				stats.datesRefused++;
+				assert.equal(de.reason, 'invalid-edit', `${label}: unexpected dates refusal ${de.reason}`);
+				if (process.env.FUZZ_SHOW) console.log('dates refused', JSON.stringify(raw), JSON.stringify(changes), de.detail);
+			} else {
+				stats.datesMoved++;
+				sameOutside(doc, de.content, line, `${label} dates`);
+				const outLine = splitLines(de.content)[line]?.text ?? '';
+				const p = parseTaskLine(outLine);
+				assert.ok(p, `${label}: dates-edited line is a task`);
+				assert.equal(p.indent + p.marker, task.indent + task.marker);
+				for (const c of changes) assert.equal(p[c.field], c.value, `${label}: ${c.field} → ${JSON.stringify(outLine)}`);
+				for (const f of ['start', 'scheduled', 'due', 'created', 'done', 'cancelled'] as const) if (!changes.some((c) => c.field === f)) assert.equal(p[f], task[f], `${label}: ${f} untouched by a two-date move`);
+				assert.equal(p.status, task.status);
+				assert.equal(p.priority, task.priority);
+				assert.deepEqual(codeSpans(outLine), codeSpans(raw), `${label}: inline code untouched by dates`);
+				assert.deepEqual(linkSpans(outLine), linkSpans(raw), `${label}: links untouched by dates`);
+				assert.equal(wordsOf(p.text), wordsOf(task.text), `${label}: description kept by dates → ${JSON.stringify(outLine)}`);
+				keepsFormat(raw, outLine, `${label} dates`);
+			}
+		}
+
 		// 5. Insert after this task: exactly one line is added and every existing line is kept.
 		const words = Array.from({ length: 1 + Math.floor(r() * 4) }, () => pick(r, WORDS)).join(' ');
 		const newTask = { text: chance(r, 0.1) ? `${words}\nsecond line` : words, due: chance(r, 0.4) ? '2026-12-24' : undefined, priority: chance(r, 0.3) ? pick(r, PRIORITY_VALUES) : undefined };
@@ -257,5 +292,7 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	assert.ok(stats.toggleRefused < stats.parsed * 0.02 && stats.editRefused < stats.parsed * 0.05, JSON.stringify(stats));
 	// Text edits must actually happen on generated lines, not be refused wholesale.
 	assert.ok(stats.textEdited > stats.parsed * 0.2, JSON.stringify(stats));
+	// Two-date moves must mostly succeed: refusing is safe but should stay rare.
+	assert.ok(stats.datesMoved > stats.parsed * 0.9 && stats.datesRefused < stats.parsed * 0.05, JSON.stringify(stats));
 	if (process.env.FUZZ_CASES) console.log('fuzz stats', stats);
 });

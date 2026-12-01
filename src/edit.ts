@@ -10,7 +10,9 @@ export type TaskEdit =
 	| { kind: 'status'; value: string }
 	| { kind: 'date'; field: DateField; value: string | null }
 	| { kind: 'priority'; value: Priority }
-	| { kind: 'text'; value: string };
+	| { kind: 'text'; value: string }
+	/** Several dates set in one write (moving a whole timeline bar): all land, or nothing is written. */
+	| { kind: 'dates'; changes: Array<{ field: DateField; value: string }> };
 
 export interface EditOptions {
 	/** YYYY-MM-DD used for completion dates. */
@@ -298,6 +300,28 @@ export function applyEdit(line: string, task: ParsedTask, edit: TaskEdit, opts: 
 	if (edit.kind === 'date' && after[edit.field] !== (edit.value ?? undefined)) throw new Error(`the ${edit.field} date would not read back as set`);
 	if (edit.kind === 'priority' && after.priority !== edit.value) throw new Error('the priority would not read back as set');
 	if (edit.kind === 'status' && after.status !== edit.value) throw new Error('the status would not read back as set');
+	if (edit.kind === 'dates') {
+		// Every date asked for lands, and the dates not asked for stay exactly as they were.
+		for (const c of edit.changes) if (after[c.field] !== c.value) throw new Error(`the ${c.field} date would not read back as set`);
+		const changed = new Set(edit.changes.map((c) => c.field));
+		for (const f of ['start', 'scheduled', 'due', 'created', 'done', 'cancelled'] as const) {
+			if (!changed.has(f as DateField) && after[f] !== task[f]) throw new Error(`the ${f} date would change too`);
+		}
+	}
+	return out;
+}
+
+/** Several dates in one write: each must be a real YYYY-MM-DD, each field at most once. */
+function setDates(line: string, changes: Array<{ field: DateField; value: string }>, opts: EditOptions): string {
+	if (!changes.length) throw new Error('no dates to set');
+	if (new Set(changes.map((c) => c.field)).size !== changes.length) throw new Error('a date is set twice');
+	let out = line;
+	for (const c of changes) {
+		// Each step works on the line as the previous one left it (so a new field follows its format).
+		const current = parseTaskLine(out);
+		if (!current) throw new Error('the edit would break the task line');
+		out = setDate(out, current, c.field, c.value, opts);
+	}
 	return out;
 }
 
@@ -307,6 +331,8 @@ function editLine(line: string, task: ParsedTask, edit: TaskEdit, opts: EditOpti
 			return setStatus(line, task, edit.value, opts);
 		case 'date':
 			return setDate(line, task, edit.field, edit.value, opts);
+		case 'dates':
+			return setDates(line, edit.changes, opts);
 		case 'priority':
 			return setPriority(line, task, edit.value, opts);
 		case 'text':

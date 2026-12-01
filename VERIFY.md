@@ -865,3 +865,30 @@ Ten bugs were planted in `blocked.ts`; nine failed tests. The survivor, a guard 
   - the emulator's vault matches the repo afterwards.
   - Note for testers: a tap right after another step's notice can land on that notice. Clear notices between steps, and click Undo before the notice's 8 seconds run out.
 - [ ] iPhone and Windows: in the next release's device pass.
+
+## Timeline: moving a whole bar
+
+The one new kind of write: a `dates` edit sets the start (or scheduled) and due dates of one line in one write.
+
+`tests/edit-dates.test.ts` (20 tests) covers:
+- emoji, Dataview and mixed lines, scheduled as the start, fields in reverse order, a block id, a repeat rule, a callout subtask, dependency fields, other dates untouched, a year end, a line with no dates, and a date inside inline code;
+- the checked write path with CRLF endings, a round trip back to the original line, and the Undo label ("start and due date change on …");
+- refusals: no changes, a field twice, a date that isn't a date, a line changed since it was read, and repeated Dataview fields (found by searching random lines; only the read-back check stops them).
+
+Also:
+- the fixture sweep in `tests/edit.test.ts` moves two dates on every fixture;
+- `tests/fuzz.test.ts` branch 4c moves two dates on random lines and checks both land, nothing else changes and the format is kept. At 200,000 cases: seed 7 moved 199,191 and refused 809; seed 42, 199,154 and 846; seed 20261201, 199,256 and 744; no failures;
+- `tests/timeline-drag.test.ts` (now 25 tests): which bars can move, the edit for a move, the menu's Move items, moves applied to 11 real line shapes, and a property test over 5,000 random moves.
+
+**Planted bugs:** skipping the read-back, letting another date change, and editing the original line at each step. A random-line search turned up repeated Dataview fields, which only the read-back stops; they are now tests, and skipping the read-back fails them. The "another date would change" guard never fired on 200,000 random lines and stays as a defence. Editing the original line at each step gives the same result, so it isn't a real bug.
+
+- [x] **Desktop** (2026-12-01, macOS, Obsidian 1.15.1, real mouse drags over the DevTools protocol, day zoom):
+  - all 7 open bars are movable (grab cursor on the middle);
+  - dragging the middle of an emoji bar 3 days later wrote `🛫 2026-11-27 📅 2026-12-07` ("Moved to 27 Nov – 7 Dec." with Undo), and Undo put it back;
+  - a Dataview bar 2 days earlier wrote `[start:: 2026-11-28] [due:: 2026-12-16]`;
+  - an end handle still changes only its own date;
+  - Escape wrote nothing, and a click without a move showed the details and wrote nothing;
+  - **Undo last change** undid a move ("Undid the start and due date change on “Draft the spec”");
+  - ⋯ menu: a bar and a same-day diamond list Move one day earlier, one day later and one week later; each wrote both dates, on emoji and Dataview lines, and Undo restored them;
+  - the note ended byte for byte as it started.
+- [ ] Android, iPhone and Windows: in the next release's device pass. Touch devices get no drag, only the menu's Move items, which share the menu code checked on Android in the step above.
