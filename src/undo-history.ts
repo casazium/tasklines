@@ -4,8 +4,8 @@
 // refuses unless a line is still exactly what Tasklines wrote. Nothing is kept between sessions.
 
 import type { TaskEdit } from './edit.ts';
-import type { WriteResult } from './checked-write.ts';
-import { parseTaskLine } from './parser.ts';
+import type { TaskTarget, WriteResult } from './checked-write.ts';
+import { parseTaskLine, statusKind } from './parser.ts';
 
 /** One line to put back: where it is, what Tasklines wrote there, and what was there before. */
 export interface UndoStep {
@@ -93,10 +93,6 @@ export class UndoHistory {
 				else if (s.path.startsWith(`${oldPath}/`)) s.path = newPath + s.path.slice(oldPath.length);
 			}
 	}
-
-	clear(): void {
-		this.entries = [];
-	}
 }
 
 /** The order to put lines back in: last written first, as a batch is undone. */
@@ -150,4 +146,38 @@ export function describeUndo(outcome: UndoOutcome | null): string {
 	if (total === 1) return restored === 1 ? `Undid the ${label}.` : `Couldn’t undo the ${label}: ${reasons} Nothing was changed.`;
 	const head = `Undid ${restored} of ${total} changes.`;
 	return failed.length ? `${head} ${failed.length} could not be put back: ${reasons}` : head;
+}
+
+// What the writer records after each write. Kept here, not in writer.ts, so the tests run exactly
+// what the writer does.
+
+/**
+ * After any write: a recurring completion replaced one line with two (the next occurrence and the
+ * completed task), so recorded lines below it move down.
+ */
+export function afterWrite(history: UndoHistory, target: TaskTarget, result: WriteResult): void {
+	if (result.status === 'written' && result.lines.length > 1) history.shift(target.path, target.line, result.lines.length);
+}
+
+/** After an edit (status, date, priority or text): record it, unless nothing was written. */
+export function recordEdit(history: UndoHistory, target: TaskTarget, result: WriteResult, label: string): UndoEntry | null {
+	const written = result.status === 'written' ? result.lines[0] : undefined;
+	if (written === undefined) return null;
+	return history.push(label, [{ path: target.path, line: target.line, written, original: target.raw }]);
+}
+
+/**
+ * After ticking or unticking a checkbox: one line back is undoable. Two (a recurring task and its
+ * next occurrence) is not, because undoing would leave the new occurrence behind.
+ */
+export function recordToggle(history: UndoHistory, target: TaskTarget, result: WriteResult): UndoEntry | null {
+	if (result.status !== 'written' || result.lines.length !== 1) return null;
+	const written = result.lines[0] ?? '';
+	const done = ['done', 'cancelled'].includes(statusKind(parseTaskLine(written)?.status ?? ''));
+	return history.push(toggleLabel(target.raw, done), [{ path: target.path, line: target.line, written, original: target.raw }]);
+}
+
+/** After adding a task as line `at` of `path`: recorded lines from there down move down one. */
+export function recordAdd(history: UndoHistory, path: string, at: number): void {
+	if (at >= 0) history.shift(path, at - 1, 2);
 }

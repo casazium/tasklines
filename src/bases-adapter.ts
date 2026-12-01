@@ -15,6 +15,7 @@ import {
 	NullValue,
 	Plugin,
 	QueryController,
+	Scope,
 	TFile,
 	WorkspaceLeaf,
 	type Value,
@@ -36,7 +37,7 @@ import type { TaskWriter } from './writer.ts';
 import { COLOR_BY, COLOR_BY_LABELS, normalizeColorBy, tintFor, type Tint } from './tint.ts';
 import { addDays, applyQuery, normalizeQuery, summarize, type TaskQuery } from './query.ts';
 import { TaskToolbar, type PropChoice } from './toolbar.ts';
-import { localDate, renderRows, type RowSource, type ViewRow } from './view.ts';
+import { isEditTextKey, localDate, renderRows, type RowSource, type ViewRow } from './view.ts';
 import { ROW_HEIGHT, TOUCH_ROW_HEIGHT, VirtualList } from './virtual-list.ts';
 
 export const VIEW_TYPE = 'tasklines';
@@ -198,6 +199,7 @@ abstract class TaskViewBase extends BasesView {
 		this.index = index;
 		this.writer = writer;
 		this.rootEl = parentEl.createDiv({ cls: 'tasklines-view' });
+		this.watchEditKey();
 		this.toolbar = new TaskToolbar(this.rootEl, this.query, (q) => this.onQueryChange(q), () => this.openAddTask(), {
 			collapsible: Platform.isMobile,
 			showGroup: toolbar.showGroup,
@@ -252,6 +254,7 @@ abstract class TaskViewBase extends BasesView {
 	}
 
 	onunload(): void {
+		this.dropEditKeyScope();
 		this.unsubscribe?.();
 		this.unsubscribe = null;
 		window.clearInterval(this.dayTimer);
@@ -421,6 +424,8 @@ abstract class TaskViewBase extends BasesView {
 	private setSelecting(on: boolean): void {
 		if (this.batch) return;
 		this.selecting = on;
+		// F2 doesn't edit in select mode.
+		if (on) this.dropEditKeyScope();
 		if (!on) this.selected.clear();
 		this.anchorKey = null;
 		this.toolbar.setSelecting(on);
@@ -607,6 +612,60 @@ abstract class TaskViewBase extends BasesView {
 
 	private propChoices(): PropChoice[] {
 		return this.allProperties.map((id) => ({ id, label: this.config.getDisplayName(id) }));
+	}
+
+	/** Holds F2 while focus is in this view; see watchEditKey. */
+	private editKeyScope: Scope | null = null;
+
+	/**
+	 * F2 on a focused task opens Edit text. Obsidian binds F2 to renaming the file, and its hotkeys
+	 * run before a key reaches the page, so a key listener on the row never sees it. A scope runs
+	 * first, but it also swallows the key, so it is held only while focus is on a task: anywhere
+	 * else (the toolbar, a search box, outside the view) F2 renames as usual.
+	 */
+	private watchEditKey(): void {
+		this.registerDomEvent(this.rootEl, 'focusin', () => {
+			if (this.focusedTask()) this.holdEditKeyScope();
+			else this.dropEditKeyScope();
+		});
+		this.registerDomEvent(this.rootEl, 'focusout', (ev) => {
+			if (ev.relatedTarget instanceof Node && this.rootEl.contains(ev.relatedTarget)) return;
+			this.dropEditKeyScope();
+		});
+	}
+
+	private holdEditKeyScope(): void {
+		if (this.editKeyScope) return;
+		const scope = new Scope(this.app.scope);
+		scope.register([], 'F2', () => this.onEditKey());
+		this.app.keymap.pushScope(scope);
+		this.editKeyScope = scope;
+	}
+
+	private dropEditKeyScope(): void {
+		if (this.editKeyScope) this.app.keymap.popScope(this.editKeyScope);
+		this.editKeyScope = null;
+	}
+
+	/** The task focus is on, if F2 there means Edit text (not in select mode, not in a text field or dropdown). */
+	private focusedTask(): IndexedTask | undefined {
+		const el = this.rootEl.ownerDocument.activeElement;
+		if (!el?.instanceOf(HTMLElement) || !this.rootEl.contains(el) || this.selecting) return undefined;
+		const press = { key: 'F2', altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, tag: el.tagName, type: el.instanceOf(HTMLInputElement) ? el.type : undefined };
+		if (!isEditTextKey(press)) return undefined;
+		const key = el.closest<HTMLElement>('[data-key]')?.dataset.key;
+		return key ? this.shownRows.find((r) => taskKey(r.task) === key)?.task : undefined;
+	}
+
+	/**
+	 * F2 while the scope is held. Focus can leave a task without a focus event (a redraw removes the
+	 * row): then the scope is let go, and this one F2 does nothing rather than open the wrong task.
+	 */
+	private onEditKey(): false {
+		const task = this.focusedTask();
+		if (task) this.editText(task);
+		else this.dropEditKeyScope();
+		return false;
 	}
 
 	/** Ask for new text for a task, check it against the line, and write it with an Undo. */

@@ -59,6 +59,29 @@ export function drawTint(el: HTMLElement, srParent: HTMLElement, tint: Tint | nu
 	if (!said) srParent.createSpan({ cls: 'tasklines-sr-only', text: ` (${tint.label})` });
 }
 
+/** What a key press needs, to decide whether it opens Edit text. */
+export interface EditKeyPress {
+	key: string;
+	altKey: boolean;
+	ctrlKey: boolean;
+	metaKey: boolean;
+	shiftKey: boolean;
+	/** The focused element's tag and type, e.g. 'INPUT' and 'checkbox'. */
+	tag: string;
+	type?: string;
+}
+
+/**
+ * F2 on a focused task opens Edit text, as F2 renames in a file list. Not with a modifier (those
+ * belong to the user's hotkeys), and not while typing in a field or choosing in a dropdown, where
+ * the key belongs to that control. A checkbox or button in the task still counts as the task.
+ */
+export function isEditTextKey(ev: EditKeyPress): boolean {
+	if (ev.key !== 'F2' || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return false;
+	if (ev.tag === 'TEXTAREA' || ev.tag === 'SELECT') return false;
+	return !(ev.tag === 'INPUT' && ev.type !== 'checkbox');
+}
+
 /** A group heading; a subgroup is a second-level heading inside `parent`. */
 type Item = { kind: 'group'; label: string; summary: string; rows: ViewRow[]; parent?: string } | { kind: 'row'; row: ViewRow };
 
@@ -181,7 +204,7 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 		const editBtn = textCell.createEl('button', {
 			cls: 'clickable-icon tasklines-edit-text',
 			text: '✎',
-			attr: { 'aria-label': `Edit text: ${task.text}`, title: 'Edit text', 'data-focus-key': 'edit-text' },
+			attr: { 'aria-label': `Edit text: ${task.text}`, title: 'Edit text', 'aria-keyshortcuts': 'F2', 'data-focus-key': 'edit-text' },
 		});
 		editBtn.addEventListener('click', (ev) => {
 			ev.preventDefault();

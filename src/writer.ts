@@ -5,10 +5,9 @@
 import { Notice, TFile, type App } from 'obsidian';
 import { checkedWrite, FAILURE_TEXT, toggleCompute, type Compute, type TaskTarget, type TasksToggle, type WriteResult } from './checked-write.ts';
 import type { TaskEdit } from './edit.ts';
-import { parseTaskLine, statusKind } from './parser.ts';
 import type { TaskIndex } from './indexer.ts';
 import type { TasklinesSettings } from './settings.ts';
-import { editLabel, toggleLabel, undoFrom, UndoHistory, type UndoEntry, type UndoOutcome, type UndoStep } from './undo-history.ts';
+import { afterWrite, editLabel, recordAdd, recordEdit, recordToggle, undoFrom, UndoHistory, type UndoEntry, type UndoOutcome, type UndoStep } from './undo-history.ts';
 import { localDate } from './view.ts';
 import { editInContent, insertTaskInContent, replaceLineInContent, type NewTask, type ToggleOptions } from './writeback.ts';
 
@@ -77,15 +76,8 @@ export class TaskWriter {
 		const tasks = this.tasksToggle();
 		const tasksGlobalFilter = tasks ? await this.tasksGlobalFilter() : undefined;
 		const r = await this.runDetailed(target, toggleCompute(target, expectDone, tasks, tasksGlobalFilter, this.options()), false);
-		if (r.status !== 'written') return false;
-		// One line back is undoable. Two (a recurring task and its next occurrence) is not: undoing
-		// would leave the new occurrence behind, so that stays a change to make in the note.
-		const written = r.lines[0];
-		if (r.lines.length === 1 && written !== undefined) {
-			const done = ['done', 'cancelled'].includes(statusKind(parseTaskLine(written)?.status ?? ''));
-			this.history.push(toggleLabel(target.raw, done), [{ path: target.path, line: target.line, written, original: target.raw }]);
-		}
-		return true;
+		recordToggle(this.history, target, r);
+		return r.status === 'written';
 	}
 
 	/** Read once before a batch: today's date and the Tasks global filter. */
@@ -141,9 +133,7 @@ export class TaskWriter {
 	async editLine(target: TaskTarget, edit: TaskEdit, label = editLabel(edit, target.raw)): Promise<UndoEntry | null> {
 		const opts = this.options();
 		const r = await this.runDetailed(target, (data) => editInContent(data, target, edit, opts), false);
-		const written = r.status === 'written' ? r.lines[0] : undefined;
-		if (written === undefined) return null;
-		return this.history.push(label, [{ path: target.path, line: target.line, written, original: target.raw }]);
+		return recordEdit(this.history, target, r, label);
 	}
 
 	/**
@@ -168,7 +158,7 @@ export class TaskWriter {
 			return r;
 		});
 		// Lines below the new task move down one; recorded changes there follow.
-		if (ok && at >= 0) this.history.shift(path, at - 1, 2);
+		if (ok) recordAdd(this.history, path, at);
 		return ok;
 	}
 
@@ -183,7 +173,7 @@ export class TaskWriter {
 		const note = file && { read: () => this.app.vault.read(file), process: (fn: (data: string) => string) => this.app.vault.process(file, fn) };
 		const result = await checkedWrite(note, target, this.pending, compute);
 		// A recurring completion adds a line: recorded changes below it move down.
-		if (result.status === 'written' && result.lines.length > 1) this.history.shift(target.path, target.line, result.lines.length);
+		afterWrite(this.history, target, result);
 		if (quiet) return result;
 		if (result.status === 'refused' && file) this.refuse(file, result.message, target.line);
 		else if (result.status === 'missing' || result.status === 'error') new Notice(`Tasklines: ${result.message} Nothing was changed.`);

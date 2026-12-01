@@ -3,14 +3,14 @@
 // own change, and a line is only put back if it is still exactly what Tasklines wrote.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkedWrite, type NoteIO } from '../src/checked-write.ts';
+import { checkedWrite, toggleCompute, type NoteIO } from '../src/checked-write.ts';
 import type { EditOptions, TaskEdit } from '../src/edit.ts';
-import { describeUndo, editLabel, toggleLabel, undoFrom, UndoHistory, UNDO_LIMIT, type UndoEntry, type UndoStep } from '../src/undo-history.ts';
-import { editInContent, insertTaskInContent, replaceLineInContent, splitLines, toggleInContent } from '../src/writeback.ts';
+import { afterWrite, describeUndo, editLabel, recordAdd, recordEdit, recordToggle, toggleLabel, undoFrom, UndoHistory, UNDO_LIMIT, type UndoEntry, type UndoStep } from '../src/undo-history.ts';
+import { editInContent, insertTaskInContent, replaceLineInContent, splitLines } from '../src/writeback.ts';
 
 const OPTS: EditOptions = { today: '2026-11-20', completionDate: 'auto', plainGetsEmojiDate: false, newFieldFormat: 'tasks-emoji' };
 
-/** A vault in memory, and the writer's record-then-undo flow over it. */
+/** A vault in memory, with the writer's flow over it: the checked write, then the same recording functions TaskWriter calls. */
 class Session {
 	notes = new Map<string, string>();
 	history = new UndoHistory();
@@ -36,20 +36,25 @@ class Session {
 		return splitLines(this.notes.get(path) ?? '')[n]?.text ?? '';
 	}
 
-	/** As TaskWriter.editLine: write, then record. */
+	/** As TaskWriter.editLine. */
 	async edit(path: string, n: number, edit: TaskEdit): Promise<UndoEntry | null> {
 		const target = { path, line: n, raw: this.line(path, n) };
 		const r = await checkedWrite(this.note(path), target, this.pending, (d) => editInContent(d, target, edit, OPTS));
-		if (r.status !== 'written' || r.lines[0] === undefined) return null;
-		return this.history.push(editLabel(edit, target.raw), [{ path, line: n, written: r.lines[0], original: target.raw }]);
+		afterWrite(this.history, target, r);
+		return recordEdit(this.history, target, r, editLabel(edit, target.raw));
 	}
 
-	/** As TaskWriter.toggle with the Tasks plugin completing a recurring task into two lines. */
-	async completeRecurring(path: string, n: number, next: string): Promise<void> {
+	/** As TaskWriter.toggle; `tasks` stands in for the Tasks plugin's toggle. */
+	async toggle(path: string, n: number, tasks?: (line: string) => string) {
 		const target = { path, line: n, raw: this.line(path, n) };
-		const r = await checkedWrite(this.note(path), target, this.pending, (d) => toggleInContent(d, target, { ...OPTS, external: () => next }));
-		assert.equal(r.status, 'written');
-		if (r.status === 'written' && r.lines.length > 1) this.history.shift(path, n, r.lines.length);
+		const r = await checkedWrite(this.note(path), target, this.pending, toggleCompute(target, false, tasks, undefined, OPTS));
+		afterWrite(this.history, target, r);
+		recordToggle(this.history, target, r);
+		return r;
+	}
+
+	async completeRecurring(path: string, n: number, next: string): Promise<void> {
+		assert.equal((await this.toggle(path, n, () => next)).status, 'written');
 	}
 
 	/** As TaskWriter.add: insert after the anchor, then move recorded lines below it. */
@@ -62,7 +67,7 @@ class Session {
 			return res;
 		});
 		assert.equal(r.status, 'written');
-		this.history.shift(path, at - 1, 2);
+		recordAdd(this.history, path, at);
 	}
 
 	undo(entry?: UndoEntry) {
@@ -134,6 +139,33 @@ test('a bulk change undoes as one, last line first', async () => {
 	s.history.push('change', steps);
 	assert.equal(describeUndo(await s.undo()), 'Undid 3 of 3 changes.');
 	assert.equal(s.notes.get('A.md'), NOTE);
+});
+
+test('a tick is recorded and undone, completion date and all', async () => {
+	const s = new Session({ 'A.md': NOTE });
+	await s.toggle('A.md', 2);
+	assert.equal(s.line('A.md', 2), '- [x] Paint shed ⏫ ✅ 2026-11-20');
+	assert.equal(s.history.latest()?.label, 'completion on “Paint shed”');
+	await s.undo();
+	assert.equal(s.notes.get('A.md'), NOTE);
+	const done = '# Done\n- [x] Old ✅ 2026-11-01\n';
+	const d = new Session({ 'D.md': done });
+	await d.toggle('D.md', 1);
+	assert.equal(d.line('D.md', 1), '- [ ] Old');
+	assert.equal(d.history.latest()?.label, 'reopening on “Old”');
+	await d.undo();
+	assert.equal(d.notes.get('D.md'), done);
+});
+
+test('a recurring completion through Tasks is not recorded (it adds a line), and a refused tick records nothing', async () => {
+	const s = new Session({ 'A.md': NOTE });
+	await s.completeRecurring('A.md', 3, '- [ ] Water plants 🔁 every week 📅 2026-11-27\n- [x] Water plants 🔁 every week 📅 2026-11-20 ✅ 2026-11-20');
+	assert.equal(s.history.size, 0);
+	const t = new Session({ 'A.md': NOTE });
+	const r = await t.toggle('A.md', 3); // a recurring task with no Tasks plugin: refused
+	assert.equal(r.status, 'refused');
+	assert.equal(t.history.size, 0);
+	assert.equal(t.notes.get('A.md'), NOTE);
 });
 
 test('a recurring completion above adds a line, and an older change below is still undone', async () => {
@@ -264,4 +296,31 @@ test('nothing is recorded for a change that wrote nothing', async () => {
 	assert.equal(await s.edit('A.md', 1, due('2026-11-18')), null, 'same date: unchanged');
 	assert.equal(s.history.push('x', []), null);
 	assert.equal(s.history.size, 0);
+});
+
+// ---- Notes with Windows line endings (CRLF): every undo path keeps them ----
+
+test('CRLF note: edits, ticks, an added task and a bulk change all undo byte for byte', async () => {
+	const crlf = NOTE.replace(/\n/g, '\r\n');
+	const s = new Session({ 'W.md': crlf });
+	await s.edit('W.md', 1, due('2026-12-01'));
+	await s.toggle('W.md', 2);
+	await s.edit('W.md', 4, { kind: 'text', value: 'Call Sam back' });
+	await s.add('W.md', 1, 'Inserted');
+	assert.ok(!/[^\r]\n/.test(s.notes.get('W.md') ?? ''), 'every write kept CRLF');
+	// A bulk change on top, then undo everything.
+	const steps: UndoStep[] = [];
+	for (const n of [1, 4]) {
+		const raw = s.line('W.md', n);
+		const target = { path: 'W.md', line: n, raw };
+		const r = await checkedWrite(s.note('W.md'), target, s.pending, (d) => editInContent(d, target, { kind: 'priority', value: 'high' }, OPTS));
+		assert.ok(r.status === 'written');
+		steps.push({ path: 'W.md', line: n, written: r.lines[0] ?? '', original: raw });
+	}
+	s.history.push('change', steps);
+	while (s.history.size) await s.undo();
+	// Only the added task remains, which isn't undone; with it removed the note is as it started.
+	const now = s.notes.get('W.md') ?? '';
+	assert.ok(!/[^\r]\n/.test(now), 'still CRLF after every undo');
+	assert.equal(now.replace('- [ ] Inserted\r\n', ''), crlf);
 });
