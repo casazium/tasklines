@@ -927,6 +927,27 @@ A coverage and edge-case review before 1.7.0 found a bug present since the first
 - [x] Desktop (macOS, Obsidian 1.15.1), a temporary note with three timed tasks: Move one day later, Due one day later and Move one week later from the timeline's ⋯ menu kept every time and the spacing (`[start:: 2026-12-01T09:00] [due:: 2026-12-04T09:30]`, `(due:: 2026-12-03 14:15 )`, `[start::2026-12-06] [due:: 2026-12-12T17:00:00Z]`); Undo restored the note byte for byte, and the note was then removed.
 - [x] Windows (hypatia, Obsidian 1.15.1, separate profile) with the same note in CRLF: the same three changes wrote the same lines, each changed only its own line, all 5 CRLF endings were kept, and Undo restored the file byte for byte each time. The test folder was removed; the real `obsidian.json` wasn't touched.
 
+## Timeline: a separate window, and the keyboard only
+
+Checked on 2026-12-01 in Obsidian 1.15.1 (macOS) on `main` at da616e8, with no code changes.
+
+- [x] **Separate window** (`Task timeline.base` opened with `openPopoutLeaf`, driven through that window's own DevTools target):
+  - all 20 rows draw;
+  - a body drag wrote `🛫 2026-11-27 📅 2026-12-07`, and the notice with Undo appeared in that window (not the main one); its Undo put the line back;
+  - Escape left nothing in the dragging state;
+  - an end handle wrote only the due date, and **Undo last change** undid it;
+  - another line edited mid-drag: the move landed and the edit was kept (the held redraw works there too);
+  - the ⋯ menu opened in that window and Move one week later wrote;
+  - Pick due date… opened its picker in that window, on the current date; the main window showed none.
+- [x] **Keyboard only** (real key presses, main window, day zoom):
+  - five Tabs from the zoom buttons reach the first task, and the detail line shows its dates;
+  - Tab reaches its ⋯; Enter opens the menu (11 items), and Escape closes it, writes nothing and leaves focus on ⋯;
+  - arrow keys select Move one day later, and Enter wrote both dates; focus stayed on the same ⋯ after the redraw;
+  - Pick due date… puts focus in the date field on the current date; typing `12102026` and Enter wrote `📅 2026-12-10`; Enter with the date unchanged wrote nothing;
+  - Shift+Tab back to the task name, F2 opens Edit task text, and Escape closes it;
+  - Tab to a task whose bar was off screen scrolled the chart (844 px) so the bar was in view.
+- The note ended byte for byte as it started, and the menu setting was put back.
+
 ## Release 1.7.0
 
 Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94), the drag fixes from the second pass (#96) and keeping a Dataview date's time (#97), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
