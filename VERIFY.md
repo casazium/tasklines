@@ -916,9 +916,20 @@ A second pass over the timeline before 1.7.0 found one bug: a note changed while
   - the iCloud vault matched the repo afterwards (apart from Obsidian re-saving `Project tasks.base`, put back).
 - [x] **Android emulator** (new build): no movable bars on touch; Move one week later wrote and Undo restored it; the vault matched the repo afterwards.
 
+## Dataview dates with a time
+
+A coverage and edge-case review before 1.7.0 found a bug present since the first date edits: changing a Dataview date that has a time (`[due:: 2026-12-09T10:30]`, `(due:: 2026-12-09 10:30)`) dropped the time, in every view, and rewrote the field's spacing (`[start::2026-12-02]`, `[due:: 2026-12-09 ]`). Emoji dates already kept a time. The fix changes only the date's ten characters when the value starts with a date followed by a time, a space or the field's end; any other value is replaced whole, as before. It went unnoticed because no fixture or fuzz line had a timed Dataview date, and the fixture sweep let an edited line's fields change freely.
+
+- `tests/edit-dataview-time.test.ts` (19 tests): times after `T` (with seconds, `Z` or an offset) or a space, round brackets, no space or extra space after `::`, a space before the bracket, a capitalised key, scheduled and start, a whole-bar move, CRLF, and back again byte for byte. Unchanged behaviour: clearing removes the field, values that aren't a plain date (`soon`, `2026-12-099`, empty) are replaced whole, a date in a link is refused, a competing emoji copy is removed, and times elsewhere (in the text, another field or inline code) are untouched.
+- The fixture sweep now requires every Dataview field an edit doesn't touch to keep its value exactly, and an edited date to keep what follows it. On the old code it fails on the existing datetime fixture. Four timed fixtures were added.
+- A second fuzz test generates Dataview lines with timed dates and odd spacing, on its own stream so the first test's lines are unchanged. At 20,000 cases it kept 12,640 times; on the old code it fails at its second line.
+- Six bugs were planted in the fix; all six fail the tests.
+- [x] Desktop (macOS, Obsidian 1.15.1), a temporary note with three timed tasks: Move one day later, Due one day later and Move one week later from the timeline's ⋯ menu kept every time and the spacing (`[start:: 2026-12-01T09:00] [due:: 2026-12-04T09:30]`, `(due:: 2026-12-03 14:15 )`, `[start::2026-12-06] [due:: 2026-12-12T17:00:00Z]`); Undo restored the note byte for byte, and the note was then removed.
+- [x] Windows (hypatia, Obsidian 1.15.1, separate profile) with the same note in CRLF: the same three changes wrote the same lines, each changed only its own line, all 5 CRLF endings were kept, and Undo restored the file byte for byte each time. The test folder was removed; the real `obsidian.json` wasn't touched.
+
 ## Release 1.7.0
 
-Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94) and the drag fixes from the second pass (#96), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
+Batch: the Task timeline (#91), Waiting markers for blocked tasks (#92), dragging a bar's ends (#93), moving a whole bar (#94), the drag fixes from the second pass (#96) and keeping a Dataview date's time (#97), plus date steps that no longer depend on the time zone (in #91). The full pass ran on 2026-12-01 on `main` at 63d1782, plus this release commit (version and the test vault's manifest only):
 
 - [x] Build, lint (no warnings) and 3,429 tests. Fuzz at 200,000 cases (seed 7): no failures, 199,191 two-date moves and 809 refused. Seeds 42 and 20261201 also ran clean on the same code (see "Timeline: moving a whole bar").
 - [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):
