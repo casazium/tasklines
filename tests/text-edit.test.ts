@@ -58,6 +58,14 @@ const CHANGES: Array<[string, string, string, string]> = [
 	['an unclosed backtick is plain text', '- [ ] A 📅 2026-01-01', 'B `', '- [ ] B ` 📅 2026-01-01'],
 	['^id before the fields is plain text, not a block id', '- [ ] A 📅 2026-01-01', 'B ^id', '- [ ] B ^id 📅 2026-01-01'],
 	['a bare repeat emoji is plain text', '- [ ] A ⏫', 'B 🔁', '- [ ] B 🔁 ⏫'],
+	['tag after the fields stays put', '- [ ] Buy milk 📅 2026-12-01 #shop', 'Buy oat milk #shop', '- [ ] Buy oat milk 📅 2026-12-01 #shop'],
+	['two tags after the fields', '- [ ] Buy milk 📅 2026-12-01 #shop #errand', 'Get milk #shop #errand', '- [ ] Get milk 📅 2026-12-01 #shop #errand'],
+	['tags before the fields may change, tags after stay', '- [ ] Buy milk #home ⏫ 📅 2026-12-01 #shop', 'Get milk #work #shop', '- [ ] Get milk #work ⏫ 📅 2026-12-01 #shop'],
+	['Dataview field before a trailing tag', '- [/] Draft spec [priority:: high] #spec', 'Draft the spec #spec', '- [/] Draft the spec [priority:: high] #spec'],
+	['trailing tag before a block id', '- [ ] Buy milk 📅 2026-12-01 #shop ^blk', 'Buy bread #shop', '- [ ] Buy bread 📅 2026-12-01 #shop ^blk'],
+	['repeat rule before a trailing tag', '- [ ] Water 🔁 every day 📅 2026-12-01 #garden', 'Water plants #garden', '- [ ] Water plants 🔁 every day 📅 2026-12-01 #garden'],
+	['extra spaces before the trailing tag are fine', '- [ ] Buy milk 📅 2026-12-01 #shop', 'Buy bread    #shop', '- [ ] Buy bread 📅 2026-12-01 #shop'],
+	['nested tag after the fields', '- [ ] Call 📅 2026-12-01 #work/calls', 'Call Sam #work/calls', '- [ ] Call Sam 📅 2026-12-01 #work/calls'],
 	['trailing spaces kept', '- [ ] A 📅 2026-01-01  ', 'B', '- [ ] B 📅 2026-01-01  '],
 ];
 
@@ -99,7 +107,13 @@ test('text edit: only the target line changes, line endings kept', () => {
 
 const REFUSALS: Array<[string, string, string, RegExp]> = [
 	['text split by a field', '- [ ] Buy 📅 2026-01-01 milk', 'Buy bread', /split up/],
-	['tag after the fields', '- [ ] Buy milk 📅 2026-01-01 #shop', 'Buy bread', /split up/],
+	['tags after the fields left out', '- [ ] Buy milk 📅 2026-01-01 #shop', 'Buy bread', /#shop\) can only be changed in the note/],
+	['tags after the fields changed', '- [ ] Buy milk 📅 2026-01-01 #shop', 'Buy bread #store', /#shop\) can only be changed in the note/],
+	['one of two trailing tags dropped', '- [ ] Buy milk 📅 2026-01-01 #shop #errand', 'Buy bread #errand', /#shop #errand\) can only be changed/],
+	['trailing tags reordered', '- [ ] Buy milk 📅 2026-01-01 #shop #errand', 'Buy bread #errand #shop', /can only be changed in the note/],
+	['nothing left before the trailing tags', '- [ ] Buy milk 📅 2026-01-01 #shop', '#shop', /Keep some text before #shop/],
+	['a field typed before the trailing tags', '- [ ] Buy milk 📅 2026-01-01 #shop', 'Buy bread ⏫ #shop', /task field/],
+	['words, not just tags, after the fields', '- [ ] Buy milk 📅 2026-01-01 at #shop', 'Buy bread at #shop', /split up/],
 	['text between two Dataview fields', '- [ ] [due:: 2026-01-01] Buy [owner:: me] milk', 'x', /split up/],
 	['empty', '- [ ] A', '', /empty/],
 	['only spaces', '- [ ] A', '  \t ', /empty/],
@@ -141,6 +155,20 @@ test('text edit refused: the line is gone', () => {
 	assert.equal(r.reason, 'line-missing');
 });
 
+test('textSpan reports tags after the fields as a tail', () => {
+	const line = '- [ ] Buy milk 📅 2026-12-01 #shop #errand';
+	assert.deepEqual(textSpan(line, parse(line)), { start: 6, end: 14, tail: '#shop #errand' });
+	// The same text with its tag before the fields is one piece, with no tail.
+	assert.deepEqual(textSpan('- [ ] Buy milk #shop 📅 2026-12-01', parse('- [ ] Buy milk #shop 📅 2026-12-01')), { start: 6, end: 20 });
+});
+
+test('text edit: a trailing-tag round trip restores the line', () => {
+	const line = '- [ ] Buy milk ⏫ 📅 2026-12-01 #shop ^b1';
+	const there = setText(line, 'Something else #shop');
+	assert.equal(there, '- [ ] Something else ⏫ 📅 2026-12-01 #shop ^b1');
+	assert.equal(setText(there, 'Buy milk #shop'), line);
+});
+
 test('textSpan finds exactly the description', () => {
 	const line = '  - [ ] Buy  milk 📅 2026-01-01';
 	assert.deepEqual(textSpan(line, parse(line)), { start: 8, end: 17 });
@@ -162,8 +190,10 @@ for (const f of fixtureLines) {
 			if (!r.ok) {
 				refused++;
 				assert.equal(r.reason, 'invalid-edit', r.detail);
-				// Only lines whose description isn't one piece may be refused for these plain texts.
-				assert.equal(textSpan(f.line, before), null, `refused a line with a clear description: ${r.detail}`);
+				// Only a line whose description isn't one piece, or whose tags after the fields the new
+				// text leaves out, may be refused for these plain texts.
+				const span = textSpan(f.line, before);
+				assert.ok(span === null || (span.tail && !value.endsWith(span.tail)), `refused a line with a clear description: ${r.detail}`);
 				return;
 			}
 			accepted++;
@@ -215,5 +245,23 @@ for (const [name, line, value, filter, warns] of WARNINGS) {
 			assert.equal(textEditProblem(line, task, value), null);
 			assert.ok(!applyEdit(line, task, { kind: 'text', value }, OPTS).includes(filter ?? '\0'));
 		}
+	});
+}
+
+// ---- Tags after the fields, on every fixture that has them: keeping the tags must work ----
+
+for (const f of fixtureLines) {
+	const before = parseTaskLine(f.line);
+	const span = before && textSpan(f.line, before);
+	if (!before || !span?.tail) continue;
+	test(`text edit keeping trailing tags: ${f.name}`, () => {
+		const value = `Renamed task ${span.tail}`;
+		const r = editInContent(`a\n${f.line}\nb`, { line: 1, raw: f.line }, { kind: 'text', value }, OPTS);
+		assert.ok(r.ok, r.ok ? '' : r.detail);
+		const out = splitLines(r.content)[1]?.text ?? '';
+		const after = parse(out);
+		assert.equal(after.text, value);
+		assert.deepEqual(fieldsOf(after), fieldsOf(before));
+		assert.equal(out.slice(span.start + 'Renamed task'.length), f.line.slice(span.end), 'everything after the edited part is untouched');
 	});
 }

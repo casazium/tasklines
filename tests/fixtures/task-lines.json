@@ -802,7 +802,7 @@
     }
   },
   {
-    "name": "tag after the fields splits the description",
+    "name": "tag after the fields",
     "line": "- [ ] Buy milk 📅 2026-01-01 #shop",
     "expect": {
       "status": " ",
@@ -812,6 +812,22 @@
       "tags": [
         "#shop"
       ]
+    }
+  },
+  {
+    "name": "two tags after the fields",
+    "line": "- [ ] Buy milk ⏫ 📅 2026-12-01 #shop #errand ^b2",
+    "expect": {
+      "status": " ",
+      "text": "Buy milk #shop #errand",
+      "format": "tasks-emoji",
+      "priority": "high",
+      "due": "2026-12-01",
+      "tags": [
+        "#shop",
+        "#errand"
+      ],
+      "blockId": "b2"
     }
   }
 ]

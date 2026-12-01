@@ -651,6 +651,16 @@ Batch: bases redraw after Tasklines turns on, and mixed tab and space nesting (#
 - [ ] iPhone and Windows: not needed. The batch doesn't change touch, pickers, the keyboard, files, line endings or paths.
 - [x] Found during the pass: the committed `test-vault/.obsidian/plugins/tasklines/styles.css` predated the 1.5.1 right-to-left styles, so `git checkout -- test-vault/` restored an old stylesheet. It now matches `styles.css`.
 
+## Tags after the fields
+
+Text editing also works when only tags follow the task's fields (`Buy milk 📅 2026-12-01 #shop`). The words before the fields change, and the tags stay where they are. The tests are in `tests/text-edit.test.ts` (exact outputs, refusals and every fixture with such tags) and the fuzz test's text branch, which usually keeps the tags in its new text. In three 200,000-case runs (seeds 7, 42 and 20261201), about 700 lines per run were edited this way.
+
+- [x] **Desktop** (2026-12-01, macOS, Obsidian 1.15.1): `- [/] Draft spec [priority:: high] #spec`, refused earlier the same day, now opens editable.
+  - Leaving `#spec` out disables **Save** with "The tags after this task's fields (#spec) can only be changed in the note, so keep them at the end of the text."
+  - `Draft the spec #spec` wrote `- [/] Draft the spec [priority:: high] #spec`, and **Undo** restored Alpha.md byte for byte.
+- No interface change, so the phone and Windows passes from the same day still apply. The window, the button and the write path are unchanged.
+- Six deliberate bugs were planted in the new code; five were caught by the tests. The survivor is the guard against a description that fits in two places. No such line could be built, because the probe check already rules out copies inside fields, so the guard stays as a defence.
+
 ## Editing task text
 
 Unit, fixture and fuzz tests cover the line rules (`tests/text-edit.test.ts`, the text branch in `tests/fuzz.test.ts`). These checks are for the app itself. Run on 2026-12-01 on `main` at eea0bb9 (PRs #84 and #85), with Obsidian 1.15.1 and Tasks 8.6.0. Every edit was diffed and then undone, and each vault matched the repo afterwards.
