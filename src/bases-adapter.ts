@@ -25,6 +25,8 @@ import { BOARD_FIELD_LABELS, BOARD_FIELDS, boardColumns, moveFor, normalizeBoard
 import { TaskBoard, type MenuChoice } from './board-view.ts';
 import { CALENDAR_FIELD_LABELS, CALENDAR_FIELDS, CALENDAR_LAYOUT_CHOICES, CALENDAR_LAYOUT_LABELS, isRealDate, moveToDate, type CalendarField, normalizeCalendarField, normalizeCalendarLayout } from './calendar.ts';
 import { TaskCalendar } from './calendar-view.ts';
+import { normalizeZoom, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS } from './timeline.ts';
+import { TaskTimeline } from './timeline-view.ts';
 import { copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
 import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
@@ -43,6 +45,8 @@ import { ROW_HEIGHT, TOUCH_ROW_HEIGHT, VirtualList } from './virtual-list.ts';
 export const VIEW_TYPE = 'tasklines';
 export const BOARD_VIEW_TYPE = 'tasklines-board';
 export const CALENDAR_VIEW_TYPE = 'tasklines-calendar';
+export const TIMELINE_VIEW_TYPE = 'tasklines-timeline';
+const TIMELINE_ZOOM_KEY = 'timelineZoom';
 const QUERY_KEY = 'taskQuery';
 const BOARD_FIELD_KEY = 'boardField';
 const CALENDAR_FIELD_KEY = 'calendarField';
@@ -73,6 +77,13 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		factory: (controller, containerEl) => new TaskBoardView(controller, containerEl, index, writer),
 		options: () => boardOptions(),
 	});
+	// Spike: the timeline is read-only and not yet released.
+	plugin.registerBasesView(TIMELINE_VIEW_TYPE, {
+		name: 'Task timeline',
+		icon: 'lucide-gantt-chart',
+		factory: (controller, containerEl) => new TaskTimelineView(controller, containerEl, index, writer),
+		options: () => timelineOptions(),
+	});
 	plugin.registerBasesView(CALENDAR_VIEW_TYPE, {
 		name: 'Task calendar',
 		icon: 'lucide-calendar-days',
@@ -101,6 +112,14 @@ export async function reopenBasesShowingErrors(plugin: Plugin): Promise<void> {
 		await leaf.setViewState({ type: 'empty' });
 		await leaf.setViewState(state);
 	}
+}
+
+function timelineOptions(): BasesAllOptions[] {
+	return [
+		{ type: 'toggle', key: 'showToolbar', displayName: 'Show task toolbar', default: true },
+		{ type: 'dropdown', key: TIMELINE_ZOOM_KEY, displayName: 'Zoom', default: 'week', options: Object.fromEntries(TIMELINE_ZOOMS.map((z) => [z, TIMELINE_ZOOM_LABELS[z]])) },
+		...colorOptions(),
+	];
 }
 
 function calendarOptions(): BasesAllOptions[] {
@@ -813,6 +832,43 @@ async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdi
 		});
 	});
 	return true;
+}
+
+class TaskTimelineView extends TaskViewBase {
+	readonly type = TIMELINE_VIEW_TYPE;
+	private timeline: TaskTimeline;
+
+	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter) {
+		super(controller, parentEl, index, writer, { showGroup: true });
+		this.timeline = new TaskTimeline(this.rootEl);
+		this.rootEl.addClass('tasklines-timeline-view');
+	}
+
+	onunload(): void {
+		super.onunload();
+		this.timeline.el.remove();
+	}
+
+	protected draw(rows: ViewRow[], _tasksByPath: Map<string, IndexedTask[]>, today: string): void {
+		const groups = applyQuery(rows, this.query, today);
+		const flat = groups.flatMap((g) => (g.subgroups ? g.subgroups.flatMap((sg) => sg.rows) : g.rows));
+		this.shownRows = [...new Map(flat.map((r) => [taskKey(r.task), r])).values()];
+		this.screenRows = this.shownRows;
+		this.timeline.render({
+			groups: groups.flatMap((g) => (g.subgroups ? g.subgroups.map((sg) => ({ ...sg, label: `${g.label} › ${sg.label}` })) : [g])),
+			today,
+			zoom: normalizeZoom(this.config.get(TIMELINE_ZOOM_KEY)),
+			weekStart: moment.localeData().firstDayOfWeek(),
+			setZoom: (z) => {
+				this.config.set(TIMELINE_ZOOM_KEY, z);
+				this.render();
+			},
+			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
+			editText: (task) => this.editText(task),
+			tint: this.tint(today),
+			touch: Platform.isMobile,
+		});
+	}
 }
 
 class TaskCalendarView extends TaskViewBase {

@@ -1,0 +1,7 @@
+filters:
+  and:
+    - file.inFolder("Timeline samples")
+views:
+  - type: tasklines-timeline
+    name: Timeline
+    timelineZoom: day
