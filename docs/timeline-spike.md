@@ -1,6 +1,6 @@
 # Task timeline: design spike
 
-A read-only Gantt-style view, built as a spike on `spike/timeline` (2026-12-01). It is not released. This note records what was built, what an independent review found, and what is still open, so the real feature can start from evidence instead of guesses.
+A read-only Gantt-style view, built as a spike on `spike/timeline` (2026-12-01). The finished Task timeline, with date changes by dragging, shipped in 1.7.0; this note is kept as the design record. This note records what was built, what an independent review found, and what is still open, so the real feature can start from evidence instead of guesses.
 
 ## Why
 
