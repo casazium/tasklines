@@ -1,6 +1,6 @@
 # Tasklines
 
-**Your inline tasks as rows in Obsidian Bases.** Tasklines adds a view to Bases with one row per checkbox task in the notes a base selects, a task board with the same tasks as cards (by status, priority, due date, or as an urgent-and-important matrix), and a task calendar. Each row carries its note's properties as columns. Filter, sort and group by task or note fields, then tick, edit and add tasks without leaving the view.
+**Your inline tasks as rows in Obsidian Bases.** Tasklines adds a view to Bases with one row per checkbox task in the notes a base selects, a task board with the same tasks as cards (by status, priority, due date, or as an urgent-and-important matrix), a task calendar, and a Gantt-style task timeline. Each row carries its note's properties as columns. Filter, sort and group by task or note fields, then tick, edit and add tasks without leaving the view.
 
 - **Works on the tasks you already write.** Each `- [ ]` line in your daily notes, meeting notes and project notes is a task. You don't need one note per task, and you don't need a new syntax.
 - **Leaves your notes as they are.** Tasklines reads and writes Tasks plugin emoji and Dataview fields, and keeps each line in the format it already uses. An edit changes only that one line, and if the line has changed since Tasklines read it, the edit is refused rather than guessed.
@@ -24,7 +24,7 @@ Please report problems on the [issue tracker](https://github.com/casazium/taskli
 
 **Manually:** download `main.js`, `manifest.json` and `styles.css` from a [release](https://github.com/casazium/tasklines/releases) into `<vault>/.obsidian/plugins/tasklines/`, then enable the plugin.
 
-Requires Obsidian 1.13 or newer with the **Bases** core plugin turned on. Works on desktop and mobile. On Obsidian 1.10 to 1.12 you'll get Tasklines 1.0.2, the last version that runs there: the list view only, without the task board, the calendar, bulk changes, Color or a second grouping level. Update Obsidian to get the current version.
+Requires Obsidian 1.13 or newer with the **Bases** core plugin turned on. Works on desktop and mobile. On Obsidian 1.10 to 1.12 you'll get Tasklines 1.0.2, the last version that runs there: the list view only, without the task board, the calendar, the timeline, bulk changes, Color or a second grouping level. Update Obsidian to get the current version.
 
 <img src="docs/screenshots/mobile.png" alt="The Tasklines view on a phone, grouped by due bucket and then by note, coloured by owner, with the toolbar folded" width="270">
 
@@ -69,7 +69,7 @@ views:
 - **Each view is a saved preset:** the toolbar's settings are stored in the `.base` file, so each view keeps its own. **Reset** clears them.
 - **Columns:** note properties come from the base's **Properties** menu. Task columns (status, dates, priority, recurrence, tags, section, line, note) and computed columns (Overdue, Days until due, Age, Subtasks done, Note progress) are switched on in the view's config menu, which also has **Show task toolbar** (turn it off for embedded bases).
 - **Counts:** group headers and the line above the table show open, overdue and done counts.
-- **Color** (in the view's config menu, in the list, the board and the calendar) tints tasks with a bar on their leading edge and a faint wash, in your theme's colours:
+- **Color** (in the view's config menu, in the list, the board, the calendar and the timeline) tints tasks with a bar on their leading edge and a faint wash, in your theme's colours:
   - **Due date:** overdue tasks red, tasks due today orange.
   - **Priority:** highest red, high orange, medium yellow, low blue, lowest cyan.
   - **Note property:** pick the property in **Color property**. Each value always gets the same colour (never red, which stays for overdue), so every task in a note shares its note's colour.
@@ -162,6 +162,17 @@ Add a **Task timeline** view to a base to see tasks on a time axis, Gantt-style,
 - **Details:** point at a bar, or tap its row, to see its dates. The name column takes about a third of the view, up to the desktop width: on a phone or a narrow pane the names are short, and tapping or focusing a row shows the rest.
 - **Right-to-left languages:** in Arabic or Hebrew, time runs from the right.
 
+A timeline view in a `.base` file (`timelineZoom` is `day`, `week` or `month`):
+
+```yaml
+views:
+  - type: tasklines-timeline
+    name: Timeline
+    timelineZoom: week
+    taskQuery:
+      statuses: [todo, in-progress]
+```
+
 ## Changing several tasks at once
 
 ![Select mode in the list: the action bar above the tasks, the "work" group and its sections fully selected, two of "home" selected with a dash on its checkboxes, and the notice of the change just made with Undo](docs/screenshots/bulk.png)
@@ -192,9 +203,9 @@ Every change follows the same safety rule. Tasklines re-reads the note and check
 
 - **Tick a checkbox** to complete or reopen a task. A completion date is added in the line's own style: `✅ 2026-11-20` or `[completion:: 2026-11-20]`. Unticking removes it. Cancelling a task adds a cancelled date the same way (`❌ 2026-11-20` or `[cancelled:: 2026-11-20]`), and reopening it removes that date.
 - **Click a Status, Due, Scheduled, Start or Priority cell** to edit it. Existing fields are changed where they are. New ones go at the end of the line, before any `^block-id`. Text in `inline code` is never touched.
-- **Edit a task's text** with the ✎ button after it in the table (it shows when you point at or tab to the row), with **Edit text…** in a card's ⋯ menu on the board and calendar, or by pressing **F2** while a task (or anything in its row or card) has keyboard focus. Elsewhere, F2 still renames the file as usual. Only the description changes: dates, priority, repeat rules, inline fields and any `^block-id` stay exactly where they are. Text that would be read as a field (say, `📅 2026-12-01` or `[due:: …]`) is refused as you type, with the reason, so set those with their own columns. Tags after the fields (`Buy milk 📅 … #shop`) stay where they are: keep them at the end of the text, and the words before the fields change. If you use the Tasks plugin's global filter (such as `#task`) and the new text leaves it out, the window warns that the line will drop out of Tasks; you can still save. **Undo** in the notice puts the line back.
+- **Edit a task's text** with the ✎ button after it in the table (it shows when you point at or tab to the row), with **Edit text…** in a card's ⋯ menu on the board and calendar or a row's ⋯ menu on the timeline, or by pressing **F2** while a task (or anything in its row or card) has keyboard focus. Elsewhere, F2 still renames the file as usual. Only the description changes: dates, priority, repeat rules, inline fields and any `^block-id` stay exactly where they are. Text that would be read as a field (say, `📅 2026-12-01` or `[due:: …]`) is refused as you type, with the reason, so set those with their own columns. Tags after the fields (`Buy milk 📅 … #shop`) stay where they are: keep them at the end of the text, and the words before the fields change. If you use the Tasks plugin's global filter (such as `#task`) and the new text leaves it out, the window warns that the line will drop out of Tasks; you can still save. **Undo** in the notice puts the line back.
 - **New task** adds one line to any note in the base, after the note's last task (and anything nested under it), in the same style and inside the same callout. A note without tasks gets it at the end.
-- **Undo last change** is a command, so you can run it from the command palette or give it a hotkey in Settings → Hotkeys. It undoes the latest change Tasklines made: an edit in the table, a tick, a move on the board or calendar, a text edit or a whole bulk change. Run it again for the change before that, back through the last 20 changes of this session. Each line goes back only if it's still exactly what Tasklines wrote; if you've edited it since, Undo says so and leaves it. Completing a recurring task and adding a task aren't undone, because they add lines.
+- **Undo last change** is a command, so you can run it from the command palette or give it a hotkey in Settings → Hotkeys. It undoes the latest change Tasklines made: an edit in the table, a tick, a move on the board or calendar, a date change on the timeline, a text edit or a whole bulk change. Run it again for the change before that, back through the last 20 changes of this session. Each line goes back only if it's still exactly what Tasklines wrote; if you've edited it since, Undo says so and leaves it. Completing a recurring task and adding a task aren't undone, because they add lines.
 
 ![The New task window over the view](docs/screenshots/new-task.png)
 
