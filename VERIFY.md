@@ -1000,3 +1000,10 @@ The task name column was 120 px on any touch screen and 260 px otherwise, so a t
   - **Separate window** (macOS): the column follows that window's resizes (260 px at 1,200 px wide, 154 px at 560, back to 260) on the same elements, with no redraw. Opening, resizing and closing a separate timeline window three times threw no errors.
   - **Windows** (hypatia, Obsidian 1.15.1, separate profile): the plugin loads as 1.7.0; the column was 191 px as opened, 120 px with the window narrowed and 260 px widened, without a redraw. On a CRLF copy of the timeline note, a whole-bar drag and Move one week later on a Dataview line each changed only their own line, all 27 CRLF endings were kept, and Undo restored the file byte for byte. The test folder was removed; the real `obsidian.json` wasn't touched.
   - **iPhone** (iPhone Mirroring, after Reload app without saving; the iCloud vault's `main.js` was the draft's byte for byte): the timeline loads with the phone's 120 px column, the ⋯ menu lists the Move items, Move one day later wrote ("Moved to 25 Nov – 5 Dec.") and Undo put it back. The iCloud vault matched the repo afterwards.
+
+## Release 1.7.1
+
+Batch: the directory's 1.7.0 warning ("Avoid using 'globalThis'", `src/timeline-view.ts`), fixed in #102. The timeline now reads its window's `ResizeObserver` through a small type instead of `typeof globalThis`; the only other change is a variable renamed in `src/blocked.ts`. The compiled `main.js` reads `this.el.win.ResizeObserver` exactly as 1.7.0 did, so nothing changes at runtime. Ran on 2026-12-03 on `main` at 83d7fd1, plus this release commit (version and the test vault's manifest only):
+
+- [x] Build, lint (no warnings) and 3,539 tests. `src/` has no `globalThis`.
+- Not run: fuzz, desktop, phones and Windows. The parser, write-back and interface are unchanged since 1.7.0, whose full pass (including the separate-window resize check) is above.
