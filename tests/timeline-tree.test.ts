@@ -1,7 +1,8 @@
 // Task timeline: subtasks in outline order (treeOrder) and the summary bar for a group (groupSpan).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupSpan, spanLabel, treeOrder } from '../src/timeline.ts';
+import { rangeKeys } from '../src/bulk.ts';
+import { groupSpan, screenOrder, spanLabel, treeOrder } from '../src/timeline.ts';
 
 type Row = { task: { path: string; line: number; parentLine?: number }; name: string };
 const row = (name: string, line: number, parentLine?: number, path = 'A.md'): Row => ({ name, task: { path, line, parentLine } });
@@ -157,4 +158,32 @@ test('summary bar words use the same dates as bars, in the chosen language', () 
 	assert.equal(spanLabel('Launch plan', { from: '2026-12-21', to: '2026-12-21' }, today), 'Launch plan: 21 Dec', 'one day');
 	assert.equal(spanLabel('', { from: '2026-11-24', to: '2031-06-01' }, today), '(none): 24 Nov to 1 Jun 2031', 'another year is spelled out; no label reads "(none)"');
 	assert.ok(!spanLabel('Plan', { from: '2026-12-01', to: '2026-12-02' }, today, 'fr').includes('Dec'), 'French month names');
+});
+
+// ---- Select mode: the order Shift-click ranges follow (screenOrder) ----
+
+const names = (rows: Row[]) => rows.map((r) => r.name);
+
+test('screen order is group by group, each in outline order', () => {
+	const groups = [{ rows: [row('Review', 3, 1), row('Plan', 1)] }, { rows: [row('Other', 9, undefined, 'B.md')] }];
+	assert.deepEqual(names(screenOrder(groups)), ['Plan', 'Review', 'Other']);
+});
+
+test('a task in two groups (two tags) counts once, where it first appears', () => {
+	const shared = row('Shared', 4);
+	const groups = [{ rows: [row('Alpha', 1), shared] }, { rows: [shared, row('Beta', 7)] }];
+	assert.deepEqual(names(screenOrder(groups)), ['Alpha', 'Shared', 'Beta']);
+});
+
+test('empty groups and no groups', () => {
+	assert.deepEqual(screenOrder([]), []);
+	assert.deepEqual(names(screenOrder([{ rows: [] }, { rows: [row('Only', 1)] }])), ['Only']);
+});
+
+test('a Shift-click range follows the screen, not the sort: a subtask drawn under its parent is inside it', () => {
+	// Sorted by due date the subtask comes first, but the timeline draws it under its parent.
+	const groups = [{ rows: [row('Draft', 2, 1), row('Ship', 5), row('Plan', 1), row('Later', 8)] }];
+	const keys = screenOrder(groups).map((r) => `${r.task.path}\n${r.task.line}`);
+	// From Ship down to Draft: on screen that is Ship, Plan, Draft.
+	assert.deepEqual(rangeKeys(keys, 'A.md\n5', 'A.md\n2'), ['A.md\n5', 'A.md\n1', 'A.md\n2']);
 });

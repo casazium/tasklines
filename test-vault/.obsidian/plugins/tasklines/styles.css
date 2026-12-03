@@ -419,6 +419,11 @@
 .tasklines-tl-item.is-dragging { outline: 2px solid var(--interactive-accent); outline-offset: 1px; z-index: 2; }
 .tasklines-tl-item.is-milestone.is-dragging { cursor: grabbing; }
 .tasklines-tl-menu { flex: none; }
+/* Select mode: the whole row is marked, name column included (it has its own background to stay
+   opaque while the chart scrolls under it). */
+.tasklines-tl-row.is-selected, .tasklines-tl-row.is-selected .tasklines-tl-name { background: var(--background-modifier-active-hover); }
+.tasklines-tl-row.is-selected .tasklines-tl-name { background: linear-gradient(var(--background-modifier-active-hover), var(--background-modifier-active-hover)), var(--background-primary); }
+.tasklines-tl-name .tasklines-select-text { white-space: nowrap; }
 /* Dragging a bar's body moves it whole. */
 .tasklines-tl-item.is-movable { cursor: grab; touch-action: none; }
 .tasklines-tl-item.is-movable.is-dragging { cursor: grabbing; }

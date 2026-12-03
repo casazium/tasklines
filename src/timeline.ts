@@ -278,6 +278,25 @@ export function treeOrder<R extends { task: TreeTask }>(rows: R[]): Array<{ row:
 }
 
 /**
+ * Every task in the order the timeline draws it (group by group, each in outline order), each
+ * once: a task in two tag groups counts where it first appears. Shift-click selects a range in
+ * this order, so it must match the screen.
+ */
+export function screenOrder<R extends { task: TreeTask }>(groups: Array<{ rows: R[] }>): R[] {
+	const seen = new Set<string>();
+	const out: R[] = [];
+	for (const g of groups) {
+		for (const { row } of treeOrder(g.rows)) {
+			const k = `${row.task.path}\n${row.task.line}`;
+			if (seen.has(k)) continue;
+			seen.add(k);
+			out.push(row);
+		}
+	}
+	return out;
+}
+
+/**
  * The summary bar for a group heading: its tasks' earliest to latest date, or null when none has
  * one. Like the chart's range, finished tasks only count when the group has no open dated task, so
  * a project's bar shows the work still ahead, not years of history.
