@@ -159,6 +159,7 @@ Add a **Task timeline** view to a base to see tasks on a time axis, Gantt-style,
   - **The ⋯ menu** on each row has the same changes, for phones and keyboards: nudge either end a day or a week, move the whole bar a day or a week, or pick a date. It also has **Edit text…**, which **F2** opens too.
   - Every change is written in the line's own format, touching only the dates it moves, with **Undo** in the notice and through **Undo last change**.
   - Finished tasks and tasks with problem dates can't be dragged.
+  - **Select** in the task toolbar changes several tasks at once, as in the other views (see [Changing several tasks at once](#changing-several-tasks-at-once)). Shift-click selects the rows between, as they're drawn, subtasks included.
 - **Details:** point at a bar, or tap its row, to see its dates. The name column takes about a third of the view, up to the desktop width: on a phone or a narrow pane the names are short, and tapping or focusing a row shows the rest.
 - **Right-to-left languages:** in Arabic or Hebrew, time runs from the right.
 
@@ -177,10 +178,10 @@ views:
 
 ![Select mode in the list: the action bar above the tasks, the "work" group and its sections fully selected, two of "home" selected with a dash on its checkboxes, and the notice of the change just made with Undo](docs/screenshots/bulk.png)
 
-Press **Select** in the task toolbar of any Tasklines view (list, board or calendar); it stays highlighted while select mode is on, and pressing it again (or **Done**, or Escape) leaves. Each task's checkbox becomes a selection box, and tapping a task selects it too. To select several at once:
+Press **Select** in the task toolbar of any Tasklines view (list, board, calendar or timeline); it stays highlighted while select mode is on, and pressing it again (or **Done**, or Escape) leaves. Each task's checkbox becomes a selection box (on the timeline, each row gets one), and tapping a task selects it too. While select mode is on, nothing can be dragged. To select several at once:
 
 - **Shift-click** a task to select (or unselect) everything from the last task you ticked to this one, in the order they appear on screen.
-- The checkbox at the start of a list group, board column or calendar day selects every task under it, and shows a dash when only some are selected.
+- The checkbox at the start of a list group, board column, calendar day or timeline group selects every task under it, and shows a dash when only some are selected.
 - **Select all** selects every task the view's filters show.
 
 An action bar appears above the tasks and stays there as they scroll. From left to right:

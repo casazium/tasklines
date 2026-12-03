@@ -1007,3 +1007,16 @@ Batch: the directory's 1.7.0 warning ("Avoid using 'globalThis'", `src/timeline-
 
 - [x] Build, lint (no warnings) and 3,539 tests. `src/` has no `globalThis`.
 - Not run: fuzz, desktop, phones and Windows. The parser, write-back and interface are unchanged since 1.7.0, whose full pass (including the separate-window resize check) is above.
+
+## Timeline: select mode
+
+The timeline was the only view without **Select**. It now has select mode, as the list, board and calendar do: a selection box on each row and on each group heading, the same action bar, and no ⋯ menu or dragging while it's on. Shift-click ranges follow the rows as drawn (`screenOrder` in `src/timeline.ts`: group by group, subtasks under their parents, a task in two tag groups once).
+
+- `tests/timeline-tree.test.ts`: screen order across groups, a task in two groups, empty input, and a Shift-click range that takes in a subtask drawn under its parent though the sort put it first.
+- [x] **Desktop** (2026-12-03, macOS, Obsidian 1.15.1, `Task timeline.base` grouped by note, driven over the DevTools protocol):
+  - **Select** showed the bar with focus on **Select all 19**. All 19 rows had a box, there were no ⋯ menus, and no bar could be dragged. Both group headings had a box.
+  - Ticking row 2 and Shift-clicking row 5's text selected rows 2–5: a parent and three subtasks at depths 1, 2 and 1. The group box showed the dash, and the selected rows' name column was tinted.
+  - **Change date → Due → One day later** moved the four Dataview lines in `Launch plan.md` a day each, in their own style ("Moved the due date one day later on 4 of 4 tasks."). The bar's **Undo the last change (4 tasks)** gave "Undid 4 of 4 changes", and every note in `Timeline samples/` was byte for byte as before.
+  - Escape left select mode with focus back on **Select**; the 12 draggable bars and 19 ⋯ menus came back.
+- [x] **Mobile emulation** (`app.emulateMobile(true)`, an 830 px view): **Select** shows in the folded toolbar, tapping a row's text selects it, and nothing is draggable. The action bar is the same height as in the list view at that width.
+- [ ] **Phone** (real device or a 390 px window): the two-row bar fits above the chart. Not run yet; leave it for the release pass.

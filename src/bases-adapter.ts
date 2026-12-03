@@ -25,7 +25,7 @@ import { BOARD_FIELD_LABELS, BOARD_FIELDS, boardColumns, moveFor, normalizeBoard
 import { TaskBoard, type MenuChoice } from './board-view.ts';
 import { CALENDAR_FIELD_LABELS, CALENDAR_FIELDS, CALENDAR_LAYOUT_CHOICES, CALENDAR_LAYOUT_LABELS, isRealDate, moveToDate, type CalendarField, normalizeCalendarField, normalizeCalendarLayout } from './calendar.ts';
 import { TaskCalendar } from './calendar-view.ts';
-import { normalizeZoom, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type TimelineZoom } from './timeline.ts';
+import { normalizeZoom, screenOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type TimelineZoom } from './timeline.ts';
 import { TaskTimeline } from './timeline-view.ts';
 import { copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
@@ -79,7 +79,7 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		options: () => boardOptions(),
 	});
 	// The timeline changes dates by dragging a bar or its ends, or from a row's ⋯ menu; its rows offer
-	// the same Edit text (⋯ menu, F2) and New task as the other views, and no select mode.
+	// the same Edit text (⋯ menu, F2), New task and select mode as the other views.
 	plugin.registerBasesView(TIMELINE_VIEW_TYPE, {
 		name: 'Task timeline',
 		icon: 'lucide-gantt-chart',
@@ -215,7 +215,7 @@ abstract class TaskViewBase extends BasesView {
 		true,
 	);
 
-	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter, toolbar: { showGroup: boolean; select?: boolean }) {
+	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter, toolbar: { showGroup: boolean }) {
 		super(controller);
 		this.index = index;
 		this.writer = writer;
@@ -224,8 +224,7 @@ abstract class TaskViewBase extends BasesView {
 		this.toolbar = new TaskToolbar(this.rootEl, this.query, (q) => this.onQueryChange(q), () => this.openAddTask(), {
 			collapsible: Platform.isMobile,
 			showGroup: toolbar.showGroup,
-			// A view that can't show a selection (the timeline) offers no Select, so no bulk change can reach unseen rows.
-			onSelect: toolbar.select === false ? undefined : () => this.setSelecting(!this.selecting),
+			onSelect: () => this.setSelecting(!this.selecting),
 		});
 		this.statsEl = this.rootEl.createDiv({ cls: 'tasklines-stats' });
 		this.selectionBar = new SelectionBar(this.rootEl, this.statsEl, {
@@ -879,7 +878,7 @@ class TaskTimelineView extends TaskViewBase {
 	private zoom: TimelineZoom | null = null;
 
 	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter) {
-		super(controller, parentEl, index, writer, { showGroup: true, select: false });
+		super(controller, parentEl, index, writer, { showGroup: true });
 		this.timeline = new TaskTimeline(this.rootEl, this.statsEl);
 		this.rootEl.addClass('tasklines-timeline-view');
 	}
@@ -899,9 +898,12 @@ class TaskTimelineView extends TaskViewBase {
 		const groups = applyQuery(rows, this.query, today);
 		const flat = groups.flatMap((g) => (g.subgroups ? g.subgroups.flatMap((sg) => sg.rows) : g.rows));
 		this.shownRows = [...new Map(flat.map((r) => [taskKey(r.task), r])).values()];
-		this.screenRows = this.shownRows;
+		const drawn = groups.flatMap((g) => (g.subgroups ? g.subgroups.map((sg) => ({ ...sg, label: `${g.label} › ${sg.label}` })) : [g]));
+		// Shift-click ranges follow the rows as drawn: group by group, subtasks under their parents.
+		this.screenRows = screenOrder(drawn);
 		this.timeline.render({
-			groups: groups.flatMap((g) => (g.subgroups ? g.subgroups.map((sg) => ({ ...sg, label: `${g.label} › ${sg.label}` })) : [g])),
+			selection: this.selectionHooks(),
+			groups: drawn,
 			today,
 			// The view option sets the starting zoom; the buttons change it for this session only, like
 			// the calendar's month buttons, so zooming doesn't rewrite the .base file.

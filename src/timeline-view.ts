@@ -1,5 +1,5 @@
 // Task timeline (spike): rendering. A row per task with its bar or milestone on a time axis,
-// grouped like the table. Changes nothing by itself; rows offer the same Edit text as other views.
+// grouped like the table. Changes nothing by itself; rows offer the same Edit text and select mode as other views.
 // Uses only types from Obsidian; the adapter passes callbacks in.
 
 import type { MenuChoice } from './board-view.ts';
@@ -7,6 +7,7 @@ import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { addDays, daysBetween, type RowGroup } from './query.ts';
 import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEdit, editableField, groupSpan, moveBarEdit, nameColumnWidth, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
+import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
 
@@ -33,6 +34,8 @@ export interface TimelineInput {
 	pickDate?: (current: string | undefined) => Promise<string | undefined>;
 	/** A short message to the user (a refused pick). */
 	notify?: (message: string) => void;
+	/** Select mode: a selection box on each row and group heading, and no dragging. */
+	selection?: SelectionHooks;
 }
 
 /** Rows drawn at first, and added by each Show more (like the calendar's paging). */
@@ -174,7 +177,9 @@ export class TaskTimeline {
 			if (g.label || input.groups.length > 1) {
 				const gh = grid.createDiv({ cls: 'tasklines-tl-row tasklines-tl-group', attr: { role: 'row' } });
 				const count = rows.length === g.rows.length ? String(g.rows.length) : `${rows.length} of ${g.rows.length}`;
-				gh.createDiv({ cls: 'tasklines-tl-name', text: `${g.label || '(none)'} · ${count}`, attr: { role: 'rowheader' } });
+				const ghName = gh.createDiv({ cls: 'tasklines-tl-name', text: `${g.label || '(none)'} · ${count}`, attr: { role: 'rowheader' } });
+				// Every task in the group, including those past Show more, as a board column's box does.
+				if (input.selection?.active) drawGroupSelect(ghName, g.rows.map((r) => r.task), input.selection, g.label ?? '');
 				const ghTrack = gh.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
 				// The group's summary bar: from its tasks' earliest to latest date (all of them, not just this page).
 				const span = groupSpan(g.rows.map((r) => bars.get(r) ?? null));
@@ -218,6 +223,17 @@ export class TaskTimeline {
 		row.dataset.key = key(r.task);
 		const name = row.createDiv({ cls: 'tasklines-tl-name', attr: { role: 'cell' } });
 		if (depth) name.setCssProps({ '--tl-depth': String(depth) });
+		const selecting = input.selection?.active === true;
+		// Select mode: a selection box and the text, which also toggles; no ⋯ menu and no dragging,
+		// so a tap on a row only ever selects.
+		if (selecting && input.selection) drawSelectBox(name, row, r.task, input.selection);
+		else this.drawName(name, r, b, input);
+		const track = row.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
+		this.drawTrack(row, name, track, r, b, range, px, input, selecting);
+	}
+
+	/** The task's text as a link to its line, and its ⋯ menu. */
+	private drawName(name: HTMLElement, r: ViewRow, b: Bar | null, input: TimelineInput): void {
 		const link = name.createEl('a', { text: r.task.text || '(empty)', href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
 		link.dataset.focusKey = 'open';
 		link.addEventListener('click', (ev) => {
@@ -234,7 +250,10 @@ export class TaskTimeline {
 			if (b) for (const c of timelineChoices(b)) choices.push({ label: c.label, run: () => void this.applyChoice(r.task, b, c.end, c.days, c.pick === true, input) });
 			input.showMenu?.(menu, ev, choices);
 		});
-		const track = row.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
+	}
+
+	/** The row's bar or diamond (or why there is none), its words, and its drag handles. */
+	private drawTrack(row: HTMLElement, name: HTMLElement, track: HTMLElement, r: ViewRow, b: Bar | null, range: { from: string; to: string }, px: number, input: TimelineInput, selecting: boolean): void {
 		const waiting = input.waiting?.(r.task) ?? null;
 		const base = b ? barLabel(r.task.text, b, input.today, input.locale) : `${r.task.text || '(empty)'}, no dates`;
 		const label = waiting ? `${base}, ${waiting}` : base;
@@ -277,7 +296,7 @@ export class TaskTimeline {
 		const size = b.shape === 'milestone' ? 12 : place.width * px;
 		item.setCssProps({ '--tl-x': `${start}px`, '--tl-w': `${size}px` });
 		drawTint(item, name, input.tint?.(r));
-		if (!input.touch && input.changeDate) this.makeDraggable(item, r.task, b, range, px, input);
+		if (!input.touch && !selecting && input.changeDate) this.makeDraggable(item, r.task, b, range, px, input);
 	}
 
 	/** Pointer drags on a bar's ends (or a whole milestone), previewed live, written on release; Escape cancels. */
