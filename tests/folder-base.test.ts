@@ -1,7 +1,7 @@
 // "Create a task base" for a folder: where the file goes and what it holds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { folderBaseContent, folderBasePath } from '../src/folder-base.ts';
+import { folderBaseContent, folderBasePath, NOTE_BASE_PATH, noteBaseContent } from '../src/folder-base.ts';
 import { normalizeBoardField } from '../src/board.ts';
 import { normalizeQuery } from '../src/query.ts';
 import { parse } from 'yaml';
@@ -44,7 +44,7 @@ test('it holds a list, a status board, an Eisenhower board and a calendar, with 
 
 interface ParsedBase {
 	filters?: { and: string[] };
-	views: Array<{ type: string; name: string; boardField?: string; calendarField?: string; taskQuery?: Record<string, unknown> }>;
+	views: Array<{ type: string; name: string; showToolbar?: boolean; boardField?: string; calendarField?: string; taskQuery?: Record<string, unknown> }>;
 }
 const parsed = (folder: string) => parse(folderBaseContent(folder)) as ParsedBase;
 
@@ -87,4 +87,18 @@ test('a deep path is named after its last folder; spaces around a name are dropp
 test('a name taken in another case counts as taken (the command passes a case-blind check)', () => {
 	const taken = new Set(['projects/projects tasks.base']);
 	assert.equal(folderBasePath('Projects', (p) => taken.has(p.toLowerCase())), 'Projects/Projects tasks 2.base');
+});
+
+test("the current note's base follows this.file, with a compact view first", () => {
+	assert.equal(NOTE_BASE_PATH, 'Tasks in this note.base');
+	const base = parse(noteBaseContent()) as ParsedBase;
+	assert.deepEqual(base.filters, { and: ['file.path == this.file.path'] });
+	assert.deepEqual(base.views.map((v) => [v.type, v.name, v.showToolbar]), [
+		['tasklines', 'Open tasks', false],
+		['tasklines', 'All tasks', undefined],
+	]);
+	const open = normalizeQuery(base.views[0]?.taskQuery);
+	assert.deepEqual([open.statuses, open.group], [['todo', 'in-progress', 'other'], 'none']);
+	assert.equal(normalizeQuery(base.views[1]?.taskQuery).group, 'none');
+	assert.ok(noteBaseContent().endsWith('\n') && !/\t/.test(noteBaseContent()));
 });

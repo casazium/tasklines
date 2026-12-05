@@ -32,6 +32,8 @@ Requires Obsidian 1.13 or newer with the **Bases** core plugin turned on. Works 
 
 **Fastest:** right-click a folder and choose **New task base**, or run **New task base for the current note's folder** from the command palette. Tasklines creates `<folder> tasks.base` inside the folder and opens it, with four views of the tasks in that folder and its subfolders: open tasks grouped by note, a status board, an urgent-and-important board and a calendar. It never replaces an existing file; a second one is numbered.
 
+**One note's tasks in the sidebar:** run **Show this note's tasks in the sidebar**. The first time, Tasklines creates `Tasks in this note.base` at the top of your vault; after that it reopens the same file, along with any changes you made to it. The base opens in the right sidebar and follows the note you have open. It has two views: **Open tasks**, without the toolbar so it fits the sidebar, and **All tasks**, with the toolbar and **New task**. Its filter is `file.path == this.file.path`. Bases reads `this` as the note that has the base embedded, so the same filter in a `base` code block lists the tasks of the note it sits in, and you can put it in a template.
+
 **By hand:**
 
 1. Create a base (**New base**), or open an existing one.

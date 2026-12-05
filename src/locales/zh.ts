@@ -417,6 +417,7 @@ export const zh: Table = {
 	// ---- Commands ----
 	'command.undo': '撤销上一次修改',
 	'command.folderBase': '为当前笔记所在文件夹新建任务 Base',
+	'command.noteBase': '在侧边栏显示当前笔记的任务',
 	'command.debug': '复制调试信息',
 	'command.migrate': '将光标处的 Dataview 任务查询转换为 Base',
 	'notice.needsBases': 'Tasklines 需要 Bases 核心插件，但它在此仓库中已关闭。',
@@ -425,6 +426,7 @@ export const zh: Table = {
 	'notice.couldNotCreate': '无法创建 {path}：{error}',
 	'folderBase.menu': '新建任务 Base',
 	'folderBase.created': '已创建 {name}，包含列表、看板、紧急与重要看板和日历。',
+	'noteBase.created': '已创建 {name}，它会列出你当前打开的笔记中的任务。',
 	'debug.copied': '已复制调试信息。其中包含版本和设置，不含任何笔记内容。',
 	'debug.failed': '无法复制调试信息：{error}',
 	'migrate.created': '已创建 {name}。你的笔记未作修改；可用 ![[{name}]] 嵌入该 Base。',
