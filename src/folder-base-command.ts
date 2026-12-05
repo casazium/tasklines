@@ -1,5 +1,5 @@
-import { normalizePath, Notice, TFile, TFolder, type Plugin } from 'obsidian';
-import { folderBaseContent, folderBasePath } from './folder-base.ts';
+import { FileView, normalizePath, Notice, TFile, TFolder, type Plugin, type WorkspaceLeaf } from 'obsidian';
+import { folderBaseContent, folderBasePath, NOTE_BASE_PATH, noteBaseContent } from './folder-base.ts';
 import { t } from './i18n.ts';
 
 /** "New task base" for the current note's folder (command) or any folder (file menu). */
@@ -14,6 +14,11 @@ export function registerFolderBaseCommand(plugin: Plugin): void {
 			if (!checking) void create(plugin, folder);
 			return true;
 		},
+	});
+	plugin.addCommand({
+		id: 'show-note-tasks-in-sidebar',
+		name: t('command.noteBase'),
+		callback: () => void showNoteBase(plugin),
 	});
 	plugin.registerEvent(
 		app.workspace.on('file-menu', (menu, file) => {
@@ -40,4 +45,32 @@ async function create(plugin: Plugin, folder: TFolder): Promise<void> {
 	} catch (err) {
 		new Notice(`Tasklines: ${t('notice.couldNotCreate', { path, error: err instanceof Error ? err.message : String(err) })}`);
 	}
+}
+
+/** Opens the current note's tasks in the right sidebar, creating the base the first time. */
+async function showNoteBase(plugin: Plugin): Promise<void> {
+	const { app } = plugin;
+	const path = normalizePath(NOTE_BASE_PATH);
+	let shown: WorkspaceLeaf | null = null;
+	app.workspace.iterateAllLeaves((leaf) => {
+		if (!shown && leaf.view instanceof FileView && leaf.view.file?.path === path) shown = leaf;
+	});
+	if (shown) {
+		await app.workspace.revealLeaf(shown);
+		return;
+	}
+	let file = app.vault.getFileByPath(path);
+	if (!file) {
+		try {
+			file = await app.vault.create(path, noteBaseContent());
+			new Notice(`Tasklines: ${t('noteBase.created', { name: file.name })}`);
+		} catch (err) {
+			new Notice(`Tasklines: ${t('notice.couldNotCreate', { path, error: err instanceof Error ? err.message : String(err) })}`);
+			return;
+		}
+	}
+	const leaf = app.workspace.getRightLeaf(false);
+	if (!leaf) return;
+	await leaf.openFile(file);
+	await app.workspace.revealLeaf(leaf);
 }

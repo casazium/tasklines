@@ -48,3 +48,33 @@ export function folderBaseContent(folder: string): string {
 	);
 	return out.join('\n') + '\n';
 }
+
+/** Where "Show this note's tasks in the sidebar" keeps its base. Reused, never numbered. */
+export const NOTE_BASE_PATH = 'Tasks in this note.base';
+
+/**
+ * The base for the current note's tasks. Bases reads `this` as the note that has the base
+ * embedded or, in a sidebar, the active note, so one file follows whichever note is open.
+ * The first view drops the toolbar to fit a narrow sidebar; the second keeps it for New task.
+ */
+export function noteBaseContent(): string {
+	return [
+		'# Created by Tasklines: the tasks of the note you have open. Show it in the sidebar,',
+		'# or embed it in a note (or a template) to list that note\'s tasks.',
+		'filters:',
+		'  and:',
+		'    - file.path == this.file.path',
+		'views:',
+		'  - type: tasklines',
+		'    name: Open tasks',
+		'    showToolbar: false',
+		'    taskQuery:',
+		'      statuses: [todo, in-progress, other]',
+		'      group: none',
+		'  - type: tasklines',
+		'    name: All tasks',
+		'    taskQuery:',
+		'      group: none',
+		'',
+	].join('\n');
+}

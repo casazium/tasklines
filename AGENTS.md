@@ -43,7 +43,7 @@ npm run bench   # index/query timing on a synthetic vault
 | `src/edit.ts`, `src/writeback.ts`, `src/checked-write.ts`, `src/writer.ts` | Editing and writing back: the new line (pure), the checked write (pure, tested on a fake note), the Obsidian glue |
 | `src/bulk.ts`, `src/selection-bar.ts` | Bulk actions: planning, write order and reports (pure), select mode and the action bar |
 | `src/dataview-migrate.ts`, `src/migrate-command.ts` | Dataview TASK → .base |
-| `src/folder-base.ts`, `src/folder-base-command.ts` | New task base for a folder: the file (pure), the command and folder menu item |
+| `src/folder-base.ts`, `src/folder-base-command.ts` | New task base for a folder, and the current note's tasks in the sidebar: the files (pure), the commands and folder menu item |
 | `src/blocked.ts` | Tasks waiting on others, from `🆔` / `⛔` or Dataview `id` / `dependsOn` (pure) |
 | `src/timeline.ts`, `src/timeline-view.ts` | Task timeline: bars, range, axis, outline order and labels (pure), rendering |
 | `src/undo-history.ts` | The session's undo history, its labels and undoing through the checked write (pure) |

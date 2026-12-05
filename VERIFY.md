@@ -1020,3 +1020,16 @@ The timeline was the only view without **Select**. It now has select mode, as th
   - Escape left select mode with focus back on **Select**; the 12 draggable bars and 19 ⋯ menus came back.
 - [x] **Mobile emulation** (`app.emulateMobile(true)`, an 830 px view): **Select** shows in the folded toolbar, tapping a row's text selects it, and nothing is draggable. The action bar is the same height as in the list view at that width.
 - [ ] **Phone** (real device or a 390 px window): the two-row bar fits above the chart. Not run yet; leave it for the release pass.
+
+## The current note's tasks in the sidebar
+
+A new command, **Show this note's tasks in the sidebar**, opens `Tasks in this note.base` in the right sidebar and creates the file the first time. Its filter is Bases' own `file.path == this.file.path`. Tasklines adds no filtering of its own, so the base follows the active note as Bases decides. Its first view, **Open tasks**, has no toolbar and shows open tasks only. The second, **All tasks**, keeps the toolbar for **New task**.
+
+- `tests/folder-base.test.ts`: the file's path, its filter, and both views' settings, which pass through `normalizeQuery` unchanged.
+- [x] **Desktop** (2026-12-05, macOS, Obsidian 1.15.1, driven over the DevTools protocol):
+  - Before any code was written: the filter alone works both in a `base` code block (the note's own tasks) and in a sidebar base, where it followed Alpha → Beta → NoTasks (9, 7 and 0 checkboxes).
+  - With Alpha open, the command created the file (with its notice) and opened it in the right sidebar: 8 open tasks, the toolbar hidden, the done task filtered out. Running it again revealed the same panel and added no second one.
+  - Focusing the sidebar panel kept Alpha's tasks. NoTasks showed "No checkbox tasks in the notes this base selects." So did a `.base` file as the active tab. Beta showed its 6 open tasks.
+  - Obsidian re-saves the file in its own format, which drops the comment lines, as it does for folder bases; both views' settings survive.
+- [ ] **Phone:** the command opens the base in the right drawer, and the Open tasks view fits it. Leave it for the release pass.
+- [ ] **Chinese:** the command name and notice read naturally. Asked jeanys on discussion #61.

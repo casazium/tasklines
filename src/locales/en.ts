@@ -424,6 +424,7 @@ export const en = {
 	// ---- Commands ----
 	'command.undo': 'Undo last change',
 	'command.folderBase': "New task base for the current note's folder",
+	'command.noteBase': "Show this note's tasks in the sidebar",
 	'command.debug': 'Copy debug info',
 	'command.migrate': 'Convert Dataview task query under cursor to a base',
 	'notice.needsBases': 'Tasklines needs the Bases core plugin, which is off in this vault.',
@@ -432,6 +433,7 @@ export const en = {
 	'notice.couldNotCreate': 'could not create {path}: {error}',
 	'folderBase.menu': 'New task base',
 	'folderBase.created': 'created {name}, with a list, a board, an urgent-and-important board and a calendar.',
+	'noteBase.created': 'created {name}. It lists the tasks of the note you have open.',
 	'debug.copied': 'debug info copied. It has versions and settings, and no note content.',
 	'debug.failed': 'could not copy debug info: {error}',
 	'migrate.created': 'created {name}. Your note is unchanged; embed the base with ![[{name}]].',
