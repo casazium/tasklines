@@ -1,7 +1,7 @@
 // Pure write-back logic: compute the new file content for a task toggle, touching only
 // the target line. No Obsidian imports, so the fixture suite can check every byte.
 
-import { applyEdit, type EditOptions, type TaskEdit } from './edit.ts';
+import { applyEdit, EditRefusal, type EditOptions, type TaskEdit } from './edit.ts';
 import { parseTaskLine, statusKind, type ParsedTask } from './parser.ts';
 
 /** What the view knew about the task when it was indexed. */
@@ -76,7 +76,7 @@ export function toggleTaskLine(raw: string, task: ParsedTask, opts: EditOptions)
 
 export type EditResult =
 	| { ok: true; content: string; changed: boolean; newLine: string }
-	| { ok: false; reason: 'line-missing' | 'line-changed' | 'not-a-task' | 'invalid-edit'; detail: string };
+	| { ok: false; reason: 'line-missing' | 'line-changed' | 'not-a-task' | 'invalid-edit' | 'edit-refused'; detail: string };
 
 /** Find and verify the indexed line. Shared by toggles and edits. */
 function locate(content: string, ref: TaskRef) {
@@ -101,7 +101,8 @@ export function editInContent(content: string, ref: TaskRef, edit: TaskEdit, opt
 	try {
 		newLine = applyEdit(target.text, task, edit, opts);
 	} catch (err) {
-		return { ok: false, reason: 'invalid-edit', detail: err instanceof Error ? err.message : String(err) };
+		// A refusal already worded for the user is shown as it is; other errors get the general message.
+		return { ok: false, reason: err instanceof EditRefusal ? 'edit-refused' : 'invalid-edit', detail: err instanceof Error ? err.message : String(err) };
 	}
 	const after = parseTaskLine(newLine);
 	if (!after || after.indent !== task.indent || after.marker !== task.marker) {

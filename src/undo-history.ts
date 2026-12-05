@@ -148,7 +148,11 @@ export function editLabel(edit: TaskEdit, raw: string): string {
 					? t('undo.label.status')
 					: edit.kind === 'priority'
 						? t('undo.label.priority')
-						: t('undo.label.text');
+						: edit.kind === 'tags'
+							? t('undo.label.tags')
+							: edit.kind === 'recurrence'
+								? t('undo.label.recurrence')
+								: t('undo.label.text');
 	return onTask(what, raw);
 }
 

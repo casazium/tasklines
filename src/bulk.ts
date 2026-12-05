@@ -21,7 +21,10 @@ export type BulkAction =
 	/** Set the same date on every task (null removes it). */
 	| { kind: 'set-date'; field: CalendarField; value: string | null }
 	/** Move each task's own date by `days`, counting from today when the date has passed. */
-	| { kind: 'shift-date'; field: CalendarField; days: number };
+	| { kind: 'shift-date'; field: CalendarField; days: number }
+	/** Add a tag to every task (written as `#tag`), or take it off. */
+	| { kind: 'add-tag'; tag: string }
+	| { kind: 'remove-tag'; tag: string };
 
 export type StepOp = { kind: 'edit'; edit: TaskEdit } | { kind: 'toggle' } | { kind: 'skip'; reason: string } | { kind: 'refuse'; reason: string };
 
@@ -92,6 +95,12 @@ export function planStep(task: IndexedTask, action: BulkAction, today: string): 
 			const value = addDays(base, action.days);
 			if (value === own) return { kind: 'skip', reason: t('bulk.skip.sameDate') };
 			return { kind: 'edit', edit: { kind: 'date', field: action.field, value } };
+		}
+		case 'add-tag':
+		case 'remove-tag': {
+			const has = task.tags.some((x) => x.toLowerCase() === action.tag.toLowerCase());
+			if (action.kind === 'add-tag') return has ? { kind: 'skip', reason: t('bulk.skip.hasTag') } : { kind: 'edit', edit: { kind: 'tags', add: [action.tag], remove: [] } };
+			return has ? { kind: 'edit', edit: { kind: 'tags', add: [], remove: [action.tag] } } : { kind: 'skip', reason: t('bulk.skip.noTag') };
 		}
 	}
 }
@@ -188,6 +197,10 @@ function resultWords(action: BulkAction, written: number, total: number): string
 			if (action.value === 'tomorrow') return t('bulk.result.dateTomorrow', { ...counts, field });
 			return t('bulk.result.setDate', { ...counts, field, date: action.value });
 		}
+		case 'add-tag':
+			return t('bulk.result.addTag', { ...counts, tag: action.tag });
+		case 'remove-tag':
+			return t('bulk.result.removeTag', { ...counts, tag: action.tag });
 		case 'shift-date':
 			return t(action.days === 1 ? 'bulk.result.shiftDay' : action.days === 7 ? 'bulk.result.shiftWeek' : 'bulk.result.shiftDays', { ...counts, field: t(FIELD_NAME[action.field]), days: action.days });
 	}

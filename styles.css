@@ -257,6 +257,7 @@
 .tasklines-agenda .tasklines-cal-chip { padding: var(--size-4-2); font-size: var(--font-ui-small); }
 .tasklines-agenda .tasklines-cal-chip .tasklines-card-text { white-space: normal; }
 /* Sized to its content and centred: a full-width date field runs past the window on iOS. */
+.tasklines-tag-pick { display: block; width: 100%; box-sizing: border-box; }
 .tasklines-date-pick { display: block; width: auto; max-width: 100%; margin: 0 auto; box-sizing: border-box; }
 /* Phones: one page that scrolls down (the whole month, then the tray); the grid scrolls sideways. */
 .tasklines-touch .tasklines-cal-body { flex-direction: column; overflow-y: auto; }

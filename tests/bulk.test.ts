@@ -143,6 +143,8 @@ const ACTIONS: BulkAction[] = [
 	{ kind: 'set-date', field: 'due', value: '2026-12-24' },
 	{ kind: 'set-date', field: 'due', value: null },
 	{ kind: 'shift-date', field: 'scheduled', days: 7 },
+	{ kind: 'add-tag', tag: '#bulk' },
+	{ kind: 'remove-tag', tag: '#work' },
 ];
 for (const f of fixtures) {
 	test(`bulk actions: ${f.name}`, () => {
@@ -164,7 +166,11 @@ for (const f of fixtures) {
 			if (action.kind === 'priority') assert.equal(after.priority, action.value, where);
 			if (action.kind === 'set-date') assert.equal(after.due ?? null, action.value, where);
 			if (action.kind === 'shift-date') assert.ok(after.scheduled && after.scheduled > TODAY, where);
-			assert.equal(after.text.replace(/\s+/g, ' ').trim(), t.text.replace(/\s+/g, ' ').trim(), `${where}: text kept`);
+			const lower = (l: string[]) => l.map((x) => x.toLowerCase());
+			if (action.kind === 'add-tag') assert.ok(lower(after.tags).includes(action.tag), where);
+			if (action.kind === 'remove-tag') assert.ok(!lower(after.tags).includes(action.tag), where);
+			const words = (text: string) => (action.kind === 'add-tag' || action.kind === 'remove-tag' ? text.split(/\s+/).filter((w) => !w.startsWith('#')).join(' ') : text.replace(/\s+/g, ' ').trim());
+			assert.equal(words(after.text), words(t.text), `${where}: text kept`);
 		}
 	});
 }
@@ -195,4 +201,14 @@ test('copyText: a plain list with links, or the task lines as written', () => {
 	assert.equal(copyText(tasks, 'links', link), ['- Fix gate ([[Projects/Beta]])', '- In a callout ([[Projects/Alpha#^blk]])', '- Nested ([[B]])'].join('\n'));
 	assert.equal(copyText(tasks, 'lines', link), ['- [ ] Fix gate ⏫ 📅 2026-11-18', '- [x] In a callout ✅ 2026-11-02 ^blk', '- [/] Nested [due:: 2026-11-30]'].join('\n'));
 	assert.ok(!copyText(tasks, 'links', link).includes('['.concat(' ]')), 'the list form has no checkboxes, so pasting it makes no new tasks');
+});
+
+test('tags: add skips tasks that have it, remove skips tasks without it, in any case', () => {
+	assert.deepEqual(planStep(task('- [ ] a'), { kind: 'add-tag', tag: '#x' }, TODAY), { kind: 'edit', edit: { kind: 'tags', add: ['#x'], remove: [] } });
+	assert.equal(kindOf(planStep(task('- [ ] a #X'), { kind: 'add-tag', tag: '#x' }, TODAY)), 'skip');
+	assert.deepEqual(planStep(task('- [ ] a #X'), { kind: 'remove-tag', tag: '#x' }, TODAY), { kind: 'edit', edit: { kind: 'tags', add: [], remove: ['#x'] } });
+	assert.equal(kindOf(planStep(task('- [ ] a'), { kind: 'remove-tag', tag: '#x' }, TODAY)), 'skip');
+	const s = summarize([{ outcome: 'written' }, { outcome: 'skipped', reason: 'already has that tag' }]);
+	assert.equal(describeSummary({ kind: 'add-tag', tag: '#x' }, 2, s), 'Added #x to 1 of 2 tasks. 1 skipped: already has that tag.');
+	assert.equal(describeSummary({ kind: 'remove-tag', tag: '#x' }, 1, summarize([{ outcome: 'written' }])), 'Removed #x from 1 of 1 task.');
 });

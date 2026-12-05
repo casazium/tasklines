@@ -8,8 +8,8 @@ import { shownStatusName, statusDefs, type Priority } from './parser.ts';
 import { PRIORITY_LABELS, PRIORITY_ORDER } from './query.ts';
 
 export interface SelectionBarHandlers {
-	/** Run an action on the selected tasks. `pick-date` asks for a date first. */
-	run: (action: BulkAction | { kind: 'pick-date'; field: CalendarField }) => void;
+	/** Run an action on the selected tasks. `pick-date` asks for a date first, `pick-tag` for a tag. */
+	run: (action: BulkAction | { kind: 'pick-date'; field: CalendarField } | { kind: 'pick-tag'; mode: 'add' | 'remove' }) => void;
 	selectAll: () => void;
 	clear: () => void;
 	undo: () => void;
@@ -138,6 +138,12 @@ export class SelectionBar {
 			menu(actions, t('bulkBar.priority'), priorities, runPriority);
 		}
 		this.dateMenu(actions, state, menu);
+		const tagItems: Array<[string, string]> = [
+			['add', t('bulkBar.addTag')],
+			['remove', t('bulkBar.removeTag')],
+		];
+		const runTag = (mode: string) => h.run({ kind: 'pick-tag', mode: mode === 'remove' ? 'remove' : 'add' });
+		if (!state.compact) menu(actions, t('bulkBar.tags'), tagItems, runTag);
 		if (!state.compact) menu(actions, t('bulkBar.copy'), copies, (mode) => h.copy(mode as CopyMode));
 		else {
 			const prefix = (p: string, list: Array<[string, string]>): Array<[string, string]> => list.map(([v, text]) => [`${p}:${v}`, text]);
@@ -148,6 +154,7 @@ export class SelectionBar {
 					['reopen', t('bulkBar.reopen')],
 					{ group: t('bulkBar.status'), items: prefix('status', statuses) },
 					{ group: t('bulkBar.priority'), items: prefix('priority', priorities) },
+					{ group: t('bulkBar.tags'), items: prefix('tag', tagItems) },
 					{ group: t('bulkBar.copy'), items: prefix('copy', copies) },
 					['clear', t('bulkBar.clearLabel')],
 				],
@@ -157,6 +164,7 @@ export class SelectionBar {
 					if (kind === 'reopen') h.run({ kind: 'reopen' });
 					else if (kind === 'status') runStatus(rest);
 					else if (kind === 'priority') runPriority(rest);
+					else if (kind === 'tag') runTag(rest);
 					else if (kind === 'copy') h.copy(rest as CopyMode);
 					else if (kind === 'clear') h.clear();
 				},

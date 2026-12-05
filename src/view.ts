@@ -3,7 +3,7 @@
 
 import type { BasesPropertyId, TFile, Value } from 'obsidian';
 import type { ColumnContext, TaskColumn } from './columns.ts';
-import type { TaskEdit } from './edit.ts';
+import { tagsEdit, type TaskEdit } from './edit.ts';
 import type { IndexStats } from './indexer.ts';
 import { shownStatusName, statusDefs, statusKind, statusName } from './parser.ts';
 import { t } from './i18n.ts';
@@ -253,6 +253,15 @@ function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['tas
 			inputEl.value = task[field] ?? '';
 			control = inputEl;
 			toEdit = () => (inputEl.value === (task[field] ?? '') ? null : { kind: 'date', field, value: inputEl.value || null });
+		} else if (column.editor === 'tags' || column.editor === 'recurrence') {
+			const inputEl = cell.createEl('input', { type: 'text', cls: 'tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }), spellcheck: 'false' } });
+			inputEl.value = column.editor === 'tags' ? task.tags.join(' ') : (task.recurrence ?? '');
+			if (column.editor === 'tags') inputEl.placeholder = '#tag';
+			control = inputEl;
+			toEdit = column.editor === 'tags' ? () => tagsEdit(task.tags, inputEl.value) : () => {
+				const rule = inputEl.value.trim();
+				return rule === (task.recurrence ?? '') ? null : { kind: 'recurrence', value: rule || null };
+			};
 		} else if (column.editor === 'priority') {
 			const sel = cell.createEl('select', { cls: 'dropdown tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }) } });
 			for (const p of PRIORITY_ORDER) sel.createEl('option', { value: p, text: PRIORITY_LABELS[p] });
@@ -290,7 +299,10 @@ function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['tas
 				})();
 			}
 		};
-		if (column.editor === 'date') {
+		if (column.editor === 'tags' || column.editor === 'recurrence') {
+			// Typed text: save on Enter or when focus leaves the field.
+			control.addEventListener('blur', () => close(true));
+		} else if (column.editor === 'date') {
 			// A date input reports a change after every typed segment ("1" of "12" already
 			// makes a valid date), so save only on Enter or when focus leaves the field.
 			// Phones set the whole date at once from their picker, so save on change there.
