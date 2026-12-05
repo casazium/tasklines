@@ -32,7 +32,7 @@ import { confirmVerb, copyText, describePlan, describeSummary, orderForWrite, pl
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
 import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
 import { idIndex, taskDeps, taskId, unresolvedIds, waitingLabel, waitingOn, type DepTask } from './blocked.ts';
-import { normalizeTag, textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
+import { keepGlobalFilter, normalizeTag, textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { ALL_PATHS, type TaskIndex } from './indexer.ts';
 import { describeUndo, type UndoEntry, type UndoOutcome } from './undo-history.ts';
@@ -532,13 +532,6 @@ abstract class TaskViewBase extends BasesView {
 			const known = [...new Map(from.flatMap((r) => r.task.tags).map((x) => [x.toLowerCase(), x])).values()].sort((a, b) => a.localeCompare(b));
 			const picked = await new Promise<string | undefined>((resolve) => new TagPickModal(this.app, choice.mode, known, resolve).open());
 			if (picked === undefined) return;
-			if (choice.mode === 'remove') {
-				const filter = await this.writer.tasksGlobalFilter();
-				if (filter && filter.toLowerCase() === picked.toLowerCase()) {
-					new Notice(`Tasklines: ${t('tagEdit.globalFilter', { tag: picked })}`, 8000);
-					return;
-				}
-			}
 			action = { kind: choice.mode === 'add' ? 'add-tag' : 'remove-tag', tag: picked };
 		} else action = choice;
 		// As picked, for the report: Today stays "today" there.
@@ -558,7 +551,7 @@ abstract class TaskViewBase extends BasesView {
 			tasks.push(r.task);
 		}
 		if (!tasks.length) return;
-		const plan = planBulk(tasks, action, ctx.today);
+		const plan = planBulk(tasks, action, ctx.today, action.kind === 'remove-tag' ? await this.writer.tasksGlobalFilter() : undefined);
 		const desc = describePlan(action, plan);
 		const outcomes: Array<{ outcome: StepOutcome; reason?: string; toggle?: boolean }> = [];
 		for (const s of plan) {
@@ -794,8 +787,10 @@ class TasklinesView extends TaskViewBase {
 			tasksPluginAvailable: this.writer.tasksPluginAvailable(),
 			touch: Platform.isMobile,
 			editTask: async (task, edit) => {
-				const kept = await keepGlobalFilter(this.writer, edit);
-				return kept ? this.writer.edit({ path: task.path, line: task.line, raw: task.raw }, kept) : false;
+				const filter = edit.kind === 'tags' ? await this.writer.tasksGlobalFilter() : undefined;
+				const guarded = keepGlobalFilter(task.raw, edit, filter);
+				if (guarded.kept.length) new Notice(`Tasklines: ${t('tagEdit.globalFilter', { tag: guarded.kept.join(' '), filter: filter ?? '' })}`, 8000);
+				return guarded.edit ? this.writer.edit({ path: task.path, line: task.line, raw: task.raw }, guarded.edit) : false;
 			},
 			editText: (task) => this.editText(task),
 			renderValue: (el, entry, prop) => {
@@ -872,20 +867,6 @@ class TaskBoardView extends TaskViewBase {
 }
 
 /** Make one edit and offer Undo in the notice (the same change "Undo last change" would undo). */
-/**
- * A tags edit without the Tasks plugin's global filter in what it takes off: without it, Tasks
- * would stop treating the line as a task. Says so in a notice. Null when nothing is left to do.
- */
-async function keepGlobalFilter(writer: TaskWriter, edit: TaskEdit): Promise<TaskEdit | null> {
-	if (edit.kind !== 'tags' || !edit.remove.length) return edit;
-	const filter = (await writer.tasksGlobalFilter())?.toLowerCase();
-	const hit = filter ? edit.remove.find((x) => normalizeTag(x)?.toLowerCase() === filter) : undefined;
-	if (!hit) return edit;
-	new Notice(`Tasklines: ${t('tagEdit.globalFilter', { tag: hit })}`, 8000);
-	const remove = edit.remove.filter((x) => x !== hit);
-	return remove.length || edit.add.length ? { ...edit, remove } : null;
-}
-
 async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdit, said: string, label?: string): Promise<boolean> {
 	const entry = await writer.editLine({ path: task.path, line: task.line, raw: task.raw }, edit, label);
 	if (entry === null) return false;

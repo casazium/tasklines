@@ -5,7 +5,7 @@
 
 import { boardColumns, moveFor } from './board.ts';
 import { canClear, isRealDate, type CalendarField } from './calendar.ts';
-import type { TaskEdit } from './edit.ts';
+import { tagsHoldingFilter, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { t, tn, type MessageKey } from './i18n.ts';
 import { statusKind, statusName, type Priority } from './parser.ts';
@@ -40,8 +40,11 @@ function statusColumn(kind: 'todo' | 'done', today: string) {
 	return boardColumns([], 'status', today).find((c) => c.key === kind) ?? null;
 }
 
-/** What `action` does to one task. */
-export function planStep(task: IndexedTask, action: BulkAction, today: string): StepOp {
+/**
+ * What `action` does to one task. `globalFilter` is the Tasks plugin's, if any: removing a tag
+ * never takes it off a line.
+ */
+export function planStep(task: IndexedTask, action: BulkAction, today: string, globalFilter?: string): StepOp {
 	switch (action.kind) {
 		case 'complete': {
 			if (!isOpen(task)) return { kind: 'skip', reason: t('bulk.skip.finished') };
@@ -100,13 +103,15 @@ export function planStep(task: IndexedTask, action: BulkAction, today: string): 
 		case 'remove-tag': {
 			const has = task.tags.some((x) => x.toLowerCase() === action.tag.toLowerCase());
 			if (action.kind === 'add-tag') return has ? { kind: 'skip', reason: t('bulk.skip.hasTag') } : { kind: 'edit', edit: { kind: 'tags', add: [action.tag], remove: [] } };
-			return has ? { kind: 'edit', edit: { kind: 'tags', add: [], remove: [action.tag] } } : { kind: 'skip', reason: t('bulk.skip.noTag') };
+			if (!has) return { kind: 'skip', reason: t('bulk.skip.noTag') };
+			if (tagsHoldingFilter(task.raw, [action.tag], globalFilter).length) return { kind: 'refuse', reason: t('tagEdit.globalFilter', { tag: action.tag, filter: globalFilter ?? '' }) };
+			return { kind: 'edit', edit: { kind: 'tags', add: [], remove: [action.tag] } };
 		}
 	}
 }
 
-export function planBulk(tasks: IndexedTask[], action: BulkAction, today: string): PlannedStep[] {
-	return tasks.map((task) => ({ task, op: planStep(task, action, today) }));
+export function planBulk(tasks: IndexedTask[], action: BulkAction, today: string, globalFilter?: string): PlannedStep[] {
+	return tasks.map((task) => ({ task, op: planStep(task, action, today, globalFilter) }));
 }
 
 /**

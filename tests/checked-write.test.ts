@@ -153,6 +153,22 @@ test('a reason with no plain-words text falls back to its detail', async () => {
 	assert.deepEqual(r, { status: 'refused', reason: 'something-new', message: 'what happened' });
 });
 
+test('a refused tag or repeat edit shows its own reason and writes nothing', async () => {
+	const line = '- [ ] Buy milk 📅 2026-01-01';
+	const note = new FakeNote(`# Tasks\r\n${line}\r\n`);
+	const t = target(line);
+	const rule = await checkedWrite(note, t, new Set(), (data) => editInContent(data, t, { kind: 'recurrence', value: 'weekly' }, OPTS));
+	assert.equal(rule.status, 'refused');
+	assert.equal(rule.status === 'refused' ? rule.reason : '', 'edit-refused');
+	assert.match(rule.status === 'refused' ? rule.message : '', /starts with “every”/);
+	const tag = await checkedWrite(note, t, new Set(), (data) => editInContent(data, t, { kind: 'tags', add: ['123'], remove: [] }, OPTS));
+	assert.match(tag.status === 'refused' ? tag.message : '', /“123” can’t be a tag/);
+	// Other refused edits keep the general words.
+	const other = await checkedWrite(note, t, new Set(), (data) => editInContent(data, t, { kind: 'date', field: 'due', value: 'soon' }, OPTS));
+	assert.deepEqual(other, { status: 'refused', reason: 'invalid-edit', message: FAILURE_TEXT['invalid-edit'] });
+	assert.deepEqual([note.processes, note.writes], [0, 0]);
+});
+
 test('a missing note is reported and takes no lock', async () => {
 	const pending = new Set<string>();
 	const r = await checkedWrite(null, target('- [ ] A'), pending, () => assert.fail('must not compute'));

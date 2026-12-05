@@ -491,6 +491,16 @@
     }
   },
   {
+    "name": "comment: a tag in a comment still counts, as Obsidian's cache reads it",
+    "line": "- [ ] A %% #incomment %% #outside",
+    "expect": {
+      "tags": [
+        "#incomment",
+        "#outside"
+      ]
+    }
+  },
+  {
     "name": "formatting stays in the text",
     "line": "- [ ] **bold** _it_ ~~gone~~ ==mark== 📅 2026-01-01",
     "expect": {

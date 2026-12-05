@@ -311,7 +311,10 @@ export function normalizeTag(word: string): string | null {
 }
 
 const hasTag = (tags: string[], tag: string) => tags.some((x) => x.toLowerCase() === tag.toLowerCase());
-const withoutTags = (text: string) => sameText(text.split(/[ \t]+/).filter((w) => !TAG_WORD.test(w)).join(' '));
+// The description with every tag (and the spaces before it) taken out, as the parser finds tags:
+// after a space, ending at the first character a tag can't hold, so `Buy #shop, milk` is `Buy, milk`.
+const TAG_IN_TEXT = /(^|[ \t]+)#(?![\d/]+(?:[ \t]|$))[\p{L}\p{N}_/-]+/gu;
+const withoutTags = (text: string) => sameText(text.replace(TAG_IN_TEXT, ''));
 
 /**
  * Take `tag` off the line wherever the parser reads it as a tag, in any case. Each copy goes with the
@@ -320,7 +323,8 @@ const withoutTags = (text: string) => sameText(text.split(/[ \t]+/).filter((w) =
 function removeTag(line: string, tag: string): string {
 	const masked = maskInline(line, true);
 	const bodyStart = masked.indexOf(']') + 1;
-	const re = new RegExp(`[ \\t]+${escapeRe(tag)}(?![\\p{L}\\p{N}_/-])`, 'giu');
+	// Not when another # follows straight on (`#x#y`): taking it out would join the text around it.
+	const re = new RegExp(`[ \\t]+${escapeRe(tag)}(?![\\p{L}\\p{N}_/#-])`, 'giu');
 	const hits = [...masked.slice(bodyStart).matchAll(re)].map((m) => ({ index: bodyStart + (m.index ?? 0), length: m[0].length }));
 	let out = line;
 	// From the right, so earlier positions stay put. Keep a removal only when it changes nothing else.
@@ -353,6 +357,8 @@ function setTags(line: string, task: ParsedTask, add: string[], remove: string[]
 	if (!after || after.indent !== task.indent || after.marker !== task.marker) throw new Error('the edit would break the task line');
 	for (const tag of removing) if (hasTag(after.tags, tag)) throw new EditRefusal(t('tagEdit.cantRemove', { tag }));
 	for (const tag of adding) if (!hasTag(removing, tag) && !hasTag(after.tags, tag)) throw new EditRefusal(t('tagEdit.wouldNotRead', { tag }));
+	// Like a text edit, never leave a task that had words with none.
+	if (task.text.trim() && !after.text.trim()) throw new EditRefusal(t('tagEdit.leavesEmpty'));
 	if (metadataOf(after) !== metadataOf(task) || withoutTags(after.text) !== withoutTags(task.text)) throw new EditRefusal(t('tagEdit.wouldNotRead', { tag: [...adding, ...removing].join(' ') }));
 	return out;
 }
@@ -383,11 +389,12 @@ function metadataBesidesRecurrence(task: ParsedTask): string {
 }
 
 /**
- * The tags typed into a Tags cell, as an edit of the task's own: words gone are taken off, new
+ * The tags typed into a Tags cell (separated by spaces or commas), as an edit of the task's own: words gone are taken off, new
  * words are added. Compared without case, as Obsidian compares tags. Null when nothing changed.
  */
 export function tagsEdit(current: string[], typed: string): TaskEdit | null {
-	const words = typed.split(/\s+/).filter(Boolean);
+	// Commas are never part of a tag, so `#a, #b` is two tags.
+	const words = typed.split(/[\s,]+/).filter(Boolean);
 	const key = (w: string) => (w.startsWith('#') ? w : `#${w}`).toLowerCase();
 	const typedKeys = new Set(words.map(key));
 	const currentKeys = new Set(current.map(key));
@@ -395,6 +402,46 @@ export function tagsEdit(current: string[], typed: string): TaskEdit | null {
 	const add = words.filter((w) => !currentKeys.has(key(w)) && !seen.has(key(w)) && !!seen.add(key(w)));
 	const remove = current.filter((tag) => !typedKeys.has(key(tag)));
 	return add.length || remove.length ? { kind: 'tags', add, remove } : null;
+}
+
+/**
+ * The tags in `remove` whose removal alone would take the Tasks plugin's global filter off this
+ * line. Matched as Tasklines does elsewhere: as plain text anywhere on the line, so a filter that
+ * isn't a tag (`TODO`) counts too. Without the filter, Tasks would stop treating the line as a task.
+ */
+export function tagsHoldingFilter(line: string, remove: string[], filter: string | undefined): string[] {
+	if (!filter || !line.includes(filter)) return [];
+	return remove.filter((tag) => !wouldKeep(line, [tag], filter));
+}
+
+/** Whether taking these tags off still leaves `filter` on the line (or the removal would be refused anyway). */
+function wouldKeep(line: string, remove: string[], filter: string): boolean {
+	// Parsed here, not taken from the caller: a view's task carries more than the parser gives,
+	// and the edit compares the whole parse.
+	const task = parseTaskLine(line);
+	if (!task) return true;
+	try {
+		return setTags(line, task, [], remove).includes(filter);
+	} catch {
+		return true;
+	}
+}
+
+/**
+ * A tags edit that keeps the global filter: the tags holding it are dropped from what it takes
+ * off (and returned, to say so). `edit` is null when nothing is left to do.
+ */
+export function keepGlobalFilter(line: string, edit: TaskEdit, filter: string | undefined): { edit: TaskEdit | null; kept: string[] } {
+	if (edit.kind !== 'tags' || !edit.remove.length || !filter || !line.includes(filter)) return { edit, kept: [] };
+	const kept = tagsHoldingFilter(line, edit.remove, filter);
+	let remove = edit.remove.filter((x) => !kept.includes(x));
+	// Taken off together, the rest might still remove it; then keep them all.
+	if (remove.length && !wouldKeep(line, remove, filter)) {
+		kept.push(...remove);
+		remove = [];
+	}
+	if (!kept.length) return { edit, kept };
+	return { edit: remove.length || edit.add.length ? { ...edit, remove } : null, kept };
 }
 
 /** Apply one edit to a task line. Throws on invalid input; never touches text outside metadata. */
@@ -449,7 +496,8 @@ function setDates(line: string, changes: Array<{ field: DateField; value: string
 	return out;
 }
 
-function editLine(line: string, task: ParsedTask, edit: TaskEdit, opts: EditOptions): string {
+/** The edits applyEdit checks with its general read-back (text, tags and the rule check themselves first). */
+function editLine(line: string, task: ParsedTask, edit: Exclude<TaskEdit, { kind: 'text' | 'tags' | 'recurrence' }>, opts: EditOptions): string {
 	switch (edit.kind) {
 		case 'status':
 			return setStatus(line, task, edit.value, opts);
@@ -459,11 +507,5 @@ function editLine(line: string, task: ParsedTask, edit: TaskEdit, opts: EditOpti
 			return setDates(line, edit.changes, opts);
 		case 'priority':
 			return setPriority(line, task, edit.value, opts);
-		case 'text':
-			return setText(line, task, edit.value);
-		case 'tags':
-			return setTags(line, task, edit.add, edit.remove);
-		case 'recurrence':
-			return setRecurrence(line, task, edit.value, opts);
 	}
 }

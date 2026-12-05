@@ -119,6 +119,22 @@ for (const [name, file] of Object.entries(snapshot.files)) {
 			assert.ok(dated.ok, `${label}: date edit refused (${dated.ok ? '' : dated.detail})`);
 			assertOnlyLineChanged(file.content, dated.content, t.line, `${label} due date`);
 			assert.equal(parseTaskLine(splitLines(dated.content)[t.line]?.text ?? '')?.due, '2026-12-01', `${label}: due date set`);
+
+			// Tags and the repeat rule, written back in place within the whole note.
+			const removing = t.tags.slice(0, 1);
+			const tagged = editInContent(file.content, ref, { kind: 'tags', add: ['#sample'], remove: removing }, OPTS);
+			assert.ok(tagged.ok, `${label}: tag edit refused (${tagged.ok ? '' : tagged.detail})`);
+			assertOnlyLineChanged(file.content, tagged.content, t.line, `${label} tags`);
+			assert.deepEqual(shape(tagged.content), shape(file.content), `${label}: tasks and nesting unchanged after a tag edit`);
+			const taggedTask = parseTaskLine(splitLines(tagged.content)[t.line]?.text ?? '');
+			assert.ok(taggedTask?.tags.includes('#sample') && !removing.some((x) => taggedTask.tags.includes(x)), `${label}: tags set`);
+			for (const rule of ['every week', null]) {
+				const r = editInContent(file.content, ref, { kind: 'recurrence', value: rule }, OPTS);
+				assert.ok(r.ok, `${label}: repeat edit refused (${r.ok ? '' : r.detail})`);
+				assertOnlyLineChanged(file.content, r.content, t.line, `${label} repeat ${rule}`);
+				assert.deepEqual(shape(r.content), shape(file.content), `${label}: tasks and nesting unchanged after a repeat edit`);
+				assert.equal(parseTaskLine(splitLines(r.content)[t.line]?.text ?? '')?.recurrence, rule ?? undefined, `${label}: rule ${rule}`);
+			}
 		}
 	});
 }

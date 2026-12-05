@@ -467,7 +467,8 @@ export const zh: Table = {
 	'tagEdit.invalid': '“{tag}”不能作为标签。标签只能包含字母、数字、_、- 或 /，且不能全为数字。',
 	'tagEdit.cantRemove': 'Tasklines 无法在此安全地移除 {tag}（例如它紧挨着其他文字），请在笔记中移除。',
 	'tagEdit.wouldNotRead': '修改后该行无法按要求读出 {tag}。请直接编辑笔记。',
-	'tagEdit.globalFilter': '{tag} 是 Tasks 插件的全局过滤器。没有它，Tasks 将不再把该行视为任务，因此保留。',
+	'tagEdit.leavesEmpty': '这样会使任务没有任何文本。请先修改其文本，或直接编辑笔记。',
+	'tagEdit.globalFilter': '{tag} 已保留：它包含 Tasks 插件的全局过滤器 {filter}，没有它，Tasks 将不再把该行视为任务。',
 	'repeatEdit.every': '重复规则须为一行，并以“every”开头，例如“every week”或“every month on the 1st”。',
 	'repeatEdit.wouldNotRead': '该规则在此行中无法按所写内容读出（其中可能含有标签、字段或表情符号）。请直接编辑笔记。',
 
