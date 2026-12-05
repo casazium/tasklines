@@ -1,10 +1,13 @@
-// Pure single-line task edits: status, dates, priority and the description text. Each edit keeps the line's
+// Pure single-line task edits: status, dates, priority, the description text, tags and the repeat rule. Each edit keeps the line's
 // existing metadata style (Tasks emoji or Dataview fields) and changes nothing else.
 
 import { maskInline, parseTaskLine, statusKind, type ParsedTask, type Priority } from './parser.ts';
 import { t } from './i18n.ts';
 
 export type FieldFormat = 'tasks-emoji' | 'dataview';
+
+/** A refusal whose message is already in the user's language, for showing as it is. */
+export class EditRefusal extends Error {}
 export type DateField = 'due' | 'scheduled' | 'start';
 
 export type TaskEdit =
@@ -12,6 +15,10 @@ export type TaskEdit =
 	| { kind: 'date'; field: DateField; value: string | null }
 	| { kind: 'priority'; value: Priority }
 	| { kind: 'text'; value: string }
+	/** Tags to add (at the end of the line) and to take off (every copy). Compared without case, as Obsidian does. */
+	| { kind: 'tags'; add: string[]; remove: string[] }
+	/** The repeat rule (`🔁 every week` or `[repeat:: every week]`); null removes it. */
+	| { kind: 'recurrence'; value: string | null }
 	/** Several dates set in one write (moving a whole timeline bar): all land, or nothing is written. */
 	| { kind: 'dates'; changes: Array<{ field: DateField; value: string }> };
 
@@ -296,10 +303,114 @@ function setText(line: string, task: ParsedTask, value: string): string {
 	return out;
 }
 
+/** A tag as written in a note (`#work`), from what someone typed (`work` or `#work`), or null if it can't be one. */
+export function normalizeTag(word: string): string | null {
+	const w = word.trim();
+	const tag = w.startsWith('#') ? w : `#${w}`;
+	return TAG_WORD.test(tag) ? tag : null;
+}
+
+const hasTag = (tags: string[], tag: string) => tags.some((x) => x.toLowerCase() === tag.toLowerCase());
+const withoutTags = (text: string) => sameText(text.split(/[ \t]+/).filter((w) => !TAG_WORD.test(w)).join(' '));
+
+/**
+ * Take `tag` off the line wherever the parser reads it as a tag, in any case. Each copy goes with the
+ * spaces before it. A copy inside a field value, link or code isn't a tag and stays.
+ */
+function removeTag(line: string, tag: string): string {
+	const masked = maskInline(line, true);
+	const bodyStart = masked.indexOf(']') + 1;
+	const re = new RegExp(`[ \\t]+${escapeRe(tag)}(?![\\p{L}\\p{N}_/-])`, 'giu');
+	const hits = [...masked.slice(bodyStart).matchAll(re)].map((m) => ({ index: bodyStart + (m.index ?? 0), length: m[0].length }));
+	let out = line;
+	// From the right, so earlier positions stay put. Keep a removal only when it changes nothing else.
+	for (const hit of hits.reverse()) {
+		const before = parseTaskLine(out);
+		const next = out.slice(0, hit.index) + out.slice(hit.index + hit.length);
+		const after = parseTaskLine(next);
+		if (before && after && metadataOf(after) === metadataOf(before) && after.links.join('\n') === before.links.join('\n')) out = next;
+	}
+	return out;
+}
+
+/** Add and take off tags, keeping the rest of the line. Refuses when the result wouldn't read back as asked. */
+function setTags(line: string, task: ParsedTask, add: string[], remove: string[]): string {
+	const norm = (list: string[]) =>
+		list.map((w) => {
+			const tag = normalizeTag(w);
+			if (!tag) throw new EditRefusal(t('tagEdit.invalid', { tag: w.trim() }));
+			return tag;
+		});
+	const adding = norm(add);
+	const removing = norm(remove);
+	let out = line;
+	for (const tag of removing) if (hasTag(task.tags, tag)) out = removeTag(out, tag);
+	for (const tag of adding) {
+		const now = parseTaskLine(out);
+		if (now && !hasTag(now.tags, tag) && !hasTag(removing, tag)) out = insertToken(out, tag);
+	}
+	const after = parseTaskLine(out);
+	if (!after || after.indent !== task.indent || after.marker !== task.marker) throw new Error('the edit would break the task line');
+	for (const tag of removing) if (hasTag(after.tags, tag)) throw new EditRefusal(t('tagEdit.cantRemove', { tag }));
+	for (const tag of adding) if (!hasTag(removing, tag) && !hasTag(after.tags, tag)) throw new EditRefusal(t('tagEdit.wouldNotRead', { tag }));
+	if (metadataOf(after) !== metadataOf(task) || withoutTags(after.text) !== withoutTags(task.text)) throw new EditRefusal(t('tagEdit.wouldNotRead', { tag: [...adding, ...removing].join(' ') }));
+	return out;
+}
+
+const RECURRENCE_EMOJI_RE = (rule: string) => new RegExp(`\\s*🔁️?\\s*${rule.split(/\s+/).map(escapeRe).join('[ \\t]+')}`, 'u');
+
+/** Set, change or remove the repeat rule, in the style the line already uses. */
+function setRecurrence(line: string, task: ParsedTask, value: string | null, opts: EditOptions): string {
+	let rule: string | null = null;
+	if (value !== null) {
+		if (/[\r\n]/.test(value)) throw new EditRefusal(t('repeatEdit.every'));
+		rule = value.trim().replace(/[ \t]+/g, ' ');
+		if (!/^every\s+\S/i.test(rule)) throw new EditRefusal(t('repeatEdit.every'));
+	}
+	// The emoji rule wins when a line has both, as in the parser.
+	const emoji = task.recurrence ? find(line, RECURRENCE_EMOJI_RE(task.recurrence), true) : null;
+	if (emoji) return replaceAt(line, emoji, rule === null ? '' : `${/^\s*/u.exec(emoji.text)?.[0] ?? ''}🔁 ${rule}`);
+	const dv = find(line, fieldRe('repeat'));
+	if (dv) return rule === null ? replaceAt(line, dv, '') : replaceAt(line, dv, dv.text.replace(/::\s*[^\])]*/u, `:: ${rule}`));
+	if (rule === null) return line;
+	return insertToken(line, styleFor(task, opts) === 'dataview' ? `[repeat:: ${rule}]` : `🔁 ${rule}`);
+}
+
+/** Everything but the repeat rule (and the Dataview field that can hold it). */
+function metadataBesidesRecurrence(task: ParsedTask): string {
+	const { repeat: _repeat, ...fields } = task.fields;
+	return metadataOf({ ...task, recurrence: undefined, fields, format: 'plain' });
+}
+
+/**
+ * The tags typed into a Tags cell, as an edit of the task's own: words gone are taken off, new
+ * words are added. Compared without case, as Obsidian compares tags. Null when nothing changed.
+ */
+export function tagsEdit(current: string[], typed: string): TaskEdit | null {
+	const words = typed.split(/\s+/).filter(Boolean);
+	const key = (w: string) => (w.startsWith('#') ? w : `#${w}`).toLowerCase();
+	const typedKeys = new Set(words.map(key));
+	const currentKeys = new Set(current.map(key));
+	const seen = new Set<string>();
+	const add = words.filter((w) => !currentKeys.has(key(w)) && !seen.has(key(w)) && !!seen.add(key(w)));
+	const remove = current.filter((tag) => !typedKeys.has(key(tag)));
+	return add.length || remove.length ? { kind: 'tags', add, remove } : null;
+}
+
 /** Apply one edit to a task line. Throws on invalid input; never touches text outside metadata. */
 export function applyEdit(line: string, task: ParsedTask, edit: TaskEdit, opts: EditOptions): string {
 	// A text edit checks itself: everything but the description must read back unchanged.
 	if (edit.kind === 'text') return setText(line, task, edit.value);
+	if (edit.kind === 'tags') return setTags(line, task, edit.add, edit.remove);
+	if (edit.kind === 'recurrence') {
+		const out = setRecurrence(line, task, edit.value, opts);
+		const after = parseTaskLine(out);
+		const want = edit.value === null ? '' : edit.value.trim().replace(/[ \t]+/g, ' ');
+		if (!after || (after.recurrence ?? '') !== want || sameText(after.text) !== sameText(task.text) || metadataBesidesRecurrence(after) !== metadataBesidesRecurrence(task)) {
+			throw new EditRefusal(t('repeatEdit.wouldNotRead'));
+		}
+		return out;
+	}
 	const out = editLine(line, task, edit, opts);
 	// Refuse rather than guess: the edit must read back as asked, and leave the description and
 	// repeat rule as they were. On unusual lines (duplicate fields, a free-text 🔁 rule that ends
@@ -350,5 +461,9 @@ function editLine(line: string, task: ParsedTask, edit: TaskEdit, opts: EditOpti
 			return setPriority(line, task, edit.value, opts);
 		case 'text':
 			return setText(line, task, edit.value);
+		case 'tags':
+			return setTags(line, task, edit.add, edit.remove);
+		case 'recurrence':
+			return setRecurrence(line, task, edit.value, opts);
 	}
 }

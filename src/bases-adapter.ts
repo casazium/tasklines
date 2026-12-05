@@ -32,7 +32,7 @@ import { confirmVerb, copyText, describePlan, describeSummary, orderForWrite, pl
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
 import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
 import { idIndex, taskDeps, taskId, unresolvedIds, waitingLabel, waitingOn, type DepTask } from './blocked.ts';
-import { textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
+import { normalizeTag, textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { ALL_PATHS, type TaskIndex } from './indexer.ts';
 import { describeUndo, type UndoEntry, type UndoOutcome } from './undo-history.ts';
@@ -519,13 +519,27 @@ abstract class TaskViewBase extends BasesView {
 	}
 
 	/** Run one action on every selected task: planned, confirmed, then written one line at a time. */
-	private async runBulk(choice: BulkAction | { kind: 'pick-date'; field: CalendarField }): Promise<void> {
+	private async runBulk(choice: BulkAction | { kind: 'pick-date'; field: CalendarField } | { kind: 'pick-tag'; mode: 'add' | 'remove' }): Promise<void> {
 		if (this.batch) return;
 		let action: BulkAction;
 		if (choice.kind === 'pick-date') {
 			const picked = await new Promise<string | undefined>((resolve) => new DatePickModal(this.app, undefined, resolve).open());
 			if (picked === undefined) return;
 			action = { kind: 'set-date', field: choice.field, value: picked };
+		} else if (choice.kind === 'pick-tag') {
+			// Offer the tags already there: on the selected tasks to remove, on every shown task to add.
+			const from = choice.mode === 'remove' ? this.allRows.filter((r) => this.selected.get(taskKey(r.task)) === r.task.raw) : this.allRows;
+			const known = [...new Map(from.flatMap((r) => r.task.tags).map((x) => [x.toLowerCase(), x])).values()].sort((a, b) => a.localeCompare(b));
+			const picked = await new Promise<string | undefined>((resolve) => new TagPickModal(this.app, choice.mode, known, resolve).open());
+			if (picked === undefined) return;
+			if (choice.mode === 'remove') {
+				const filter = await this.writer.tasksGlobalFilter();
+				if (filter && filter.toLowerCase() === picked.toLowerCase()) {
+					new Notice(`Tasklines: ${t('tagEdit.globalFilter', { tag: picked })}`, 8000);
+					return;
+				}
+			}
+			action = { kind: choice.mode === 'add' ? 'add-tag' : 'remove-tag', tag: picked };
 		} else action = choice;
 		// As picked, for the report: Today stays "today" there.
 		const chosen = action;
@@ -779,7 +793,10 @@ class TasklinesView extends TaskViewBase {
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),
 			tasksPluginAvailable: this.writer.tasksPluginAvailable(),
 			touch: Platform.isMobile,
-			editTask: (task, edit) => this.writer.edit({ path: task.path, line: task.line, raw: task.raw }, edit),
+			editTask: async (task, edit) => {
+				const kept = await keepGlobalFilter(this.writer, edit);
+				return kept ? this.writer.edit({ path: task.path, line: task.line, raw: task.raw }, kept) : false;
+			},
 			editText: (task) => this.editText(task),
 			renderValue: (el, entry, prop) => {
 				const value = entry.values.get(prop);
@@ -855,6 +872,20 @@ class TaskBoardView extends TaskViewBase {
 }
 
 /** Make one edit and offer Undo in the notice (the same change "Undo last change" would undo). */
+/**
+ * A tags edit without the Tasks plugin's global filter in what it takes off: without it, Tasks
+ * would stop treating the line as a task. Says so in a notice. Null when nothing is left to do.
+ */
+async function keepGlobalFilter(writer: TaskWriter, edit: TaskEdit): Promise<TaskEdit | null> {
+	if (edit.kind !== 'tags' || !edit.remove.length) return edit;
+	const filter = (await writer.tasksGlobalFilter())?.toLowerCase();
+	const hit = filter ? edit.remove.find((x) => normalizeTag(x)?.toLowerCase() === filter) : undefined;
+	if (!hit) return edit;
+	new Notice(`Tasklines: ${t('tagEdit.globalFilter', { tag: hit })}`, 8000);
+	const remove = edit.remove.filter((x) => x !== hit);
+	return remove.length || edit.add.length ? { ...edit, remove } : null;
+}
+
 async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdit, said: string, label?: string): Promise<boolean> {
 	const entry = await writer.editLine({ path: task.path, line: task.line, raw: task.raw }, edit, label);
 	if (entry === null) return false;
@@ -1096,6 +1127,61 @@ class DatePickModal extends Modal {
 		};
 		input.addEventListener('input', check);
 		input.addEventListener('change', check);
+		save.addEventListener('click', commit);
+		cancel.addEventListener('click', () => this.close());
+		input.addEventListener('keydown', (ev) => {
+			if (ev.key === 'Enter') {
+				ev.preventDefault();
+				commit();
+			}
+		});
+		check();
+		window.setTimeout(() => input.focus(), 0);
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+		this.done(this.result);
+	}
+}
+
+/** "Add tag…" / "Remove tag…": one tag, with the known ones offered. Resolves the tag as written (`#tag`), or undefined. */
+class TagPickModal extends Modal {
+	private mode: 'add' | 'remove';
+	private known: string[];
+	private done: (tag: string | undefined) => void;
+	private result: string | undefined;
+
+	constructor(app: Plugin['app'], mode: 'add' | 'remove', known: string[], done: (tag: string | undefined) => void) {
+		super(app);
+		this.mode = mode;
+		this.known = known;
+		this.done = done;
+	}
+
+	onOpen(): void {
+		this.setTitle(t(this.mode === 'add' ? 'modal.tag.addTitle' : 'modal.tag.removeTitle'));
+		const listId = `tasklines-tags-${Date.now()}`;
+		const input = this.contentEl.createEl('input', { type: 'text', cls: 'tasklines-tag-pick', attr: { 'aria-label': t('modal.tag.field'), placeholder: '#tag', list: listId, spellcheck: 'false', autocapitalize: 'off' } });
+		const list = this.contentEl.createEl('datalist', { attr: { id: listId } });
+		for (const tag of this.known) list.createEl('option', { value: tag });
+		if (this.mode === 'remove' && this.known.length === 1) input.value = this.known[0] ?? '';
+		const error = this.contentEl.createDiv({ cls: 'tasklines-date-error', attr: { role: 'alert' } });
+		const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
+		const save = buttons.createEl('button', { text: t(this.mode === 'add' ? 'bulkBar.addTag' : 'bulkBar.removeTag').replace(/…$/, ''), cls: 'mod-cta' });
+		const cancel = buttons.createEl('button', { text: t('common.cancel') });
+		const check = () => {
+			const ok = normalizeTag(input.value) !== null;
+			save.disabled = !ok;
+			error.setText(input.value.trim() && !ok ? t('tagEdit.invalid', { tag: input.value.trim() }) : '');
+			return ok;
+		};
+		const commit = () => {
+			if (!check()) return;
+			this.result = normalizeTag(input.value) ?? undefined;
+			this.close();
+		};
+		input.addEventListener('input', check);
 		save.addEventListener('click', commit);
 		cancel.addEventListener('click', () => this.close());
 		input.addEventListener('keydown', (ev) => {

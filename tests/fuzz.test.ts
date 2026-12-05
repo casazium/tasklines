@@ -115,11 +115,12 @@ const PRIORITY_VALUES: Priority[] = ['highest', 'high', 'medium', 'none', 'low',
 
 test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	const r = rng(SEED);
-	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0, textTailEdited: 0, datesMoved: 0, datesRefused: 0 };
+	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0, textTailEdited: 0, datesMoved: 0, datesRefused: 0, tagsEdited: 0, tagsRefused: 0, repeatEdited: 0, repeatRefused: 0 };
 	// Two-date moves (a whole timeline bar) draw from their own stream too.
 	const rd = rng(SEED ^ 0xba5e);
 	// Text edits draw from their own stream, so the other checks see the same lines as before.
 	const rt = rng(SEED ^ 0x7e57);
+	const rg = rng(SEED ^ 0x7a65);
 	for (let n = 0; n < CASES; n++) {
 		const raw = genLine(r);
 		const label = `case ${n}: ${JSON.stringify(raw)}`;
@@ -269,6 +270,51 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 			}
 		}
 
+		// 4d. Tags and the repeat rule: either the asked change and nothing else, or a refusal.
+		{
+			const lower = (l: string[]) => l.map((x) => x.toLowerCase());
+			const remove = task.tags.length && chance(rg, 0.6) ? [pick(rg, task.tags)] : [];
+			const add = chance(rg, 0.7) ? [pick(rg, ['#new', '#a/b', '#日本', ...task.tags])] : [];
+			const te2 = editInContent(doc, ref, { kind: 'tags', add, remove }, opts);
+			if (!te2.ok) {
+				stats.tagsRefused++;
+				assert.ok(te2.reason === 'invalid-edit' || te2.reason === 'edit-refused', `${label}: unexpected tags refusal ${te2.reason}`);
+				if (process.env.FUZZ_SHOW) console.log('tags refused', JSON.stringify(raw), JSON.stringify({ add, remove }), te2.detail);
+			} else {
+				stats.tagsEdited++;
+				sameOutside(doc, te2.content, line, `${label} tags`);
+				const outLine = splitLines(te2.content)[line]?.text ?? '';
+				const p = parseTaskLine(outLine);
+				assert.ok(p, `${label}: tag-edited line is a task`);
+				for (const x of lower(remove)) assert.ok(!lower(p.tags).includes(x), `${label}: ${x} removed → ${JSON.stringify(outLine)}`);
+				for (const x of lower(add)) if (!lower(remove).includes(x)) assert.ok(lower(p.tags).includes(x), `${label}: ${x} added → ${JSON.stringify(outLine)}`);
+				const { raw: _r1, text: _t1, tags: _g1, links: _l1, ...restAfter } = p;
+				const { raw: _r2, text: _t2, tags: _g2, links: _l2, ...restBefore } = task;
+				assert.deepEqual(restAfter, restBefore, `${label}: fields unchanged by tags → ${JSON.stringify(outLine)}`);
+				assert.deepEqual(codeSpans(outLine), codeSpans(raw), `${label}: inline code untouched by tags`);
+				assert.deepEqual(linkSpans(outLine), linkSpans(raw), `${label}: links untouched by tags`);
+				keepsFormat(raw, outLine, `${label} tags`);
+			}
+			const rule = chance(rg, 0.3) ? null : pick(rg, ['every week', 'every 2 days', 'every month on the 1st when done']);
+			const re2 = editInContent(doc, ref, { kind: 'recurrence', value: rule }, opts);
+			if (!re2.ok) {
+				stats.repeatRefused++;
+				assert.ok(re2.reason === 'invalid-edit' || re2.reason === 'edit-refused', `${label}: unexpected repeat refusal ${re2.reason}`);
+				if (process.env.FUZZ_SHOW) console.log('repeat refused', JSON.stringify(raw), rule, re2.detail);
+			} else {
+				stats.repeatEdited++;
+				sameOutside(doc, re2.content, line, `${label} repeat`);
+				const outLine = splitLines(re2.content)[line]?.text ?? '';
+				const p = parseTaskLine(outLine);
+				assert.ok(p, `${label}: repeat-edited line is a task`);
+				assert.equal(p.recurrence, rule ?? undefined, `${label}: rule ${rule} → ${JSON.stringify(outLine)}`);
+				assert.equal(wordsOf(p.text), wordsOf(task.text), `${label}: description kept by repeat → ${JSON.stringify(outLine)}`);
+				for (const f of ['start', 'scheduled', 'due', 'created', 'done', 'cancelled', 'status', 'priority'] as const) assert.equal(p[f], task[f], `${label}: ${f} untouched by repeat`);
+				assert.deepEqual(codeSpans(outLine), codeSpans(raw), `${label}: inline code untouched by repeat`);
+				assert.deepEqual(linkSpans(outLine), linkSpans(raw), `${label}: links untouched by repeat`);
+			}
+		}
+
 		// 5. Insert after this task: exactly one line is added and every existing line is kept.
 		const words = Array.from({ length: 1 + Math.floor(r() * 4) }, () => pick(r, WORDS)).join(' ');
 		const newTask = { text: chance(r, 0.1) ? `${words}\nsecond line` : words, due: chance(r, 0.4) ? '2026-12-24' : undefined, priority: chance(r, 0.3) ? pick(r, PRIORITY_VALUES) : undefined };
@@ -294,6 +340,8 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	assert.ok(stats.textEdited > stats.parsed * 0.2, JSON.stringify(stats));
 	// Two-date moves must mostly succeed: refusing is safe but should stay rare.
 	assert.ok(stats.datesMoved > stats.parsed * 0.9 && stats.datesRefused < stats.parsed * 0.05, JSON.stringify(stats));
+	// Tag and repeat edits must mostly land too.
+	assert.ok(stats.tagsEdited > stats.parsed * 0.8 && stats.repeatEdited > stats.parsed * 0.8, JSON.stringify(stats));
 	if (process.env.FUZZ_CASES) console.log('fuzz stats', stats);
 });
 

@@ -5,7 +5,7 @@ import { statusKind, statusName } from './parser.ts';
 import { daysBetween, PRIORITY_LABELS } from './query.ts';
 import { t as tr } from './i18n.ts';
 
-export type CellEditor = 'status' | 'date' | 'priority';
+export type CellEditor = 'status' | 'date' | 'priority' | 'tags' | 'recurrence';
 
 export interface ColumnContext {
 	today: string;
@@ -35,8 +35,8 @@ export const TASK_COLUMNS: TaskColumn[] = [
 	{ key: 'start', get label() { return tr('column.start'); }, defaultOn: false, editor: 'date', value: (t) => t.start ?? '' },
 	{ key: 'created', get label() { return tr('column.created'); }, defaultOn: false, value: (t) => t.created ?? '' },
 	{ key: 'done', get label() { return tr('column.done'); }, defaultOn: false, value: (t) => t.done ?? '' },
-	{ key: 'recurrence', get label() { return tr('column.recurrence'); }, defaultOn: false, value: (t) => t.recurrence ?? '' },
-	{ key: 'tags', get label() { return tr('column.tags'); }, defaultOn: false, value: (t) => t.tags.join(' ') },
+	{ key: 'recurrence', get label() { return tr('column.recurrence'); }, defaultOn: false, editor: 'recurrence', value: (t) => t.recurrence ?? '' },
+	{ key: 'tags', get label() { return tr('column.tags'); }, defaultOn: false, editor: 'tags', value: (t) => t.tags.join(' ') },
 	{ key: 'section', get label() { return tr('column.section'); }, defaultOn: false, value: (t) => t.section ?? '' },
 	{ key: 'line', get label() { return tr('column.line'); }, defaultOn: false, value: (t) => String(t.line + 1) },
 	{ key: 'note', get label() { return tr('column.note'); }, defaultOn: true, value: (t) => t.path.replace(/^.*\//, '').replace(/\.md$/, '') },

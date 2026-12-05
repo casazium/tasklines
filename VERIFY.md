@@ -1033,3 +1033,19 @@ A new command, **Show this note's tasks in the sidebar**, opens `Tasks in this n
   - Obsidian re-saves the file in its own format, which drops the comment lines, as it does for folder bases; both views' settings survive.
 - [ ] **Phone:** the command opens the base in the right drawer, and the Open tasks view fits it. Leave it for the release pass.
 - [ ] **Chinese:** the command name and notice read naturally. Asked jeanys on discussion #61.
+
+## Editing tags and repeat rules
+
+The Tags and Repeat columns can now be edited in place, and select mode has **Tags → Add tag… / Remove tag…**. Both edits are pure functions in `src/edit.ts` (`setTags`, `setRecurrence`). Each must read back as asked, with everything else on the line unchanged, or it is refused. Refusals that are already worded for the user (`EditRefusal`) reach the notice as they are, through a new `edit-refused` reason. The Tasks plugin's global filter is never taken off, whether from a cell or in bulk.
+
+- `tests/edit-tags-repeat.test.ts`: adding, removing, case, nested tags, tags in code, links, field values and comments, rules in both styles, refusals, and every fixture through a tag edit and two repeat edits.
+- `tests/bulk.test.ts`: Add tag and Remove tag planned and reported, and run over every fixture.
+- `tests/fuzz.test.ts`: a tag edit and a repeat edit on each generated line, from a separate random stream so the other cases are unchanged. `FUZZ_CASES=200000 FUZZ_SEED=7`: 199,876 tag edits and 124 refusals; 198,804 repeat edits and 1,196 refusals (mostly lines with two `🔁` rules); no failures.
+- [x] **Desktop** (2026-12-05, macOS, Obsidian 1.15.1, a scratch note and base, driven over the DevTools protocol):
+  - Cells: `#shop #errand` → `#shop #home` wrote `- [ ] Buy milk #shop 📅 2026-12-10 #home`. Clearing `every week` removed the `🔁` rule. `every month` on a Dataview line added `[repeat:: every month]`. A plain line got `#work`, then `🔁 every 2 days`.
+  - `weekly` as a rule, and `#123` as a tag, were refused with their own reason ("A repeat rule is one line that starts with "every"…"), and the note was unchanged. **Undo last change** undid the repeat rule change.
+  - Select all, **Tags → Add tag…**: the dialog suggested `#home #shop #work`, and `bulk` added `#bulk` to 4 of 4 tasks. **Remove tag…** with `#BULK` removed it from all 4, and the bar's **Undo** put back all 4 lines exactly.
+  - With the Tasks global filter set to `#task` for the test, clearing a Tags cell holding `#task #work #bulk` took off the other two, kept `#task` and said why. The filter was set back to empty afterwards.
+  - Found while testing: disabling and re-enabling the plugin after copying a new `main.js` kept running the old code. Restart Obsidian before checking a new build.
+- [ ] **Phone:** the cells take typing, and the Tags item in **More** opens the dialog. Leave it for the release pass.
+- [ ] **Chinese:** the new messages read naturally (jeanys, discussion #61).
