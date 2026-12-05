@@ -1049,3 +1049,24 @@ The Tags and Repeat columns can now be edited in place, and select mode has **Ta
   - Found while testing: disabling and re-enabling the plugin after copying a new `main.js` kept running the old code. Restart Obsidian before checking a new build.
 - [ ] **Phone:** the cells take typing, and the Tags item in **More** opens the dialog. Leave it for the release pass.
 - [ ] **Chinese:** the new messages read naturally (jeanys, discussion #61).
+
+## Editing tags and repeat rules: test gaps closed
+
+A coverage and edge-case review after #110 found gaps, all in tests except three small behaviour changes.
+
+- **A bug the new tests found:** the Tasks global-filter guard compared the edited line with the view's task, which carries more than the parser gives (path, line number, depth). The comparison always failed, so the guard did nothing in the cell path. Its earlier check, by tag name only, had passed the desktop test above by luck. The guard is now pure (`tagsHoldingFilter`, `keepGlobalFilter` in `src/edit.ts`), parses the line itself, and matches the filter as text, as Tasks does: `#tasks` holds `#task`, and a filter that isn't a tag (`TODO`) counts too. Bulk **Remove tag** now refuses each task where removing the tag would take the filter off, instead of stopping the whole batch.
+- **The same mistake made a test hollow:** the bulk fixture loop gave `applyEdit` the view's task, so every tag edit there was refused and skipped. It now parses the line, and a count checks that Add tag writes on nearly every fixture. The tag and repeat fixture loop is counted the same way.
+- **Behaviour changes:**
+  - Removing the only words of a task (`- [ ] #a`) is refused, as an empty text edit is.
+  - Punctuation after a tag no longer blocks removing it (`Buy #shop, milk` → `Buy, milk`).
+  - A tag joined to the next (`#x#y`) isn't taken out, since that would glue the text together.
+  - The Tags cell takes commas between tags.
+- **New tests:** a worded refusal travels through `checkedWrite` as `edit-refused` with its words and writes nothing; tag and repeat edits run over every Obsidian cache sample (only the task's line changes, and nesting is kept); and the edge cases above, plus `every` alone, brackets in a Dataview rule, `🔁️`, a done task losing its rule, a rule in inline code, and lines with two rules.
+- `editLine` no longer has cases that can never run.
+
+Still to check by hand in the release pass:
+
+- [ ] **Text cells:** Escape cancels and leaves the line as it was. Clicking away saves.
+- [ ] **Tag dialog:** an invalid tag (`123`) disables the button and shows the reason. Escape cancels.
+- [ ] **Bulk Remove tag with a global filter set:** tasks where the filter would go are refused with the reason, and the rest change.
+- [ ] **Sidebar command** after `Tasks in this note.base` is renamed (it creates a new one), and when a folder has that name (it says it couldn't create the file).

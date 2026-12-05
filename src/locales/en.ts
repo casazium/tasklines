@@ -475,7 +475,8 @@ export const en = {
 	'tagEdit.invalid': '“{tag}” can’t be a tag. A tag uses letters, numbers, _, - or /, and isn’t only numbers.',
 	'tagEdit.cantRemove': '{tag} is written in a way Tasklines can’t take off safely here (for example next to other text), so remove it in the note.',
 	'tagEdit.wouldNotRead': 'The line would not read back with {tag} as asked. Edit the note instead.',
-	'tagEdit.globalFilter': '{tag} is the Tasks plugin’s global filter. Without it, Tasks would no longer treat the line as a task, so it stays.',
+	'tagEdit.leavesEmpty': 'That would leave the task with no text. Change its text first, or edit the note.',
+	'tagEdit.globalFilter': '{tag} stays: it holds the Tasks plugin’s global filter, {filter}, and without it Tasks would no longer treat the line as a task.',
 	'repeatEdit.every': 'A repeat rule is one line that starts with “every”, for example “every week” or “every month on the 1st”.',
 	'repeatEdit.wouldNotRead': 'That rule would not read back as written on this line (it may hold a tag, field or emoji). Edit the note instead.',
 

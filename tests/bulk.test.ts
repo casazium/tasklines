@@ -146,18 +146,23 @@ const ACTIONS: BulkAction[] = [
 	{ kind: 'add-tag', tag: '#bulk' },
 	{ kind: 'remove-tag', tag: '#work' },
 ];
+// Counted across the fixtures below, so a run where every edit is quietly refused can't pass.
+const bulkRuns = { fixtures: 0, addTag: 0 };
 for (const f of fixtures) {
 	test(`bulk actions: ${f.name}`, () => {
 		const t = task(f.line);
+		bulkRuns.fixtures++;
 		for (const action of ACTIONS) {
 			const op = planStep(t, action, TODAY);
 			if (op.kind !== 'edit') continue;
 			let out: string;
 			try {
-				out = applyEdit(f.line, t, op.edit, OPTS);
+				// applyEdit takes the parser's own reading of the line, as the writer gives it.
+				out = applyEdit(f.line, parseTaskLine(f.line) ?? t, op.edit, OPTS);
 			} catch {
 				continue; // refused: nothing would be written
 			}
+			if (action.kind === 'add-tag') bulkRuns.addTag++;
 			const after = task(out);
 			const where = `${action.kind}: ${out}`;
 			if (action.kind === 'complete') assert.equal(statusKind(after.status), 'done', where);
@@ -174,6 +179,11 @@ for (const f of fixtures) {
 		}
 	});
 }
+
+test('bulk actions: Add tag writes on nearly every fixture', () => {
+	assert.ok(bulkRuns.fixtures > 50, JSON.stringify(bulkRuns));
+	assert.ok(bulkRuns.addTag > bulkRuns.fixtures * 0.9, JSON.stringify(bulkRuns));
+});
 
 test('rangeKeys: from the anchor to the clicked task in screen order, either direction', () => {
 	const order = ['a', 'b', 'c', 'd', 'e'];
@@ -211,4 +221,16 @@ test('tags: add skips tasks that have it, remove skips tasks without it, in any 
 	const s = summarize([{ outcome: 'written' }, { outcome: 'skipped', reason: 'already has that tag' }]);
 	assert.equal(describeSummary({ kind: 'add-tag', tag: '#x' }, 2, s), 'Added #x to 1 of 2 tasks. 1 skipped: already has that tag.');
 	assert.equal(describeSummary({ kind: 'remove-tag', tag: '#x' }, 1, summarize([{ outcome: 'written' }])), 'Removed #x from 1 of 1 task.');
+});
+
+test('remove tag: refused on lines where it would take off the Tasks global filter', () => {
+	const op = planStep(task('- [ ] a #task'), { kind: 'remove-tag', tag: '#task' }, TODAY, '#task');
+	assert.equal(op.kind, 'refuse');
+	assert.match(op.kind === 'refuse' ? op.reason : '', /global filter, #task,/);
+	const holds = planStep(task('- [ ] a #tasks'), { kind: 'remove-tag', tag: '#tasks' }, TODAY, '#task');
+	assert.match(holds.kind === 'refuse' ? holds.reason : '', /^#tasks stays: it holds the Tasks plugin’s global filter, #task,/);
+	assert.equal(kindOf(planStep(task('- [ ] a #task #x'), { kind: 'remove-tag', tag: '#x' }, TODAY, '#task')), 'edit');
+	assert.equal(kindOf(planStep(task('- [ ] a #task'), { kind: 'remove-tag', tag: '#task' }, TODAY)), 'edit', 'no filter set');
+	const plan = planBulk([task('- [ ] a #task', 0), task('- [ ] b #task', 1)], { kind: 'remove-tag', tag: '#task' }, TODAY, '#task');
+	assert.deepEqual(plan.map((s) => s.op.kind), ['refuse', 'refuse']);
 });
