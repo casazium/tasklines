@@ -6,6 +6,7 @@
 import type { TaskEdit } from './edit.ts';
 import type { TaskTarget, WriteResult } from './checked-write.ts';
 import { parseTaskLine, statusKind } from './parser.ts';
+import { t, type MessageKey } from './i18n.ts';
 
 /** One line to put back: where it is, what Tasklines wrote there, and what was there before. */
 export interface UndoStep {
@@ -114,47 +115,56 @@ export async function undoFrom(history: UndoHistory, entry: UndoEntry | undefine
 		const res = await restore(step);
 		if (res.status === 'written') restored++;
 		// The usual reason, said for an undo: the line was edited after Tasklines wrote it.
-		else if (res.status === 'refused' && res.reason === 'line-changed') failed.push('The line has changed since then.');
+		else if (res.status === 'refused' && res.reason === 'line-changed') failed.push(t('undo.lineChanged'));
 		else if (res.status !== 'unchanged') failed.push(res.message);
 		onStep?.();
 	}
 	return { label: e.label, restored, total: e.steps.length, failed, paths: [...new Set(e.steps.map((s) => s.path))] };
 }
 
+const DATE_CHANGE = { due: 'undo.label.due', scheduled: 'undo.label.scheduled', start: 'undo.label.start', created: 'undo.label.created', done: 'undo.label.done', cancelled: 'undo.label.cancelled' } as const satisfies Record<string, MessageKey>;
+const FIELD_WORD = { due: 'undo.field.due', scheduled: 'undo.field.scheduled', start: 'undo.field.start', created: 'undo.field.created', done: 'undo.field.done', cancelled: 'undo.field.cancelled' } as const satisfies Record<string, MessageKey>;
+
+/** "due date change on “Fix gate”", or just the change when the task has no text. */
+const onTask = (what: string, raw: string): string => {
+	const short = quoted(raw);
+	return short ? t('undo.label.on', { what, task: short }) : what;
+};
+
 const quoted = (raw: string): string => {
 	const text = parseTaskLine(raw)?.text ?? '';
 	const short = text.length > 40 ? `${text.slice(0, 39)}…` : text;
-	return short ? ` on “${short}”` : '';
+	return short;
 };
 
 /** A label for one edit of one task, from the line before the edit. */
 export function editLabel(edit: TaskEdit, raw: string): string {
 	const what =
 		edit.kind === 'date'
-			? `${edit.field} date change`
+			? t(DATE_CHANGE[edit.field])
 			: edit.kind === 'dates'
-				? `${edit.changes.map((c) => c.field).join(' and ')} date change`
+				? t('undo.label.dates', { fields: edit.changes.map((c) => t(FIELD_WORD[c.field])).join(t('undo.label.and')) })
 				: edit.kind === 'status'
-					? 'status change'
+					? t('undo.label.status')
 					: edit.kind === 'priority'
-						? 'priority change'
-						: 'text change';
-	return what + quoted(raw);
+						? t('undo.label.priority')
+						: t('undo.label.text');
+	return onTask(what, raw);
 }
 
 /** A label for ticking or unticking a task's checkbox. */
 export function toggleLabel(raw: string, nowDone: boolean): string {
-	return (nowDone ? 'completion' : 'reopening') + quoted(raw);
+	return onTask(t(nowDone ? 'undo.label.completion' : 'undo.label.reopening'), raw);
 }
 
 /** The notice after an undo, without the "Tasklines:" prefix. */
 export function describeUndo(outcome: UndoOutcome | null): string {
-	if (!outcome) return 'Nothing to undo.';
+	if (!outcome) return t('undo.nothing');
 	const { label, restored, total, failed } = outcome;
-	const reasons = [...new Set(failed)].join(' ');
-	if (total === 1) return restored === 1 ? `Undid the ${label}.` : `Couldn’t undo the ${label}: ${reasons} Nothing was changed.`;
-	const head = `Undid ${restored} of ${total} changes.`;
-	return failed.length ? `${head} ${failed.length} could not be put back: ${reasons}` : head;
+	const reasons = [...new Set(failed)].join(t('bulk.sentenceGap'));
+	if (total === 1) return restored === 1 ? t('undo.undid', { label }) : t('undo.couldNot', { label, reasons, nothing: t('notice.nothingChanged') });
+	const head = t('undo.undidSome', { restored, total });
+	return failed.length ? `${head}${t('bulk.sentenceGap')}${t('undo.notPutBack', { n: failed.length, reasons })}` : head;
 }
 
 // What the writer records after each write. Kept here, not in writer.ts, so the tests run exactly

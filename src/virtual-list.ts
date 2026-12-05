@@ -1,6 +1,8 @@
 // Fixed-row-height virtual list: only rows inside the scroll viewport (plus overscan)
 // exist in the DOM, so 10,000 tasks cost the same to show as 40.
 
+import { t } from './i18n.ts';
+
 export const ROW_HEIGHT = 30;
 /** Taller rows on phones and tablets so checkboxes and cells are easy to tap. */
 export const TOUCH_ROW_HEIGHT = 40;
@@ -26,7 +28,7 @@ export class VirtualList {
 		// Named by a hidden element, not aria-label: Obsidian shows an aria-label as a tooltip,
 		// which would pop up over every row.
 		const labelId = `tasklines-table-${++tableCount}`;
-		parent.createSpan({ cls: 'tasklines-sr-only', text: 'Tasks', attr: { id: labelId } });
+		parent.createSpan({ cls: 'tasklines-sr-only', text: t('list.label'), attr: { id: labelId } });
 		this.scroller = parent.createDiv({ cls: 'tasklines-scroller', attr: { role: 'table', 'aria-labelledby': labelId } });
 		this.header = this.scroller.createDiv({ cls: 'tasklines-header' });
 		this.spacer = this.scroller.createDiv({ cls: 'tasklines-spacer' });

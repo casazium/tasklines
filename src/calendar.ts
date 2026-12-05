@@ -6,16 +6,17 @@ import type { DateField, TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { statusKind } from './parser.ts';
 import { addDays, type QueryRow } from './query.ts';
+import { labels, t } from './i18n.ts';
 
 export const CALENDAR_FIELDS = ['due', 'scheduled', 'start'] as const satisfies readonly DateField[];
 export type CalendarField = (typeof CALENDAR_FIELDS)[number];
-export const CALENDAR_FIELD_LABELS: Record<CalendarField, string> = { due: 'Due date', scheduled: 'Scheduled date', start: 'Start date' };
+export const CALENDAR_FIELD_LABELS = labels<CalendarField>({ due: 'date.due', scheduled: 'date.scheduled', start: 'date.start' });
 
 export const CALENDAR_LAYOUTS = ['month', 'agenda'] as const;
 export type CalendarLayout = (typeof CALENDAR_LAYOUTS)[number];
 /** Choices for the view option. Automatic is the default: the agenda on phones, the month elsewhere. */
 export const CALENDAR_LAYOUT_CHOICES = ['auto', ...CALENDAR_LAYOUTS] as const;
-export const CALENDAR_LAYOUT_LABELS: Record<(typeof CALENDAR_LAYOUT_CHOICES)[number], string> = { auto: 'Automatic (agenda on phones)', month: 'Month', agenda: 'Agenda' };
+export const CALENDAR_LAYOUT_LABELS = labels<(typeof CALENDAR_LAYOUT_CHOICES)[number]>({ auto: 'calendar.layout.auto', month: 'calendar.layout.month', agenda: 'calendar.layout.agenda' });
 
 /** Days the agenda lists one by one, starting today; later dates are grouped under Later. */
 export const AGENDA_DAYS = 14;
@@ -151,13 +152,13 @@ export function moveToDate(task: IndexedTask, field: CalendarField, date: string
 export function quickDates(task: IndexedTask, field: CalendarField, today: string): Array<{ label: string; date: string | null }> {
 	const own = task[field];
 	const choices: Array<{ label: string; date: string | null }> = [
-		{ label: 'Today', date: today },
-		{ label: 'Tomorrow', date: addDays(today, 1) },
+		{ label: t('dateChoice.today'), date: today },
+		{ label: t('dateChoice.tomorrow'), date: addDays(today, 1) },
 	];
 	// Relative to the task's own date when it has one in the future; otherwise to today.
 	const base = own && isRealDate(own) && own >= today ? own : today;
-	choices.push({ label: 'One day later', date: addDays(base, 1) }, { label: 'One week later', date: addDays(base, 7) });
-	if (canClear(task, field)) choices.push({ label: 'Remove date', date: null });
+	choices.push({ label: t('dateChoice.dayLater'), date: addDays(base, 1) }, { label: t('dateChoice.weekLater'), date: addDays(base, 7) });
+	if (canClear(task, field)) choices.push({ label: t('dateChoice.remove'), date: null });
 	// Drop choices that would land on the same day as an earlier one, or change nothing.
 	const seen = new Set<string | null>([own ?? null]);
 	return choices.filter((c) => (seen.has(c.date) ? false : (seen.add(c.date), true)));

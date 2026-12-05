@@ -46,6 +46,7 @@ To try a build in Obsidian, open `test-vault/` as a vault and copy `main.js`, `m
 - **Only `src/bases-adapter.ts` uses the Bases API.**
 - **Mobile-safe:** no Node or Electron APIs in `src/`, and no regex lookbehind.
 - **No network access, telemetry, reminders, time tracking or new task syntax.** Tasklines works with the syntax people already use.
+- **Every word shown goes through the string table.** Add it to `src/locales/en.ts` and show it with `t('key')`, never as English in the code. Write whole sentences with `{placeholders}` rather than joining pieces, so other languages can order the words their own way.
 
 ## Making a change
 
@@ -56,6 +57,16 @@ To try a build in Obsidian, open `test-vault/` as a vault and copy `main.js`, `m
 5. Make sure `npm run build`, `npm run lint` and `npm test` pass, then open a pull request that says what changed and why.
 
 Releases are made by the maintainers, following [RELEASE.md](RELEASE.md).
+
+## Translating
+
+Tasklines shows its words in Obsidian's language when it has a translation, and in English otherwise. Translations live in `src/locales/`, one file per language, named by Obsidian's language code (`zh.ts` for Simplified Chinese).
+
+- **To improve a translation,** edit its file. Keep each `{placeholder}` exactly as it is in English; you can move it within the sentence.
+- **To add a language,** copy `src/locales/zh.ts`, translate the English in `src/locales/en.ts`, and add the table to `TABLES` in `src/i18n.ts`. Keys you leave out show in English, so a partial translation is fine.
+- **Counted phrases** have `.one` and `.other` forms (`'task.one': '{n} task'`). A language without that difference only needs `.other`.
+
+`npm test` checks that every key a translation uses exists in English and keeps its placeholders. To see it in Obsidian, switch Obsidian's language in Settings → General and restart.
 
 ## License
 

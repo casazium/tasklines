@@ -24,6 +24,7 @@ npm run bench   # index/query timing on a synthetic vault
 - **Mobile:** no Node APIs in `src/`, and no regex lookbehind (unsupported on iOS before 16.4). Keep `isDesktopOnly: false`.
 - **Pure modules stay importable by Node:** use `.ts` import extensions, `import type` for type-only imports, and no TypeScript parameter properties in files that tests import.
 - No network access, telemetry, reminders, time tracking or new task syntax.
+- **Words go through the string table.** Every user-facing string is a key in `src/locales/en.ts`, shown with `t()` / `tn()` from `src/i18n.ts` at the time it is drawn (never at module load: the language is set in `onload`). Write whole sentences with `{placeholders}`, not English pieces joined in code. Tables built at load use `labels()`. Text written into notes and generated `.base` files stays as it is.
 
 ## Layout
 
@@ -47,6 +48,7 @@ npm run bench   # index/query timing on a synthetic vault
 | `src/timeline.ts`, `src/timeline-view.ts` | Task timeline: bars, range, axis, outline order and labels (pure), rendering |
 | `src/undo-history.ts` | The session's undo history, its labels and undoing through the checked write (pure) |
 | `src/debug-info.ts`, `src/debug-command.ts` | Copy debug info: the text (pure, no note content), the command |
+| `src/i18n.ts`, `src/locales/` | Words in Obsidian's language: the lookup (pure) and one table per language, English the fallback |
 
 ## Releasing
 

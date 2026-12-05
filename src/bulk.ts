@@ -7,8 +7,11 @@ import { boardColumns, moveFor } from './board.ts';
 import { canClear, isRealDate, type CalendarField } from './calendar.ts';
 import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
-import { statusKind, type Priority } from './parser.ts';
-import { addDays } from './query.ts';
+import { t, tn, type MessageKey } from './i18n.ts';
+import { statusKind, statusName, type Priority } from './parser.ts';
+import { addDays, PRIORITY_LABELS } from './query.ts';
+
+const tEmpty = () => t('common.empty');
 
 export type BulkAction =
 	| { kind: 'complete' }
@@ -38,22 +41,22 @@ function statusColumn(kind: 'todo' | 'done', today: string) {
 export function planStep(task: IndexedTask, action: BulkAction, today: string): StepOp {
 	switch (action.kind) {
 		case 'complete': {
-			if (!isOpen(task)) return { kind: 'skip', reason: 'already finished' };
+			if (!isOpen(task)) return { kind: 'skip', reason: t('bulk.skip.finished') };
 			const col = statusColumn('done', today);
 			const move = col ? moveFor(task, col, today) : null;
-			if (!move) return { kind: 'skip', reason: 'already finished' };
+			if (!move) return { kind: 'skip', reason: t('bulk.skip.finished') };
 			if (move.kind === 'blocked') return { kind: 'refuse', reason: move.reason };
 			return move.kind === 'toggle' ? { kind: 'toggle' } : { kind: 'edit', edit: move.edit };
 		}
 		case 'reopen': {
-			if (isOpen(task)) return { kind: 'skip', reason: 'already open' };
+			if (isOpen(task)) return { kind: 'skip', reason: t('bulk.skip.open') };
 			const col = statusColumn('todo', today);
 			const move = col ? moveFor(task, col, today) : null;
-			if (!move || move.kind !== 'edit') return { kind: 'skip', reason: 'already open' };
+			if (!move || move.kind !== 'edit') return { kind: 'skip', reason: t('bulk.skip.open') };
 			return { kind: 'edit', edit: move.edit };
 		}
 		case 'status': {
-			if (task.status === action.char) return { kind: 'skip', reason: 'already has that status' };
+			if (task.status === action.char) return { kind: 'skip', reason: t('bulk.skip.sameStatus') };
 			const kind = statusKind(action.char);
 			// Completing an open task goes through the same rules as the board's Done column
 			// (a recurring task is completed through the Tasks plugin; a cancelled one is blocked).
@@ -64,30 +67,30 @@ export function planStep(task: IndexedTask, action: BulkAction, today: string): 
 				if (move?.kind === 'toggle') return { kind: 'toggle' };
 			}
 			if (kind === 'done' && statusKind(task.status) === 'cancelled' && task.recurrence) {
-				return { kind: 'refuse', reason: 'This recurring task is cancelled. Reopen it first, then complete it, so the next occurrence is created.' };
+				return { kind: 'refuse', reason: t('move.recurringCancelled') };
 			}
 			return { kind: 'edit', edit: { kind: 'status', value: action.char } };
 		}
 		case 'priority':
-			return task.priority === action.value ? { kind: 'skip', reason: 'already has that priority' } : { kind: 'edit', edit: { kind: 'priority', value: action.value } };
+			return task.priority === action.value ? { kind: 'skip', reason: t('bulk.skip.samePriority') } : { kind: 'edit', edit: { kind: 'priority', value: action.value } };
 		case 'set-date': {
 			const own = task[action.field] ?? null;
 			if (action.value === null) {
-				if (!own) return { kind: 'skip', reason: 'has no date to remove' };
-				if (!canClear(task, action.field)) return { kind: 'refuse', reason: 'A recurring task keeps its last date, so it has one to repeat from.' };
+				if (!own) return { kind: 'skip', reason: t('bulk.skip.noDateToRemove') };
+				if (!canClear(task, action.field)) return { kind: 'refuse', reason: t('move.recurringKeepsDate') };
 				return { kind: 'edit', edit: { kind: 'date', field: action.field, value: null } };
 			}
-			if (!isRealDate(action.value)) return { kind: 'refuse', reason: `${action.value} is not a real date.` };
-			if (own === action.value) return { kind: 'skip', reason: 'already on that date' };
+			if (!isRealDate(action.value)) return { kind: 'refuse', reason: t('bulk.refuse.notADate', { date: action.value }) };
+			if (own === action.value) return { kind: 'skip', reason: t('bulk.skip.sameDate') };
 			return { kind: 'edit', edit: { kind: 'date', field: action.field, value: action.value } };
 		}
 		case 'shift-date': {
 			const own = task[action.field];
-			if (!own || !isRealDate(own)) return { kind: 'skip', reason: 'has no date to move' };
+			if (!own || !isRealDate(own)) return { kind: 'skip', reason: t('bulk.skip.noDateToMove') };
 			// Like the calendar's "One day later": from the task's own date, or from today once it has passed.
 			const base = own >= today ? own : today;
 			const value = addDays(base, action.days);
-			if (value === own) return { kind: 'skip', reason: 'already on that date' };
+			if (value === own) return { kind: 'skip', reason: t('bulk.skip.sameDate') };
 			return { kind: 'edit', edit: { kind: 'date', field: action.field, value } };
 		}
 	}
@@ -163,26 +166,56 @@ export function summarize(outcomes: Array<{ outcome: StepOutcome; reason?: strin
 	return s;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const FIELD_NAME: Record<'due' | 'scheduled' | 'start', MessageKey> = { due: 'bulk.field.due', scheduled: 'bulk.field.scheduled', start: 'bulk.field.start' };
 
-/** "Completed 8 of 10 tasks. 1 skipped: already finished. 1 refused: …" */
-export function describeSummary(verb: string, total: number, s: BulkSummary): string {
-	const parts = [`${verb} ${s.written} of ${plural(total, 'task')}.`];
-	for (const r of s.reasons) parts.push(`${r.count} ${r.outcome}: ${r.reason}${/[.!?]$/.test(r.reason) ? '' : '.'}`);
-	if (s.toggled) parts.push(`${plural(s.toggled, 'recurring task')} completed through the Tasks plugin can't be undone here.`);
-	return parts.join(' ');
+/** "Completed 8 of 10 tasks.": what the batch did. */
+/** `action` as the user picked it: Today and Tomorrow not yet turned into dates. */
+function resultWords(action: BulkAction, written: number, total: number): string {
+	const counts = { written, total: tn('task', total) };
+	switch (action.kind) {
+		case 'complete':
+			return t('bulk.result.complete', counts);
+		case 'reopen':
+			return t('bulk.result.reopen', counts);
+		case 'status':
+			return t('bulk.result.status', { ...counts, status: statusName(action.char) });
+		case 'priority':
+			return t('bulk.result.priority', { ...counts, priority: PRIORITY_LABELS[action.value] });
+		case 'set-date': {
+			const field = t(FIELD_NAME[action.field]);
+			if (action.value === null) return t('bulk.result.removeDate', { ...counts, field });
+			if (action.value === 'today') return t('bulk.result.dateToday', { ...counts, field });
+			if (action.value === 'tomorrow') return t('bulk.result.dateTomorrow', { ...counts, field });
+			return t('bulk.result.setDate', { ...counts, field, date: action.value });
+		}
+		case 'shift-date':
+			return t(action.days === 1 ? 'bulk.result.shiftDay' : action.days === 7 ? 'bulk.result.shiftWeek' : 'bulk.result.shiftDays', { ...counts, field: t(FIELD_NAME[action.field]), days: action.days });
+	}
 }
 
+const OUTCOME: Record<Exclude<StepOutcome, 'written'>, MessageKey> = { skipped: 'bulk.outcome.skipped', refused: 'bulk.outcome.refused', failed: 'bulk.outcome.failed' };
+
+/** "Completed 8 of 10 tasks. 1 skipped: already finished. 1 refused: …" */
+export function describeSummary(action: BulkAction, total: number, s: BulkSummary): string {
+	const parts = [resultWords(action, s.written, total)];
+	for (const r of s.reasons) parts.push(t(OUTCOME[r.outcome], { n: r.count, reason: /[.!?。！？]$/.test(r.reason) ? r.reason : `${r.reason}${t('bulk.sentenceEnd')}` }));
+	if (s.toggled) parts.push(tn('bulk.toggledNoUndo', s.toggled));
+	return parts.join(t('bulk.sentenceGap'));
+}
+
+/** The confirm button's word, and the start of the question. */
+export const confirmVerb = (action: BulkAction): string => t(action.kind === 'complete' ? 'bulk.confirm.complete' : action.kind === 'reopen' ? 'bulk.confirm.reopen' : 'bulk.confirm.change');
+
 /** Plain words for the confirmation: what will be written, and what can't be undone. */
-export function describePlan(verb: string, steps: PlannedStep[]): { writes: number; notes: number; toggles: number; text: string } {
+export function describePlan(action: BulkAction, steps: PlannedStep[]): { writes: number; notes: number; toggles: number; text: string } {
 	const writes = steps.filter((s) => s.op.kind === 'edit' || s.op.kind === 'toggle');
 	const notes = new Set(writes.map((s) => s.task.path)).size;
 	const toggles = writes.filter((s) => s.op.kind === 'toggle').length;
-	let text = `${verb} ${plural(writes.length, 'task')} in ${plural(notes, 'note')}?`;
+	const parts = [t('bulk.confirm.question', { verb: confirmVerb(action), tasks: tn('task', writes.length), notes: tn('note', notes) })];
 	const skipped = steps.length - writes.length;
-	if (skipped) text += ` ${plural(skipped, 'selected task')} will be skipped or refused.`;
-	if (toggles) text += ` ${plural(toggles, 'recurring task')} will be completed through the Tasks plugin, which adds the next occurrence; Undo can't take those back.`;
-	return { writes: writes.length, notes, toggles, text };
+	if (skipped) parts.push(tn('bulk.confirm.skipped', skipped));
+	if (toggles) parts.push(tn('bulk.confirm.toggles', toggles));
+	return { writes: writes.length, notes, toggles, text: parts.join(t('bulk.sentenceGap')) };
 }
 
 /**
@@ -207,7 +240,7 @@ export function copyText(tasks: IndexedTask[], mode: CopyMode, link: (task: Inde
 	return tasks
 		.map((t) => {
 			if (mode === 'lines') return t.raw.slice(t.indent.length).replace(/\r$/, '');
-			return `- ${t.text.trim() || '(empty)'} (${link(t)})`;
+			return `- ${t.text.trim() || tEmpty()} (${link(t)})`;
 		})
 		.join('\n');
 }

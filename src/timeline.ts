@@ -14,6 +14,7 @@ import type { IndexedTask } from './extract.ts';
 import { statusKind } from './parser.ts';
 import { addDays, daysBetween } from './query.ts';
 import { isRealDate, weekday } from './calendar.ts';
+import { labels, t as tr, type MessageKey } from './i18n.ts';
 
 export type BarShape = 'bar' | 'milestone';
 export type BarProblem = 'start-after-end' | 'not-a-real-date';
@@ -34,7 +35,7 @@ export interface Bar {
 
 export const TIMELINE_ZOOMS = ['day', 'week', 'month'] as const;
 export type TimelineZoom = (typeof TIMELINE_ZOOMS)[number];
-export const TIMELINE_ZOOM_LABELS: Record<TimelineZoom, string> = { day: 'Days', week: 'Weeks', month: 'Months' };
+export const TIMELINE_ZOOM_LABELS = labels<TimelineZoom>({ day: 'timeline.zoom.day', week: 'timeline.zoom.week', month: 'timeline.zoom.month' });
 /** Pixels per day at each zoom. */
 export const DAY_WIDTH: Record<TimelineZoom, number> = { day: 28, week: 10, month: 3 };
 
@@ -132,6 +133,21 @@ export interface Tick {
 	major: boolean;
 }
 
+const isEnglish = (locale: string): boolean => locale.toLowerCase().startsWith('en');
+const utcFormat = (locale: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' });
+
+/** "Dec 3" in English; other languages put day and month in their own order ("12月3日"). */
+function dayMonthFormat(locale: string, months: string[]): (date: string) => string {
+	const f = isEnglish(locale) ? null : utcFormat(locale, { month: 'short', day: 'numeric' });
+	return (date) => {
+		const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+		return f ? f.format(Date.UTC(y, m - 1, d)) : `${months[m - 1] ?? ''} ${d}`;
+	};
+}
+
+/** "Jan 2027", or the language's own order ("2027年1月"). */
+const monthYear = (name: string, year: number, month: number, locale: string): string => (isEnglish(locale) ? `${name} ${year}` : utcFormat(locale, { year: 'numeric', month: 'short' }).format(Date.UTC(year, month - 1, 15)));
+
 /** Short month names in the given language, January first. */
 export function monthNames(locale = 'en'): string[] {
 	const f = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
@@ -144,6 +160,7 @@ const LEAD_GAP: Record<TimelineZoom, number> = { day: 1, week: 4, month: 16 };
 /** Axis labels: every day, every week (on `weekStart`, 0 = Sunday), or every month, in `locale`. */
 export function axisTicks(range: { from: string; to: string }, zoom: TimelineZoom, weekStart = 1, locale = 'en'): Tick[] {
 	const months = monthNames(locale);
+	const dayMonth = dayMonthFormat(locale, months);
 	const out: Tick[] = [];
 	const total = daysBetween(range.from, range.to);
 	for (let i = 0; i <= total; i++) {
@@ -151,22 +168,22 @@ export function axisTicks(range: { from: string; to: string }, zoom: TimelineZoo
 		const [y, m, d] = date.split('-').map(Number) as [number, number, number];
 		const monthStart = d === 1;
 		const name = months[m - 1] ?? '';
-		if (zoom === 'day') out.push({ date, offset: i, label: monthStart ? `${name} ${d}` : String(d), major: monthStart });
-		else if (zoom === 'week' && weekday(date) === weekStart) out.push({ date, offset: i, label: `${name} ${d}`, major: d <= 7 });
-		else if (zoom === 'month' && monthStart) out.push({ date, offset: i, label: m === 1 ? `${name} ${y}` : name, major: m === 1 });
+		if (zoom === 'day') out.push({ date, offset: i, label: monthStart ? dayMonth(date) : String(d), major: monthStart });
+		else if (zoom === 'week' && weekday(date) === weekStart) out.push({ date, offset: i, label: dayMonth(date), major: d <= 7 });
+		else if (zoom === 'month' && monthStart) out.push({ date, offset: i, label: m === 1 ? monthYear(name, y, m, locale) : name, major: m === 1 });
 	}
 	// Label the start of the range too, unless a regular label follows too closely to read.
 	const first = out[0];
 	if (zoom !== 'day' && !(first && first.offset === 0)) {
-		const [y, m, d] = range.from.split('-').map(Number) as [number, number, number];
+		const [y, m] = range.from.split('-').map(Number) as [number, number, number];
 		const name = months[m - 1] ?? '';
-		const label = zoom === 'month' ? `${name} ${y}` : `${name} ${d}`;
+		const label = zoom === 'month' ? monthYear(name, y, m, locale) : dayMonth(range.from);
 		// It must fit before the next label, by days and by width.
 		if (!first || (first.offset >= LEAD_GAP[zoom] && first.offset * DAY_WIDTH[zoom] >= labelWidth(label))) out.unshift({ date: range.from, offset: 0, label, major: false });
 	}
 	// The first month label always says the year, whichever it is.
 	const head = out[0];
-	if (zoom === 'month' && head && !/\d{4}/.test(head.label)) head.label = `${head.label} ${head.date.slice(0, 4)}`;
+	if (zoom === 'month' && head && !/\d{4}/.test(head.label)) head.label = monthYear(head.label, Number(head.date.slice(0, 4)), Number(head.date.slice(5, 7)), locale);
 	// A label wider than the gap to the next one (a month name at day zoom, "Dec 1" in a day's
 	// width; a long month name at week zoom) would run into it: blank the labels it covers. The
 	// ticks stay, so the day lines are still drawn.
@@ -197,25 +214,27 @@ export function labelWidth(label: string): number {
 }
 const TICK_PAD = 4 + 2; // the tick's padding and border, and a small gap before the next label
 
-const FIELD_WORDS: Record<DateKey, string> = { start: 'starts', scheduled: 'scheduled', due: 'due', done: 'done', cancelled: 'cancelled' };
+const FIELD_WORDS: Record<DateKey, MessageKey> = { start: 'timeline.bar.starts', scheduled: 'timeline.bar.scheduled', due: 'timeline.bar.due', done: 'timeline.bar.done', cancelled: 'timeline.bar.cancelled' };
 
 /** A short date in `locale`, with the year only when it isn't today's: "1 Jun 2031", "3 Dec". */
 export const shortDate = (date: string, today: string, locale = 'en'): string => {
 	const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-	return `${d} ${monthNames(locale)[m - 1] ?? ''}${date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${y}`}`;
+	const sameYear = date.slice(0, 4) === today.slice(0, 4);
+	if (!isEnglish(locale)) return utcFormat(locale, sameYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' }).format(Date.UTC(y, m - 1, d));
+	return `${d} ${monthNames(locale)[m - 1] ?? ''}${sameYear ? '' : ` ${y}`}`;
 };
 
 /** Words for a bar, for screen readers and the tooltip: "Write report, 2 Dec to 9 Dec, overdue". */
 export function barLabel(text: string, bar: Bar, today: string, locale = 'en'): string {
 	// A start that has passed reads "started"; it isn't late, since only a due date can be missed.
-	const word = bar.toField === 'start' && bar.to < today ? 'started' : FIELD_WORDS[bar.toField];
-	const when = bar.shape === 'milestone' ? `${word} ${shortDate(bar.to, today, locale)}` : `${shortDate(bar.from, today, locale)} to ${shortDate(bar.to, today, locale)}`;
+	const word = bar.toField === 'start' && bar.to < today ? 'timeline.bar.started' : FIELD_WORDS[bar.toField];
+	const when = bar.shape === 'milestone' ? tr(word, { date: shortDate(bar.to, today, locale) }) : tr('timeline.span', { from: shortDate(bar.from, today, locale), to: shortDate(bar.to, today, locale) });
 	const notes: string[] = [];
-	if (bar.finished) notes.push('finished');
-	else if (bar.toField === 'due' && bar.to < today) notes.push('overdue');
-	if (bar.problems.includes('start-after-end')) notes.push('starts after it ends');
-	if (bar.problems.includes('not-a-real-date')) notes.push('has a date that is not a real day');
-	return [text || '(empty)', when, ...notes].join(', ');
+	if (bar.finished) notes.push(tr('timeline.bar.finished'));
+	else if (bar.toField === 'due' && bar.to < today) notes.push(tr('timeline.bar.overdue'));
+	if (bar.problems.includes('start-after-end')) notes.push(tr('timeline.bar.startAfterEnd'));
+	if (bar.problems.includes('not-a-real-date')) notes.push(tr('timeline.bar.notARealDay'));
+	return [text || tr('common.empty'), when, ...notes].join(tr('common.listSeparator'));
 }
 
 /** The line under the toolbar: open, overdue and done counts, and how many filters hid. */
@@ -233,12 +252,12 @@ export function timelineSummary(shown: Array<{ task: Pick<IndexedTask, 'status' 
 			if (task.due && isRealDate(task.due) && task.due < today) overdue++;
 		}
 	}
-	const parts = [`${open} open`];
-	if (overdue) parts.push(`${overdue} overdue`);
-	if (done) parts.push(`${done} done`);
-	if (cancelled) parts.push(`${cancelled} cancelled`);
+	const parts = [tr('summary.open', { n: open })];
+	if (overdue) parts.push(tr('summary.overdue', { n: overdue }));
+	if (done) parts.push(tr('summary.done', { n: done }));
+	if (cancelled) parts.push(tr('summary.cancelled', { n: cancelled }));
 	const hidden = total - shown.length;
-	if (hidden > 0) parts.push(`${hidden} filtered out`);
+	if (hidden > 0) parts.push(tr('stats.filteredOut', { n: hidden }));
 	return parts.join(' · ');
 }
 
@@ -315,8 +334,9 @@ export function groupSpan(bars: Array<(Pick<Bar, 'from' | 'to'> & { finished?: b
 
 /** Words for a group's summary bar: "Launch plan: 24 Nov to 21 Dec". */
 export function spanLabel(group: string, span: { from: string; to: string }, today: string, locale = 'en'): string {
-	const name = group || '(none)';
-	return span.from === span.to ? `${name}: ${shortDate(span.from, today, locale)}` : `${name}: ${shortDate(span.from, today, locale)} to ${shortDate(span.to, today, locale)}`;
+	const name = group || tr('common.none');
+	const when = span.from === span.to ? shortDate(span.from, today, locale) : tr('timeline.span', { from: shortDate(span.from, today, locale), to: shortDate(span.to, today, locale) });
+	return tr('timeline.groupSpan', { group: name, when });
 }
 
 // ---- Changing dates from the timeline (step 3: dragging a bar's ends) ----
@@ -414,10 +434,10 @@ export function dragEdit(bar: Bar, end: BarEnd, days: number): { kind: 'date'; f
 /** The edit for setting one end to a picked date, or why it can't be set. */
 export function pickEdit(bar: Bar, end: BarEnd, date: string): { edit: { kind: 'date'; field: EditableField; value: string } } | { refused: string } | null {
 	const field = editableField(bar, end);
-	if (!field) return { refused: 'This task’s dates can only be changed in the note.' };
-	if (!isRealDate(date)) return { refused: 'That isn’t a real date.' };
-	if (!singleDate(bar) && end === 'start' && date > bar.to) return { refused: 'The start would be after the due date.' };
-	if (!singleDate(bar) && end === 'end' && date < bar.from) return { refused: 'The due date would be before the start.' };
+	if (!field) return { refused: tr('timeline.refuse.inNoteOnly') };
+	if (!isRealDate(date)) return { refused: tr('timeline.refuse.notADate') };
+	if (!singleDate(bar) && end === 'start' && date > bar.to) return { refused: tr('timeline.refuse.startAfterDue') };
+	if (!singleDate(bar) && end === 'end' && date < bar.from) return { refused: tr('timeline.refuse.dueBeforeStart') };
 	const current = singleDate(bar) || end === 'start' ? bar.from : bar.to;
 	if (date === current) return null;
 	return { edit: { kind: 'date', field, value: date } };
@@ -432,7 +452,12 @@ export interface TimelineChoice {
 	pick?: true;
 }
 
-const FIELD_NAMES: Record<EditableField, string> = { start: 'Start', scheduled: 'Scheduled', due: 'Due' };
+
+const FIELD_MOVES: Record<EditableField, { earlier: MessageKey; later: MessageKey; week: MessageKey; pick: MessageKey }> = {
+	start: { earlier: 'timeline.choice.startEarlier', later: 'timeline.choice.startLater', week: 'timeline.choice.startWeekLater', pick: 'timeline.choice.pickStart' },
+	scheduled: { earlier: 'timeline.choice.scheduledEarlier', later: 'timeline.choice.scheduledLater', week: 'timeline.choice.scheduledWeekLater', pick: 'timeline.choice.pickScheduled' },
+	due: { earlier: 'timeline.choice.dueEarlier', later: 'timeline.choice.dueLater', week: 'timeline.choice.dueWeekLater', pick: 'timeline.choice.pickDue' },
+};
 
 /** The ⋯ menu's date changes for a bar: the same moves a drag makes, for phones and keyboards. */
 export function timelineChoices(bar: Bar): TimelineChoice[] {
@@ -442,29 +467,29 @@ export function timelineChoices(bar: Bar): TimelineChoice[] {
 	};
 	if (singleDate(bar)) {
 		if (!editableField(bar, 'end')) return out;
-		add('One day earlier', 'end', -1);
-		add('One day later', 'end', 1);
-		add('One week later', 'end', 7);
-		out.push({ label: 'Pick a date…', end: 'end', pick: true });
+		add(tr('timeline.choice.dayEarlier'), 'end', -1);
+		add(tr('dateChoice.dayLater'), 'end', 1);
+		add(tr('dateChoice.weekLater'), 'end', 7);
+		out.push({ label: tr('dateChoice.pick'), end: 'end', pick: true });
 		return out;
 	}
 	const startField = editableField(bar, 'start');
 	const endField = editableField(bar, 'end');
 	if (startField) {
-		add(`${FIELD_NAMES[startField]} one day earlier`, 'start', -1);
-		add(`${FIELD_NAMES[startField]} one day later`, 'start', 1);
+		add(tr(FIELD_MOVES[startField].earlier), 'start', -1);
+		add(tr(FIELD_MOVES[startField].later), 'start', 1);
 	}
 	if (endField) {
-		add(`${FIELD_NAMES[endField]} one day earlier`, 'end', -1);
-		add(`${FIELD_NAMES[endField]} one day later`, 'end', 1);
-		add(`${FIELD_NAMES[endField]} one week later`, 'end', 7);
+		add(tr(FIELD_MOVES[endField].earlier), 'end', -1);
+		add(tr(FIELD_MOVES[endField].later), 'end', 1);
+		add(tr(FIELD_MOVES[endField].week), 'end', 7);
 	}
 	// The whole bar, keeping its length (step 4).
 	if (canMoveBar(bar)) {
-		out.push({ label: 'Move one day earlier', end: 'both', days: -1 }, { label: 'Move one day later', end: 'both', days: 1 }, { label: 'Move one week later', end: 'both', days: 7 });
+		out.push({ label: tr('timeline.choice.moveDayEarlier'), end: 'both', days: -1 }, { label: tr('timeline.choice.moveDayLater'), end: 'both', days: 1 }, { label: tr('timeline.choice.moveWeekLater'), end: 'both', days: 7 });
 	}
-	if (startField) out.push({ label: `Pick ${FIELD_NAMES[startField].toLowerCase()} date…`, end: 'start', pick: true });
-	if (endField) out.push({ label: `Pick ${FIELD_NAMES[endField].toLowerCase()} date…`, end: 'end', pick: true });
+	if (startField) out.push({ label: tr(FIELD_MOVES[startField].pick), end: 'start', pick: true });
+	if (endField) out.push({ label: tr(FIELD_MOVES[endField].pick), end: 'end', pick: true });
 	return out;
 }
 

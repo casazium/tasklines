@@ -27,7 +27,8 @@ import { CALENDAR_FIELD_LABELS, CALENDAR_FIELDS, CALENDAR_LAYOUT_CHOICES, CALEND
 import { TaskCalendar } from './calendar-view.ts';
 import { normalizeZoom, screenOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type TimelineZoom } from './timeline.ts';
 import { TaskTimeline } from './timeline-view.ts';
-import { copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
+import { currentLanguage, t, tn } from './i18n.ts';
+import { confirmVerb, copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
 import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
 import { idIndex, taskDeps, taskId, unresolvedIds, waitingLabel, waitingOn, type DepTask } from './blocked.ts';
@@ -58,22 +59,22 @@ const COLOR_PROPERTY_KEY = 'colorProperty';
 /** The Color options, the same in every view. */
 function colorOptions(): BasesAllOptions[] {
 	return [
-		{ type: 'dropdown', key: COLOR_BY_KEY, displayName: 'Color', default: 'none', options: Object.fromEntries(COLOR_BY.map((c) => [c, COLOR_BY_LABELS[c]])) },
-		{ type: 'property', key: COLOR_PROPERTY_KEY, displayName: 'Color property', placeholder: 'Used when Color is Note property' },
+		{ type: 'dropdown', key: COLOR_BY_KEY, displayName: t('option.color'), default: 'none', options: Object.fromEntries(COLOR_BY.map((c) => [c, COLOR_BY_LABELS[c]])) },
+		{ type: 'property', key: COLOR_PROPERTY_KEY, displayName: t('option.colorProperty'), placeholder: t('option.colorPropertyHint') },
 	];
 }
 
 /** Registers the list and board views; false if Bases is not available. */
 export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: TaskWriter): boolean {
 	const list = plugin.registerBasesView(VIEW_TYPE, {
-		name: 'Tasklines',
+		name: t('viewName.list'),
 		icon: 'lucide-list-checks',
 		factory: (controller, containerEl) => new TasklinesView(controller, containerEl, index, writer),
 		options: () => viewOptions(),
 	});
 	if (!list) return false;
 	plugin.registerBasesView(BOARD_VIEW_TYPE, {
-		name: 'Task board',
+		name: t('viewName.board'),
 		icon: 'lucide-kanban',
 		factory: (controller, containerEl) => new TaskBoardView(controller, containerEl, index, writer),
 		options: () => boardOptions(),
@@ -81,13 +82,13 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 	// The timeline changes dates by dragging a bar or its ends, or from a row's ⋯ menu; its rows offer
 	// the same Edit text (⋯ menu, F2), New task and select mode as the other views.
 	plugin.registerBasesView(TIMELINE_VIEW_TYPE, {
-		name: 'Task timeline',
+		name: t('viewName.timeline'),
 		icon: 'lucide-gantt-chart',
 		factory: (controller, containerEl) => new TaskTimelineView(controller, containerEl, index, writer),
 		options: () => timelineOptions(),
 	});
 	plugin.registerBasesView(CALENDAR_VIEW_TYPE, {
-		name: 'Task calendar',
+		name: t('viewName.calendar'),
 		icon: 'lucide-calendar-days',
 		factory: (controller, containerEl) => new TaskCalendarView(controller, containerEl, index, writer),
 		options: () => calendarOptions(),
@@ -118,29 +119,29 @@ export async function reopenBasesShowingErrors(plugin: Plugin): Promise<void> {
 
 function timelineOptions(): BasesAllOptions[] {
 	return [
-		{ type: 'toggle', key: 'showToolbar', displayName: 'Show task toolbar', default: true },
-		{ type: 'dropdown', key: TIMELINE_ZOOM_KEY, displayName: 'Zoom', default: 'week', options: Object.fromEntries(TIMELINE_ZOOMS.map((z) => [z, TIMELINE_ZOOM_LABELS[z]])) },
+		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
+		{ type: 'dropdown', key: TIMELINE_ZOOM_KEY, displayName: t('option.zoom'), default: 'week', options: Object.fromEntries(TIMELINE_ZOOMS.map((z) => [z, TIMELINE_ZOOM_LABELS[z]])) },
 		...colorOptions(),
 	];
 }
 
 function calendarOptions(): BasesAllOptions[] {
 	return [
-		{ type: 'toggle', key: 'showToolbar', displayName: 'Show task toolbar', default: true },
-		{ type: 'dropdown', key: CALENDAR_FIELD_KEY, displayName: 'Date', default: 'due', options: Object.fromEntries(CALENDAR_FIELDS.map((f) => [f, CALENDAR_FIELD_LABELS[f]])) },
+		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
+		{ type: 'dropdown', key: CALENDAR_FIELD_KEY, displayName: t('option.date'), default: 'due', options: Object.fromEntries(CALENDAR_FIELDS.map((f) => [f, CALENDAR_FIELD_LABELS[f]])) },
 		// Automatic by default, so one .base file gives phones the agenda and other devices the month.
-		{ type: 'dropdown', key: CALENDAR_LAYOUT_KEY, displayName: 'Layout', default: 'auto', options: Object.fromEntries(CALENDAR_LAYOUT_CHOICES.map((l) => [l, CALENDAR_LAYOUT_LABELS[l]])) },
+		{ type: 'dropdown', key: CALENDAR_LAYOUT_KEY, displayName: t('option.layout'), default: 'auto', options: Object.fromEntries(CALENDAR_LAYOUT_CHOICES.map((l) => [l, CALENDAR_LAYOUT_LABELS[l]])) },
 		...colorOptions(),
 	];
 }
 
 function boardOptions(): BasesAllOptions[] {
 	return [
-		{ type: 'toggle', key: 'showToolbar', displayName: 'Show task toolbar', default: true },
+		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
 		{
 			type: 'dropdown',
 			key: BOARD_FIELD_KEY,
-			displayName: 'Columns',
+			displayName: t('option.columns'),
 			default: 'status',
 			options: Object.fromEntries(BOARD_FIELDS.map((f) => [f, BOARD_FIELD_LABELS[f]])),
 		},
@@ -150,10 +151,10 @@ function boardOptions(): BasesAllOptions[] {
 
 function viewOptions(): BasesAllOptions[] {
 	return [
-		{ type: 'toggle', key: 'showToolbar', displayName: 'Show task toolbar', default: true },
+		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
 		{
 			type: 'group',
-			displayName: 'Task columns',
+			displayName: t('option.taskColumns'),
 			items: TASK_COLUMNS.map((c) => ({
 				type: 'toggle' as const,
 				key: columnOptionKey(c.key),
@@ -228,7 +229,7 @@ abstract class TaskViewBase extends BasesView {
 		});
 		this.statsEl = this.rootEl.createDiv({ cls: 'tasklines-stats' });
 		this.selectionBar = new SelectionBar(this.rootEl, this.statsEl, {
-			run: (action, verb) => void this.runBulk(action, verb),
+			run: (action) => void this.runBulk(action),
 			selectAll: () => this.selectAll(),
 			clear: () => {
 				this.selected.clear();
@@ -469,7 +470,7 @@ abstract class TaskViewBase extends BasesView {
 			dateField: this.bulkDateField(),
 			busy: this.batch ? { done: this.batch.done, total: this.batch.total } : null,
 			// Gone once undone, by the bar, its notice or the Undo last change command.
-			undoLabel: this.lastUndo && this.writer.history.has(this.lastUndo) ? `${this.lastUndo.steps.length} ${this.lastUndo.steps.length === 1 ? 'task' : 'tasks'}` : null,
+			undoLabel: this.lastUndo && this.writer.history.has(this.lastUndo) ? tn('task', this.lastUndo.steps.length) : null,
 			compact: Platform.isPhone,
 		});
 	}
@@ -508,25 +509,26 @@ abstract class TaskViewBase extends BasesView {
 			if (!(file instanceof TFile)) return t.path;
 			return this.app.fileManager.generateMarkdownLink(file, '', t.blockId ? `#^${t.blockId}` : undefined);
 		});
-		const n = `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`;
+		const n = tasks.length;
 		try {
 			await navigator.clipboard.writeText(text);
-			new Notice(`Tasklines: copied ${n}${mode === 'lines' ? ' as task lines' : ''}.`);
+			new Notice(`Tasklines: ${tn(mode === 'lines' ? 'notice.copiedLines' : 'notice.copied', n)}`);
 		} catch {
-			new Notice('Tasklines: could not copy to the clipboard.');
+			new Notice(`Tasklines: ${t('notice.copyFailed')}`);
 		}
 	}
 
 	/** Run one action on every selected task: planned, confirmed, then written one line at a time. */
-	private async runBulk(choice: BulkAction | { kind: 'pick-date'; field: CalendarField }, verb: string): Promise<void> {
+	private async runBulk(choice: BulkAction | { kind: 'pick-date'; field: CalendarField }): Promise<void> {
 		if (this.batch) return;
 		let action: BulkAction;
 		if (choice.kind === 'pick-date') {
 			const picked = await new Promise<string | undefined>((resolve) => new DatePickModal(this.app, undefined, resolve).open());
 			if (picked === undefined) return;
 			action = { kind: 'set-date', field: choice.field, value: picked };
-			verb = verb.replace(/ on$/, ` to ${picked} on`);
 		} else action = choice;
+		// As picked, for the report: Today stays "today" there.
+		const chosen = action;
 		const ctx = await this.writer.batchContext();
 		// Today and Tomorrow mean the day the batch runs.
 		if (action.kind === 'set-date' && (action.value === 'today' || action.value === 'tomorrow')) {
@@ -543,19 +545,18 @@ abstract class TaskViewBase extends BasesView {
 		}
 		if (!tasks.length) return;
 		const plan = planBulk(tasks, action, ctx.today);
-		const confirmVerb = action.kind === 'complete' ? 'Complete' : action.kind === 'reopen' ? 'Reopen' : 'Change';
-		const desc = describePlan(confirmVerb, plan);
+		const desc = describePlan(action, plan);
 		const outcomes: Array<{ outcome: StepOutcome; reason?: string; toggle?: boolean }> = [];
 		for (const s of plan) {
 			if (s.op.kind === 'skip') outcomes.push({ outcome: 'skipped', reason: s.op.reason });
 			if (s.op.kind === 'refuse') outcomes.push({ outcome: 'refused', reason: s.op.reason });
 		}
 		if (desc.writes === 0) {
-			new Notice(`Tasklines: ${describeSummary(verb, tasks.length, summarizeBatch(outcomes))}`, 8000);
+			new Notice(`Tasklines: ${describeSummary(chosen, tasks.length, summarizeBatch(outcomes))}`, 8000);
 			return;
 		}
 		// Large batches, and any that can't be fully undone, ask first.
-		if ((desc.writes > 20 || desc.toggles > 0) && !(await confirmModal(this.app, desc.text, confirmVerb))) return;
+		if ((desc.writes > 20 || desc.toggles > 0) && !(await confirmModal(this.app, desc.text, confirmVerb(action)))) return;
 
 		const steps = orderForWrite(plan.filter((s) => s.op.kind === 'edit' || s.op.kind === 'toggle'));
 		const batch = { cancel: false, done: 0, total: steps.length };
@@ -568,7 +569,7 @@ abstract class TaskViewBase extends BasesView {
 			for (const step of steps) {
 				const { task, op } = step;
 				if (batch.cancel) {
-					outcomes.push({ outcome: 'skipped', reason: 'cancelled' });
+					outcomes.push({ outcome: 'skipped', reason: t('bulk.skip.cancelled') });
 					continue;
 				}
 				if (op.kind !== 'edit' && op.kind !== 'toggle') continue;
@@ -579,7 +580,7 @@ abstract class TaskViewBase extends BasesView {
 					outcomes.push({ outcome: 'written', toggle: op.kind === 'toggle' });
 					if (op.kind === 'toggle') shiftRecords(records, task.path, task.line, res.lines.length);
 					else if (res.lines[0] !== undefined) records.push({ path: task.path, line: task.line, written: res.lines[0], original: task.raw });
-				} else if (res.status === 'unchanged') outcomes.push({ outcome: 'skipped', reason: 'nothing to change' });
+				} else if (res.status === 'unchanged') outcomes.push({ outcome: 'skipped', reason: t('bulk.skip.nothingToChange') });
 				else if (res.status === 'refused') {
 					touched.add(task.path);
 					outcomes.push({ outcome: 'refused', reason: res.message });
@@ -597,14 +598,14 @@ abstract class TaskViewBase extends BasesView {
 			await this.renderAsync();
 			this.selectionBar.focus();
 		}
-		this.reportBatch(describeSummary(verb, tasks.length, summarizeBatch(outcomes)), records.length > 0);
+		this.reportBatch(describeSummary(chosen, tasks.length, summarizeBatch(outcomes)), records.length > 0);
 	}
 
 	private reportBatch(text: string, undoable: boolean): void {
 		const message = new DocumentFragment();
 		message.createDiv({ text: `Tasklines: ${text}` });
 		if (undoable) {
-			const undo = message.createEl('button', { text: 'Undo', cls: 'tasklines-notice-btn' });
+			const undo = message.createEl('button', { text: t('common.undo'), cls: 'tasklines-notice-btn' });
 			const notice = new Notice(message, 15000);
 			this.undoNotice = notice;
 			undo.addEventListener('click', () => {
@@ -652,7 +653,7 @@ abstract class TaskViewBase extends BasesView {
 			.map((path) => ({ path, label: path.replace(/\.md$/, '') }))
 			.sort((a, b) => a.label.localeCompare(b.label));
 		if (!notes.length) {
-			new Notice('Tasklines: this base has no notes to add a task to.');
+			new Notice(`Tasklines: ${t('notice.noNotes')}`);
 			return;
 		}
 		const fallback = this.notes[0]?.entry.file.path ?? notes[0]?.path ?? '';
@@ -726,7 +727,7 @@ abstract class TaskViewBase extends BasesView {
 	/** Ask for new text for a task, check it against the line, and write it with an Undo. */
 	protected editText(task: IndexedTask): void {
 		void this.writer.tasksGlobalFilter().then((filter) => {
-			new TextEditModal(this.app, task, filter, (value) => void editWithUndo(this.writer, task, { kind: 'text', value }, 'Text changed.')).open();
+			new TextEditModal(this.app, task, filter, (value) => void editWithUndo(this.writer, task, { kind: 'text', value }, t('notice.textChanged'))).open();
 		});
 	}
 
@@ -844,12 +845,12 @@ class TaskBoardView extends TaskViewBase {
 	private async move(task: IndexedTask, move: BoardMove, column: BoardColumn): Promise<boolean> {
 		const target = { path: task.path, line: task.line, raw: task.raw };
 		if (move.kind === 'blocked') {
-			new Notice(`Tasklines: ${move.reason} Nothing was changed.`);
+			new Notice(`Tasklines: ${move.reason} ${t('notice.nothingChanged')}`);
 			return false;
 		}
 		// Completing a recurring task may add its next occurrence, so it is not undoable here.
 		if (move.kind === 'toggle') return this.writer.toggle(target, true);
-		return editWithUndo(this.writer, task, move.edit, `Moved to ${column.label}.`);
+		return editWithUndo(this.writer, task, move.edit, t('notice.movedTo', { place: column.label }));
 	}
 }
 
@@ -859,13 +860,13 @@ async function editWithUndo(writer: TaskWriter, task: IndexedTask, edit: TaskEdi
 	if (entry === null) return false;
 	const message = new DocumentFragment();
 	message.createSpan({ text: `${said} ` });
-	const undo = message.createEl('button', { text: 'Undo', cls: 'tasklines-notice-btn' });
+	const undo = message.createEl('button', { text: t('common.undo'), cls: 'tasklines-notice-btn' });
 	// Long enough to reach Undo on a phone.
 	const notice = new Notice(message, 8000);
 	undo.addEventListener('click', () => {
 		notice.hide();
 		void writer.undo(entry).then((outcome) => {
-			if (!outcome) new Notice('Tasklines: That change was already undone.', 8000);
+			if (!outcome) new Notice(`Tasklines: ${t('notice.alreadyUndone')}`, 8000);
 			else if (outcome.restored < outcome.total) new Notice(`Tasklines: ${describeUndo(outcome)}`, 8000);
 		});
 	});
@@ -923,7 +924,7 @@ class TaskTimelineView extends TaskViewBase {
 			changeDate: (task, edit, said) => editWithUndo(this.writer, task, edit, said),
 			showMenu: (anchor, ev, choices) => showMenu(anchor, ev, choices),
 			pickDate: (current) => new Promise((resolve) => new DatePickModal(this.app, current, resolve).open()),
-			notify: (message) => new Notice(`Tasklines: ${message} Nothing was changed.`, 8000),
+			notify: (message) => new Notice(`Tasklines: ${message} ${t('notice.nothingChanged')}`, 8000),
 		});
 	}
 }
@@ -976,6 +977,8 @@ class TaskCalendarView extends TaskViewBase {
 			field,
 			layout: normalizeCalendarLayout(this.config.get(CALENDAR_LAYOUT_KEY), Platform.isPhone ? 'agenda' : 'month'),
 			weekStart: moment.localeData().firstDayOfWeek(),
+			// Month and day names in the words' language; English keeps the system's date style.
+			locale: currentLanguage() === 'en' ? undefined : moment.locale(),
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
@@ -983,7 +986,7 @@ class TaskCalendarView extends TaskViewBase {
 			editText: (task) => this.editText(task),
 			move: (task, date, label) => {
 				const edit = moveToDate(task, field, date);
-				return edit ? editWithUndo(this.writer, task, edit, `Moved to ${label}.`) : Promise.resolve(false);
+				return edit ? editWithUndo(this.writer, task, edit, t('notice.movedTo', { place: label })) : Promise.resolve(false);
 			},
 			showMenu: (anchor, ev, choices) => showMenu(anchor, ev, choices),
 			pickDate: (current) => new Promise((resolve) => new DatePickModal(this.app, current, resolve).open()),
@@ -1010,20 +1013,20 @@ class TextEditModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.setTitle('Edit task text');
+		this.setTitle(t('modal.editText.title'));
 		const parsed = parseTaskLine(this.task.raw);
-		const input = this.contentEl.createEl('input', { type: 'text', cls: 'tasklines-text-edit', attr: { 'aria-label': 'Task text', enterkeyhint: 'done' } });
+		const input = this.contentEl.createEl('input', { type: 'text', cls: 'tasklines-text-edit', attr: { 'aria-label': t('modal.editText.field'), enterkeyhint: 'done' } });
 		input.value = this.task.text;
 		const error = this.contentEl.createDiv({ cls: 'tasklines-date-error', attr: { role: 'alert' } });
 		// Saving is still allowed: dropping the filter may be what the user wants.
 		const warning = this.contentEl.createDiv({ cls: 'tasklines-text-warning', attr: { role: 'status' } });
-		this.contentEl.createDiv({ cls: 'setting-item-description', text: 'Dates, priority and other fields stay as they are.' });
+		this.contentEl.createDiv({ cls: 'setting-item-description', text: t('modal.editText.hint') });
 		const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
-		const save = buttons.createEl('button', { text: 'Save', cls: 'mod-cta' });
-		const cancel = buttons.createEl('button', { text: 'Cancel' });
-		const problem = () => (parsed ? textEditProblem(this.task.raw, parsed, input.value) : 'That line is no longer a task.');
+		const save = buttons.createEl('button', { text: t('common.save'), cls: 'mod-cta' });
+		const cancel = buttons.createEl('button', { text: t('common.cancel') });
+		const problem = () => (parsed ? textEditProblem(this.task.raw, parsed, input.value) : t('modal.editText.notATask'));
 		// A line the text can't be edited on says so straight away, with nothing to type.
-		const blocked = parsed ? textEditProblem(this.task.raw, parsed, this.task.text || 'x') : 'That line is no longer a task.';
+		const blocked = parsed ? textEditProblem(this.task.raw, parsed, this.task.text || 'x') : t('modal.editText.notATask');
 		const check = () => {
 			const why = blocked ?? problem();
 			save.disabled = why !== null;
@@ -1071,21 +1074,21 @@ class DatePickModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.setTitle('Pick a date');
-		const input = this.contentEl.createEl('input', { type: 'date', cls: 'tasklines-date-pick', attr: { 'aria-label': 'Date', min: '1000-01-01', max: '9999-12-31' } });
+		this.setTitle(t('modal.pickDate.title'));
+		const input = this.contentEl.createEl('input', { type: 'date', cls: 'tasklines-date-pick', attr: { 'aria-label': t('modal.pickDate.field'), min: '1000-01-01', max: '9999-12-31' } });
 		input.value = this.value ?? '';
 		const error = this.contentEl.createDiv({ cls: 'tasklines-date-error', attr: { role: 'alert' } });
 		const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
-		const save = buttons.createEl('button', { text: 'Save', cls: 'mod-cta' });
-		const cancel = buttons.createEl('button', { text: 'Cancel' });
+		const save = buttons.createEl('button', { text: t('common.save'), cls: 'mod-cta' });
+		const cancel = buttons.createEl('button', { text: t('common.cancel') });
 		const valid = () => isRealDate(input.value);
 		const check = () => {
 			save.disabled = !valid();
-			error.setText(input.value && !valid() ? 'Enter a complete date.' : '');
+			error.setText(input.value && !valid() ? t('modal.pickDate.incomplete') : '');
 		};
 		const commit = () => {
 			if (!valid()) {
-				error.setText('Enter a complete date.');
+				error.setText(t('modal.pickDate.incomplete'));
 				return;
 			}
 			this.result = input.value;
@@ -1156,11 +1159,11 @@ function confirmModal(app: Plugin['app'], text: string, verb: string): Promise<b
 		let answered = false;
 		const modal = new (class extends Modal {
 			onOpen(): void {
-				this.setTitle('Change several tasks');
+				this.setTitle(t('modal.confirmBulk.title'));
 				this.contentEl.createEl('p', { text });
 				const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
 				const go = buttons.createEl('button', { text: verb, cls: 'mod-cta' });
-				const cancel = buttons.createEl('button', { text: 'Cancel' });
+				const cancel = buttons.createEl('button', { text: t('common.cancel') });
 				go.addEventListener('click', () => {
 					answered = true;
 					this.close();
