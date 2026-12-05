@@ -1,4 +1,4 @@
-import { Notice, Plugin, TAbstractFile } from 'obsidian';
+import { getLanguage, Notice, Plugin, TAbstractFile } from 'obsidian';
 import { registerTasklinesView, reopenBasesShowingErrors } from './bases-adapter.ts';
 import { TaskIndex } from './indexer.ts';
 import { registerDebugCommand } from './debug-command.ts';
@@ -7,12 +7,15 @@ import { registerMigrateCommand } from './migrate-command.ts';
 import { applyStatusSetting, DEFAULT_SETTINGS, excludedFolders, TasklinesSettingTab, type TasklinesSettings } from './settings.ts';
 import { describeUndo } from './undo-history.ts';
 import { TaskWriter } from './writer.ts';
+import { setLanguage, t } from './i18n.ts';
 
 export default class TasklinesPlugin extends Plugin {
 	private index!: TaskIndex;
 	private taskSettings: TasklinesSettings = { ...DEFAULT_SETTINGS };
 
 	async onload(): Promise<void> {
+		// Before anything shows words: view names, commands and settings are read in this language.
+		setLanguage(getLanguage());
 		const saved = (await this.loadData()) as Partial<TasklinesSettings> | null;
 		Object.assign(this.taskSettings, saved ?? {});
 		applyStatusSetting(this.taskSettings);
@@ -44,7 +47,7 @@ export default class TasklinesPlugin extends Plugin {
 		// after a few seconds, which keyboard and screen-reader users can't always reach in time.
 		this.addCommand({
 			id: 'undo-last-change',
-			name: 'Undo last change',
+			name: t('command.undo'),
 			callback: () => {
 				void writer.undo().then((outcome) => new Notice(`Tasklines: ${describeUndo(outcome)}`, 8000));
 			},
@@ -55,7 +58,7 @@ export default class TasklinesPlugin extends Plugin {
 		registerDebugCommand(this, this.taskSettings);
 
 		if (!registerTasklinesView(this, this.index, writer)) {
-			new Notice('Tasklines needs the Bases core plugin, which is off in this vault.');
+			new Notice(t('notice.needsBases'));
 		} else if (this.app.workspace.layoutReady) {
 			// Turned on after startup: bases already open may show "Unknown view type".
 			// Redraw them once onload has returned and the views are in place.

@@ -10,6 +10,7 @@ import type { TasklinesSettings } from './settings.ts';
 import { afterWrite, editLabel, recordAdd, recordEdit, recordToggle, undoFrom, UndoHistory, type UndoEntry, type UndoOutcome, type UndoStep } from './undo-history.ts';
 import { localDate } from './view.ts';
 import { editInContent, insertTaskInContent, replaceLineInContent, type NewTask, type ToggleOptions } from './writeback.ts';
+import { t } from './i18n.ts';
 
 export type { TaskTarget, WriteResult } from './checked-write.ts';
 
@@ -143,7 +144,7 @@ export class TaskWriter {
 	async add(path: string, task: NewTask): Promise<boolean> {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) {
-			new Notice('Tasklines: that note no longer exists.');
+			new Notice(`Tasklines: ${t('notice.noteGone')}`);
 			return false;
 		}
 		const tasks = (await this.index.tasksFor([file])).get(path) ?? [];
@@ -176,16 +177,16 @@ export class TaskWriter {
 		afterWrite(this.history, target, result);
 		if (quiet) return result;
 		if (result.status === 'refused' && file) this.refuse(file, result.message, target.line);
-		else if (result.status === 'missing' || result.status === 'error') new Notice(`Tasklines: ${result.message} Nothing was changed.`);
+		else if (result.status === 'missing' || result.status === 'error') new Notice(`Tasklines: ${result.message} ${t('notice.nothingChanged')}`);
 		return result;
 	}
 
 	private refuse(file: TFile, text: string, line: number): false {
 		const message = new DocumentFragment();
-		message.createDiv({ text: `Tasklines: ${text} Nothing was changed.` });
+		message.createDiv({ text: `Tasklines: ${text} ${t('notice.nothingChanged')}` });
 		// Offer the editor, where the Tasks plugin's own handling runs, one click away.
 		if (line >= 0) {
-			const open = message.createEl('button', { text: 'Open at line', cls: 'mod-cta tasklines-notice-btn' });
+			const open = message.createEl('button', { text: t('notice.openAtLine'), cls: 'mod-cta tasklines-notice-btn' });
 			open.addEventListener('click', () => {
 				void this.app.workspace.getLeaf(false).openFile(file, { eState: { line } });
 			});

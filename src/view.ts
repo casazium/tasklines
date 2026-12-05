@@ -5,8 +5,9 @@ import type { BasesPropertyId, TFile, Value } from 'obsidian';
 import type { ColumnContext, TaskColumn } from './columns.ts';
 import type { TaskEdit } from './edit.ts';
 import type { IndexStats } from './indexer.ts';
-import { statusDefs, statusKind, statusName } from './parser.ts';
-import { formatSummary, PRIORITY_ORDER, summarize, type QueryRow, type RowGroup } from './query.ts';
+import { shownStatusName, statusDefs, statusKind, statusName } from './parser.ts';
+import { t } from './i18n.ts';
+import { formatSummary, PRIORITY_LABELS, PRIORITY_ORDER, summarize, type QueryRow, type RowGroup } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import type { VirtualList } from './virtual-list.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
@@ -88,7 +89,7 @@ export function isEditTextKey(ev: EditKeyPress): boolean {
 export function drawWaiting(parent: HTMLElement, label: string | null | undefined): void {
 	if (!label) return;
 	const words = label.charAt(0).toUpperCase() + label.slice(1);
-	parent.createSpan({ cls: 'tasklines-waiting', text: 'Waiting', attr: { title: words, 'aria-label': words } });
+	parent.createSpan({ cls: 'tasklines-waiting', text: t('task.waiting'), attr: { title: words, 'aria-label': words } });
 }
 
 /** A group heading; a subgroup is a second-level heading inside `parent`. */
@@ -104,8 +105,9 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 	statsEl.createSpan({ cls: 'tasklines-summary', text: formatSummary(summarize([...new Set(shownRows)], today)) });
 	statsEl.createSpan({
 		text:
-			`${hidden > 0 ? ` · ${hidden} filtered out` : ''} · ${input.notes.total} notes ` +
-			`(${input.notes.total - input.notes.withTasks} without tasks; ${s.filesRead} read, ${s.cacheHits} cached) · ${s.ms.toFixed(0)}\u00a0ms`,
+			`${hidden > 0 ? ` · ${t('stats.filteredOut', { n: hidden })}` : ''} · ` +
+			t('stats.notesIndexed', { notes: input.notes.total, without: input.notes.total - input.notes.withTasks, read: s.filesRead, cached: s.cacheHits }) +
+			` · ${s.ms.toFixed(0)}\u00a0ms`,
 	});
 
 	const items: Item[] = [];
@@ -134,13 +136,13 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 	if (items.length === 0) {
 		list.header.createDiv({
 			cls: 'tasklines-empty',
-			text: input.total === 0 ? 'No checkbox tasks in the notes this base selects.' : 'No tasks match the current filters.',
+			text: input.total === 0 ? t('empty.noTasks') : t('empty.noMatch'),
 		});
 		list.setItems(0, () => {});
 		return;
 	}
 	const head = list.header.createDiv({ cls: 'tasklines-grid tasklines-head', attr: { role: 'row', 'aria-rowindex': '1' } });
-	head.createDiv({ text: 'Task', attr: { role: 'columnheader' } });
+	head.createDiv({ text: t('column.task'), attr: { role: 'columnheader' } });
 	for (const c of input.taskColumns) head.createDiv({ text: c.label, attr: { role: 'columnheader' } });
 	for (const name of input.columnNames) head.createDiv({ text: name, attr: { role: 'columnheader' } });
 
@@ -152,13 +154,13 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 			el.addClass('tasklines-group');
 			el.toggleClass('tasklines-subgroup', sub);
 			el.setAttr('role', 'row');
-			const label = item.label || '(none)';
+			const label = item.label || t('common.none');
 			const head = el.createSpan({ cls: 'tasklines-group-label', text: label, attr: { role: 'rowheader' } });
 			// Screen readers hear which group a subgroup belongs to; sighted users see the indent.
-			if (sub) head.createSpan({ cls: 'tasklines-sr-only', text: `, in ${item.parent || '(none)'}` });
+			if (sub) head.createSpan({ cls: 'tasklines-sr-only', text: t('group.inParentSr', { parent: item.parent || t('common.none') }) });
 			el.createSpan({ cls: 'tasklines-group-summary', text: item.summary, attr: { role: 'cell' } });
 			if (input.selection?.active) {
-				if (sub) drawGroupSelect(el, item.rows.map((r) => r.task), input.selection, `${label} in ${item.parent || '(none)'}`, `${item.parent}\n${item.label}`);
+				if (sub) drawGroupSelect(el, item.rows.map((r) => r.task), input.selection, t('group.inParent', { group: label, parent: item.parent || t('common.none') }), `${item.parent}\n${item.label}`);
 				else drawGroupSelect(el, item.rows.map((r) => r.task), input.selection, item.label);
 			}
 			return;
@@ -179,18 +181,18 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 	const selecting = input.selection?.active === true;
 	if (selecting && input.selection) {
 		drawSelectBox(textCell, el, task, input.selection);
-		if (task.recurrence) textCell.createSpan({ cls: 'tasklines-recurs', text: '🔁', attr: { role: 'img', title: `Repeats ${task.recurrence}`, 'aria-label': `Repeats ${task.recurrence}` } });
+		if (task.recurrence) textCell.createSpan({ cls: 'tasklines-recurs', text: '🔁', attr: { role: 'img', title: t('task.repeats', { rule: task.recurrence }), 'aria-label': t('task.repeats', { rule: task.recurrence }) } });
 		drawWaiting(textCell, input.waiting?.(task));
 	} else {
 		const box = textCell.createEl('input', {
 			type: 'checkbox',
 			cls: 'task-list-item-checkbox tasklines-checkbox',
-			attr: { 'aria-label': kind === 'done' || kind === 'cancelled' ? `Reopen: ${task.text}` : `Complete: ${task.text}`, 'data-task': task.status, 'data-focus-key': 'check' },
+			attr: { 'aria-label': kind === 'done' || kind === 'cancelled' ? t('task.reopen', { task: task.text }) : t('task.complete', { task: task.text }), 'data-task': task.status, 'data-focus-key': 'check' },
 		});
 		const open = kind !== 'done' && kind !== 'cancelled';
 		if (task.recurrence && open && !input.tasksPluginAvailable) {
 			box.addClass('tasklines-needs-tasks');
-			box.setAttr('title', 'Completing a recurring task needs the Tasks plugin (7.2.0 or later). Open the note to complete it there.');
+			box.setAttr('title', t('task.needsTasksPlugin'));
 		}
 		box.checked = kind !== 'todo';
 		box.indeterminate = kind === 'in-progress';
@@ -201,11 +203,11 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 			box.setAttr('aria-disabled', 'true');
 			void input.toggleTask(task).finally(() => box.removeAttribute('aria-disabled'));
 		});
-		const link = textCell.createEl('a', { text: task.text || '(empty)', href: '#', cls: 'tasklines-open', attr: { title: task.text } });
-		link.setAttr('aria-label', `${task.text} — open ${task.path} at line ${task.line + 1}`);
+		const link = textCell.createEl('a', { text: task.text || t('common.empty'), href: '#', cls: 'tasklines-open', attr: { title: task.text } });
+		link.setAttr('aria-label', t('task.openAt', { task: task.text, path: task.path, line: task.line + 1 }));
 		link.dataset.focusKey = 'open';
 		if (task.recurrence) {
-			textCell.createSpan({ cls: 'tasklines-recurs', text: '🔁', attr: { role: 'img', title: `Repeats ${task.recurrence}`, 'aria-label': `Repeats ${task.recurrence}` } });
+			textCell.createSpan({ cls: 'tasklines-recurs', text: '🔁', attr: { role: 'img', title: t('task.repeats', { rule: task.recurrence }), 'aria-label': t('task.repeats', { rule: task.recurrence }) } });
 		}
 		drawWaiting(textCell, input.waiting?.(task));
 		link.addEventListener('click', (ev) => {
@@ -215,7 +217,7 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 		const editBtn = textCell.createEl('button', {
 			cls: 'clickable-icon tasklines-edit-text',
 			text: '✎',
-			attr: { 'aria-label': `Edit text: ${task.text}`, title: 'Edit text', 'aria-keyshortcuts': 'F2', 'data-focus-key': 'edit-text' },
+			attr: { 'aria-label': t('task.editTextLabel', { task: task.text }), title: t('task.editText'), 'aria-keyshortcuts': 'F2', 'data-focus-key': 'edit-text' },
 		});
 		editBtn.addEventListener('click', (ev) => {
 			ev.preventDefault();
@@ -237,7 +239,7 @@ function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['tas
 	cell.addClass('tasklines-editable');
 	cell.setAttr('tabindex', '0');
 	cell.dataset.focusKey = `col-${column.key}`;
-	cell.setAttr('aria-label', `Edit ${column.label.toLowerCase()}: ${column.value(task, input.context) || 'empty'}`);
+	cell.setAttr('aria-label', t('cell.edit', { column: column.label, value: column.value(task, input.context) || t('cell.empty') }));
 	const open = () => {
 		if (cell.querySelector('input, select')) return;
 		const shown = cell.getText();
@@ -247,21 +249,21 @@ function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['tas
 		let toEdit: () => TaskEdit | null;
 		if (column.editor === 'date') {
 			const field = column.key as 'due' | 'scheduled' | 'start';
-			const inputEl = cell.createEl('input', { type: 'date', cls: 'tasklines-cell-input', attr: { 'aria-label': `${column.label} for ${task.text}` } });
+			const inputEl = cell.createEl('input', { type: 'date', cls: 'tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }) } });
 			inputEl.value = task[field] ?? '';
 			control = inputEl;
 			toEdit = () => (inputEl.value === (task[field] ?? '') ? null : { kind: 'date', field, value: inputEl.value || null });
 		} else if (column.editor === 'priority') {
-			const sel = cell.createEl('select', { cls: 'dropdown tasklines-cell-input', attr: { 'aria-label': `${column.label} for ${task.text}` } });
-			for (const p of PRIORITY_ORDER) sel.createEl('option', { value: p, text: p === 'none' ? '(none)' : p });
+			const sel = cell.createEl('select', { cls: 'dropdown tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }) } });
+			for (const p of PRIORITY_ORDER) sel.createEl('option', { value: p, text: PRIORITY_LABELS[p] });
 			sel.value = task.priority;
 			control = sel;
 			toEdit = () => (sel.value === task.priority ? null : { kind: 'priority', value: sel.value as typeof task.priority });
 		} else {
-			const sel = cell.createEl('select', { cls: 'dropdown tasklines-cell-input', attr: { 'aria-label': `${column.label} for ${task.text}` } });
+			const sel = cell.createEl('select', { cls: 'dropdown tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }) } });
 			const defs = statusDefs();
 			if (!defs.some((d) => d.char === task.status)) sel.createEl('option', { value: task.status, text: statusName(task.status) });
-			for (const d of defs) sel.createEl('option', { value: d.char, text: `[${d.char}] ${d.name}` });
+			for (const d of defs) sel.createEl('option', { value: d.char, text: `[${d.char}] ${shownStatusName(d.name)}` });
 			sel.value = task.status;
 			control = sel;
 			toEdit = () => (sel.value === task.status ? null : { kind: 'status', value: sel.value });

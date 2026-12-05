@@ -2,6 +2,7 @@
 // existing metadata style (Tasks emoji or Dataview fields) and changes nothing else.
 
 import { maskInline, parseTaskLine, statusKind, type ParsedTask, type Priority } from './parser.ts';
+import { t } from './i18n.ts';
 
 export type FieldFormat = 'tasks-emoji' | 'dataview';
 export type DateField = 'due' | 'scheduled' | 'start';
@@ -269,28 +270,28 @@ export function textEditWarning(line: string, task: ParsedTask, value: string, g
 	} catch {
 		return null;
 	}
-	return out.includes(globalFilter) ? null : `Without ${globalFilter}, the Tasks plugin will no longer treat this line as a task, so it will leave Tasks' queries.`;
+	return out.includes(globalFilter) ? null : t('textEdit.loseGlobalFilter', { filter: globalFilter });
 }
 
 /** Replace the description, keeping every field, tag position outside it, and byte around it. */
 function setText(line: string, task: ParsedTask, value: string): string {
-	if (/[\r\n]/.test(value)) throw new Error('The text must be one line.');
+	if (/[\r\n]/.test(value)) throw new Error(t('textEdit.oneLine'));
 	const text = value.trim();
-	if (!text) throw new Error('The text can’t be empty.');
+	if (!text) throw new Error(t('textEdit.empty'));
 	const span = textSpan(line, task);
-	if (!span) throw new Error('This task’s text is split up by its fields, so it can only be edited in the note.');
+	if (!span) throw new Error(t('textEdit.split'));
 	// With tags after the fields, the new text must still end with them; only what comes before changes.
 	let head = text;
 	if (span.tail) {
 		const ending = new RegExp(`(?:^|[ \\t]+)${span.tail.split(' ').map(escapeRe).join('[ \\t]+')}$`, 'u').exec(text);
-		if (!ending) throw new Error(`The tags after this task’s fields (${span.tail}) can only be changed in the note, so keep them at the end of the text.`);
+		if (!ending) throw new Error(t('textEdit.keepTags', { tags: span.tail }));
 		head = text.slice(0, ending.index).trimEnd();
-		if (!head) throw new Error(`Keep some text before ${span.tail}.`);
+		if (!head) throw new Error(t('textEdit.keepText', { tags: span.tail }));
 	}
 	const out = splice(line, span, head);
 	const after = parseTaskLine(out);
 	if (!after || after.indent !== task.indent || after.marker !== task.marker || metadataOf(after) !== metadataOf(task) || sameText(after.text) !== sameText(text)) {
-		throw new Error('Part of that text would be read as a task field (a date, priority, repeat rule, inline field or block id). Change fields with their own columns, or edit the note.');
+		throw new Error(t('textEdit.readAsField'));
 	}
 	return out;
 }

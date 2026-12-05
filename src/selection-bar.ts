@@ -3,12 +3,13 @@
 
 import type { BulkAction, CopyMode } from './bulk.ts';
 import type { CalendarField } from './calendar.ts';
-import { statusDefs, type Priority } from './parser.ts';
-import { PRIORITY_ORDER } from './query.ts';
+import { t, tn, type MessageKey } from './i18n.ts';
+import { shownStatusName, statusDefs, type Priority } from './parser.ts';
+import { PRIORITY_LABELS, PRIORITY_ORDER } from './query.ts';
 
 export interface SelectionBarHandlers {
 	/** Run an action on the selected tasks. `pick-date` asks for a date first. */
-	run: (action: BulkAction | { kind: 'pick-date'; field: CalendarField }, verb: string) => void;
+	run: (action: BulkAction | { kind: 'pick-date'; field: CalendarField }) => void;
 	selectAll: () => void;
 	clear: () => void;
 	undo: () => void;
@@ -32,8 +33,8 @@ export interface SelectionBarState {
 	compact: boolean;
 }
 
-const DATE_LABEL = { due: 'Due', scheduled: 'Scheduled', start: 'Start' } as const;
-const cap = (s: string) => (s[0]?.toUpperCase() ?? '') + s.slice(1);
+const DATE_GROUP: Record<CalendarField, MessageKey> = { due: 'date.due', scheduled: 'date.scheduled', start: 'date.start' };
+const DATE_REMOVE: Record<CalendarField, MessageKey> = { due: 'bulkBar.removeDue', scheduled: 'bulkBar.removeScheduled', start: 'bulkBar.removeStart' };
 
 type MenuItem = [value: string, text: string] | { group: string; items: Array<[value: string, text: string]> };
 
@@ -44,14 +45,14 @@ export class SelectionBar {
 
 	constructor(parent: HTMLElement, before: HTMLElement, handlers: SelectionBarHandlers) {
 		this.handlers = handlers;
-		this.el = parent.createDiv({ cls: 'tasklines-selection-bar', attr: { role: 'toolbar', 'aria-label': 'Bulk actions' } });
+		this.el = parent.createDiv({ cls: 'tasklines-selection-bar', attr: { role: 'toolbar', 'aria-label': t('bulkBar.label') } });
 		parent.insertBefore(this.el, before);
 		this.el.hide();
 	}
 
 	/** Just the count, without rebuilding (ticking a task in select mode). */
 	setCount(selected: number): void {
-		this.count?.setText(`${selected} selected`);
+		this.count?.setText(t('bulkBar.selected', { n: selected }));
 		this.el.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-needs-selection]').forEach((c) => (c.disabled = selected === 0));
 	}
 
@@ -116,46 +117,46 @@ export class SelectionBar {
 		// What is selected.
 		const which = row.createDiv({ cls: 'tasklines-selection-group' });
 		this.count = which.createSpan({ cls: 'tasklines-selection-count', attr: { 'aria-live': 'polite' } });
-		this.count.setText(state.busy ? `Working… ${state.busy.done} of ${state.busy.total}` : `${state.selected} selected`);
-		button(which, `Select all ${state.shown}`, 'select-all', () => h.selectAll(), { label: `Select all ${state.shown} shown tasks` });
-		if (!state.compact) button(which, 'Clear', 'clear', () => h.clear(), { needsSelection: true, label: 'Clear the selection' });
+		this.count.setText(state.busy ? t('bulkBar.working', { done: state.busy.done, total: state.busy.total }) : t('bulkBar.selected', { n: state.selected }));
+		button(which, t('bulkBar.selectAll', { n: state.shown }), 'select-all', () => h.selectAll(), { label: tn('bulkBar.selectAllLabel', state.shown) });
+		if (!state.compact) button(which, t('bulkBar.clear'), 'clear', () => h.clear(), { needsSelection: true, label: t('bulkBar.clearLabel') });
 
 		// What to do with it.
 		const actions = row.createDiv({ cls: 'tasklines-selection-actions' });
-		button(actions, 'Complete', 'complete', () => h.run({ kind: 'complete' }, 'Completed'), { needsSelection: true, cls: 'tasklines-btn mod-cta' });
-		const statuses: Array<[string, string]> = statusDefs().map((d) => [d.char, `[${d.char}] ${d.name}`]);
-		const priorities: Array<[string, string]> = PRIORITY_ORDER.map((p): [string, string] => [p, p === 'none' ? 'No priority' : cap(p)]);
+		button(actions, t('bulkBar.complete'), 'complete', () => h.run({ kind: 'complete' }), { needsSelection: true, cls: 'tasklines-btn mod-cta' });
+		const statuses: Array<[string, string]> = statusDefs().map((d) => [d.char, `[${d.char}] ${shownStatusName(d.name)}`]);
+		const priorities: Array<[string, string]> = PRIORITY_ORDER.map((p): [string, string] => [p, PRIORITY_LABELS[p]]);
 		const copies: Array<[string, string]> = [
-			['links', 'List with links'],
-			['lines', 'Task lines (as written)'],
+			['links', t('bulkBar.copyLinks')],
+			['lines', t('bulkBar.copyLines')],
 		];
-		const runStatus = (char: string, text: string) => h.run({ kind: 'status', char }, `Set status ${text} on`);
-		const runPriority = (p: string, text: string) => h.run({ kind: 'priority', value: p as Priority }, `Set priority ${text} on`);
+		const runStatus = (char: string) => h.run({ kind: 'status', char });
+		const runPriority = (p: string) => h.run({ kind: 'priority', value: p as Priority });
 		if (!state.compact) {
-			button(actions, 'Reopen', 'reopen', () => h.run({ kind: 'reopen' }, 'Reopened'), { needsSelection: true });
-			menu(actions, 'Status', statuses, runStatus);
-			menu(actions, 'Priority', priorities, runPriority);
+			button(actions, t('bulkBar.reopen'), 'reopen', () => h.run({ kind: 'reopen' }), { needsSelection: true });
+			menu(actions, t('bulkBar.status'), statuses, runStatus);
+			menu(actions, t('bulkBar.priority'), priorities, runPriority);
 		}
 		this.dateMenu(actions, state, menu);
-		if (!state.compact) menu(actions, 'Copy', copies, (mode) => h.copy(mode as CopyMode));
+		if (!state.compact) menu(actions, t('bulkBar.copy'), copies, (mode) => h.copy(mode as CopyMode));
 		else {
-			const prefix = (p: string, list: Array<[string, string]>): Array<[string, string]> => list.map(([v, t]) => [`${p}:${v}`, t]);
+			const prefix = (p: string, list: Array<[string, string]>): Array<[string, string]> => list.map(([v, text]) => [`${p}:${v}`, text]);
 			menu(
 				actions,
-				'More',
+				t('bulkBar.more'),
 				[
-					['reopen', 'Reopen'],
-					{ group: 'Status', items: prefix('status', statuses) },
-					{ group: 'Priority', items: prefix('priority', priorities) },
-					{ group: 'Copy', items: prefix('copy', copies) },
-					['clear', 'Clear the selection'],
+					['reopen', t('bulkBar.reopen')],
+					{ group: t('bulkBar.status'), items: prefix('status', statuses) },
+					{ group: t('bulkBar.priority'), items: prefix('priority', priorities) },
+					{ group: t('bulkBar.copy'), items: prefix('copy', copies) },
+					['clear', t('bulkBar.clearLabel')],
 				],
-				(value, text) => {
+				(value) => {
 					const i = value.indexOf(':');
 					const [kind, rest] = i < 0 ? [value, ''] : [value.slice(0, i), value.slice(i + 1)];
-					if (kind === 'reopen') h.run({ kind: 'reopen' }, 'Reopened');
-					else if (kind === 'status') runStatus(rest, text);
-					else if (kind === 'priority') runPriority(rest, text);
+					if (kind === 'reopen') h.run({ kind: 'reopen' });
+					else if (kind === 'status') runStatus(rest);
+					else if (kind === 'priority') runPriority(rest);
 					else if (kind === 'copy') h.copy(rest as CopyMode);
 					else if (kind === 'clear') h.clear();
 				},
@@ -164,9 +165,9 @@ export class SelectionBar {
 
 		// Undo stays in place (off when there's nothing to undo), so the bar never changes shape.
 		const end = row.createDiv({ cls: 'tasklines-selection-end' });
-		button(end, 'Undo', 'undo', () => h.undo(), { off: state.undoLabel === null, label: state.undoLabel ? `Undo the last change (${state.undoLabel})` : 'Nothing to undo' });
-		if (busy) button(end, 'Cancel', 'end', () => h.cancel(), { cls: 'tasklines-btn tasklines-selection-done' }).disabled = false;
-		else button(end, 'Done', 'end', () => h.exit(), { cls: 'tasklines-btn tasklines-selection-done', label: 'Done: leave select mode' });
+		button(end, t('bulkBar.undo'), 'undo', () => h.undo(), { off: state.undoLabel === null, label: state.undoLabel ? t('bulkBar.undoLabel', { what: state.undoLabel }) : t('bulkBar.nothingToUndo') });
+		if (busy) button(end, t('common.cancel'), 'end', () => h.cancel(), { cls: 'tasklines-btn tasklines-selection-done' }).disabled = false;
+		else button(end, t('bulkBar.done'), 'end', () => h.exit(), { cls: 'tasklines-btn tasklines-selection-done', label: t('bulkBar.doneLabel') });
 	}
 
 	/** One date menu, grouped by date (the view's own first): "Due date → Tomorrow", "Scheduled date → Remove", … */
@@ -179,29 +180,28 @@ export class SelectionBar {
 		const fields = [state.dateField, ...(['due', 'scheduled', 'start'] as const).filter((f) => f !== state.dateField)];
 		menu(
 			parent,
-			'Change date',
+			t('bulkBar.changeDate'),
 			fields.map((f) => ({
-				group: `${DATE_LABEL[f]} date`,
+				group: t(DATE_GROUP[f]),
 				items: [
-					[`${f}:today`, 'Today'],
-					[`${f}:tomorrow`, 'Tomorrow'],
-					[`${f}:+1`, 'One day later'],
-					[`${f}:+7`, 'One week later'],
-					[`${f}:pick`, 'Pick a date…'],
-					[`${f}:remove`, `Remove ${DATE_LABEL[f].toLowerCase()} date`],
+					[`${f}:today`, t('dateChoice.today')],
+					[`${f}:tomorrow`, t('dateChoice.tomorrow')],
+					[`${f}:+1`, t('dateChoice.dayLater')],
+					[`${f}:+7`, t('dateChoice.weekLater')],
+					[`${f}:pick`, t('dateChoice.pick')],
+					[`${f}:remove`, t(DATE_REMOVE[f])],
 				],
 			})),
-			(value, text) => {
+			(value) => {
 				const [f, choice] = value.split(':') as [CalendarField, string];
-				const name = `the ${DATE_LABEL[f].toLowerCase()} date`;
-				if (choice === 'pick') return h.run({ kind: 'pick-date', field: f }, `Set ${name} on`);
-				if (choice === 'remove') return h.run({ kind: 'set-date', field: f, value: null }, `Removed ${name} from`);
-				if (choice === '+1' || choice === '+7') return h.run({ kind: 'shift-date', field: f, days: Number(choice) }, `Moved ${name} ${text.toLowerCase()} on`);
+				if (choice === 'pick') return h.run({ kind: 'pick-date', field: f });
+				if (choice === 'remove') return h.run({ kind: 'set-date', field: f, value: null });
+				if (choice === '+1' || choice === '+7') return h.run({ kind: 'shift-date', field: f, days: Number(choice) });
 				// Today and Tomorrow are resolved when the batch runs.
-				return h.run({ kind: 'set-date', field: f, value: choice }, `Set ${name} to ${text.toLowerCase()} on`);
+				return h.run({ kind: 'set-date', field: f, value: choice });
 			},
 			// A third of a phone's width fits "Date", not "Change date".
-			state.compact ? 'Date' : 'Change date',
+			state.compact ? t('bulkBar.date') : t('bulkBar.changeDate'),
 		);
 	}
 }
@@ -221,7 +221,7 @@ export interface SelectionHooks {
  * control is never two things), and the text as plain text that also toggles. Returns the box.
  */
 export function drawSelectBox(parent: HTMLElement, item: HTMLElement, task: { path: string; line: number; raw: string; text: string }, sel: SelectionHooks): HTMLElement {
-	const box = parent.createEl('input', { type: 'checkbox', cls: 'tasklines-select-box', attr: { 'aria-label': `Select: ${task.text}`, 'data-focus-key': 'check' } });
+	const box = parent.createEl('input', { type: 'checkbox', cls: 'tasklines-select-box', attr: { 'aria-label': t('bulkBar.selectTask', { task: task.text }), 'data-focus-key': 'check' } });
 	box.checked = sel.has(task);
 	item.toggleClass('is-selected', box.checked);
 	const set = (on: boolean, range: boolean) => {
@@ -230,7 +230,7 @@ export function drawSelectBox(parent: HTMLElement, item: HTMLElement, task: { pa
 		sel.toggle(task, on, range);
 	};
 	box.addEventListener('click', (ev) => set(box.checked, ev.shiftKey));
-	const text = parent.createSpan({ cls: 'tasklines-select-text', text: task.text || '(empty)', attr: { title: task.text } });
+	const text = parent.createSpan({ cls: 'tasklines-select-text', text: task.text || t('common.empty'), attr: { title: task.text } });
 	// Shift-click selects a range, not the words.
 	text.addEventListener('mousedown', (ev) => {
 		if (ev.shiftKey) ev.preventDefault();
@@ -262,7 +262,7 @@ export function drawGroupSelect(parent: HTMLElement, tasks: Array<{ path: string
 	const box = wrap.createEl('input', {
 		type: 'checkbox',
 		cls: 'tasklines-select-box',
-		attr: { 'aria-label': `Select all in ${label || '(none)'}`, 'data-focus-key': `group-select:${focusKey}` },
+		attr: { 'aria-label': t('bulkBar.selectGroup', { group: label || t('common.none') }), 'data-focus-key': `group-select:${focusKey}` },
 	});
 	groupTasks.set(box, tasks);
 	showGroupState(box, tasks, sel.has);

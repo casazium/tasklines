@@ -10,6 +10,7 @@ import { formatSummary, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import { drawTint, drawWaiting, type ViewRow } from './view.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
+import { t, tn } from './i18n.ts';
 
 /** Tasks shown in a month cell before a "+N more" button. */
 export const CELL_TASKS = 3;
@@ -29,6 +30,8 @@ export interface CalendarInput {
 	layout: CalendarLayout;
 	/** First day of the week, 0 = Sunday. */
 	weekStart: number;
+	/** Obsidian's language, for month and day names. */
+	locale?: string;
 	stats: IndexStats;
 	notes: { total: number; withTasks: number };
 	openTask: (path: string, line: number, newTab: boolean) => void;
@@ -57,16 +60,26 @@ const utc = (date: string) => {
 	const [y, m, d] = date.split('-').map(Number);
 	return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1));
 };
-const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, { ...opts, timeZone: 'UTC' });
-const longDay = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const agendaDay = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
-const shortDate = fmt({ day: 'numeric', month: 'short' });
-const monthTitle = fmt({ month: 'long', year: 'numeric' });
-const weekdayShort = fmt({ weekday: 'short' });
+const formats = (locale: string | undefined) => {
+	const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' });
+	return {
+		locale,
+		longDay: fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+		agendaDay: fmt({ weekday: 'long', day: 'numeric', month: 'long' }),
+		shortDate: fmt({ day: 'numeric', month: 'short' }),
+		monthTitle: fmt({ month: 'long', year: 'numeric' }),
+		weekdayShort: fmt({ weekday: 'short' }),
+	};
+};
+/** Dates in Obsidian's language (the system's until a calendar is drawn). */
+let dates = formats(undefined);
+const useLocale = (locale: string | undefined) => {
+	if (locale !== dates.locale) dates = formats(locale);
+};
 
 export function dayLabel(date: string, today: string): string {
-	const name = agendaDay.format(utc(date));
-	return date === today ? `Today · ${name}` : name;
+	const name = dates.agendaDay.format(utc(date));
+	return date === today ? t('calendar.todayDay', { day: name }) : name;
 }
 
 type Refocus = { key: string; from: string; dayEl: string; index: number; until: number };
@@ -100,6 +113,7 @@ export class TaskCalendar {
 	}
 
 	render(input: CalendarInput): void {
+		useLocale(input.locale);
 		this.input = input;
 		if (this.month === null) this.month = monthOf(input.today);
 		if (this.dragged) {
@@ -122,8 +136,8 @@ export class TaskCalendar {
 	private async doMove(task: IndexedTask, date: string | null): Promise<void> {
 		const input = this.input;
 		if (!input) return;
-		const label = date === null ? 'No date' : dayLabel(date, input.today);
-		if (await input.move(task, date, label)) this.announce(`Moved "${task.text}" to ${label}.`);
+		const label = date === null ? t('calendar.noDate') : dayLabel(date, input.today);
+		if (await input.move(task, date, label)) this.announce(t('board.moved', { task: task.text, place: label }));
 	}
 
 	private draw(input: CalendarInput): void {
@@ -144,7 +158,7 @@ export class TaskCalendar {
 		this.el.toggleClass('is-agenda', input.layout === 'agenda');
 		let shown: ViewRow[] = input.rows;
 		if (input.total === 0) {
-			this.el.createDiv({ cls: 'tasklines-empty', text: 'No checkbox tasks in the notes this base selects.' });
+			this.el.createDiv({ cls: 'tasklines-empty', text: t('empty.noTasks') });
 		} else if (input.layout === 'month') {
 			this.drawMonth(input);
 		} else {
@@ -169,7 +183,7 @@ export class TaskCalendar {
 		this.statsEl.empty();
 		this.statsEl.createSpan({ cls: 'tasklines-summary', text: formatSummary(summarize(shown, input.today)) });
 		this.statsEl.createSpan({
-			text: `${hidden > 0 ? ` · ${hidden} filtered out` : ''} · ${input.notes.total} notes (${input.notes.total - input.notes.withTasks} without tasks) · ${s.ms.toFixed(0)}\u00a0ms`,
+			text: `${hidden > 0 ? ` · ${t('stats.filteredOut', { n: hidden })}` : ''} · ${t('stats.notes', { notes: input.notes.total, without: input.notes.total - input.notes.withTasks })} · ${s.ms.toFixed(0)}\u00a0ms`,
 		});
 	}
 
@@ -185,13 +199,13 @@ export class TaskCalendar {
 				this.expanded.clear();
 				this.resetScroll = true;
 				this.redraw();
-				this.announce(monthTitle.format(utc(to)));
+				this.announce(dates.monthTitle.format(utc(to)));
 			});
 		};
-		navBtn('‹', 'Previous month', 'nav-prev', shiftMonth(month, -1));
-		navBtn('Today', 'This month', 'nav-today', monthOf(input.today));
-		navBtn('›', 'Next month', 'nav-next', shiftMonth(month, 1));
-		nav.createEl('h3', { cls: 'tasklines-cal-title', text: monthTitle.format(utc(month)), attr: { id: titleId } });
+		navBtn('‹', t('calendar.prevMonth'), 'nav-prev', shiftMonth(month, -1));
+		navBtn(t('dateChoice.today'), t('calendar.thisMonth'), 'nav-today', monthOf(input.today));
+		navBtn('›', t('calendar.nextMonth'), 'nav-next', shiftMonth(month, 1));
+		nav.createEl('h3', { cls: 'tasklines-cal-title', text: dates.monthTitle.format(utc(month)), attr: { id: titleId } });
 
 		const { days, undated } = byDay(input.rows, input.field);
 		const body = this.el.createDiv({ cls: 'tasklines-cal-body', attr: { 'data-scroll': 'body' } });
@@ -199,7 +213,7 @@ export class TaskCalendar {
 		const grid = scroll.createDiv({ cls: 'tasklines-cal-grid', attr: { role: 'group', 'aria-labelledby': titleId } });
 		const weeks = monthGrid(month, input.weekStart);
 		const head = grid.createDiv({ cls: 'tasklines-cal-weekdays', attr: { 'aria-hidden': 'true' } });
-		for (const day of weeks[0] ?? []) head.createDiv({ text: weekdayShort.format(utc(day)) });
+		for (const day of weeks[0] ?? []) head.createDiv({ text: dates.weekdayShort.format(utc(day)) });
 		for (const week of weeks) {
 			const row = grid.createDiv({ cls: 'tasklines-cal-week' });
 			for (const day of week) this.drawDay(row, day, days.get(day) ?? [], input, day.startsWith(month.slice(0, 7)));
@@ -218,12 +232,12 @@ export class TaskCalendar {
 		// Focusable (not in the tab order) so focus can land here when a moved task leaves the day.
 		const head = cell.createDiv({ cls: 'tasklines-cal-daynum', attr: { id: titleId, tabindex: '-1', 'data-focus-key': `day:${day}` } });
 		head.createSpan({ text: String(Number(day.slice(8))) });
-		head.createSpan({ cls: 'tasklines-sr-only', text: ` ${longDay.format(utc(day))}${day === input.today ? ', today' : ''}, ${n} ${n === 1 ? 'task' : 'tasks'}` });
+		head.createSpan({ cls: 'tasklines-sr-only', text: ` ${tn(day === input.today ? 'calendar.daySrToday' : 'calendar.daySr', n, { day: dates.longDay.format(utc(day)) })}` });
 		const list = cell.createDiv({ cls: 'tasklines-cal-list', attr: { role: 'list', 'aria-labelledby': titleId } });
 		const all = this.expanded.has(day);
 		for (const row of all ? rows : rows.slice(0, CELL_TASKS)) this.drawChip(list, row, input, false, day);
 		if (n > CELL_TASKS) {
-			const more = cell.createEl('button', { cls: 'tasklines-cal-more', text: all ? 'Show fewer' : `+${n - CELL_TASKS} more`, attr: { 'data-focus-key': `more:${day}` } });
+			const more = cell.createEl('button', { cls: 'tasklines-cal-more', text: all ? t('calendar.showFewer') : t('calendar.plusMore', { n: n - CELL_TASKS }), attr: { 'data-focus-key': `more:${day}` } });
 			more.addEventListener('click', () => {
 				if (all) this.expanded.delete(day);
 				else this.expanded.add(day);
@@ -239,7 +253,7 @@ export class TaskCalendar {
 		const limit = this.limits.get(limitKey) ?? CARD_PAGE;
 		for (const row of rows.slice(0, limit)) this.drawChip(list, row, input, showDate, dayEl);
 		if (rows.length > limit) {
-			const more = after.createEl('button', { cls: 'tasklines-btn tasklines-more', text: `Show ${Math.min(CARD_PAGE, rows.length - limit)} more`, attr: { 'data-focus-key': `more:${listKey}` } });
+			const more = after.createEl('button', { cls: 'tasklines-btn tasklines-more', text: t('common.showMore', { n: Math.min(CARD_PAGE, rows.length - limit) }), attr: { 'data-focus-key': `more:${listKey}` } });
 			more.addEventListener('click', () => {
 				this.limits.set(limitKey, limit + CARD_PAGE);
 				this.redraw();
@@ -253,15 +267,15 @@ export class TaskCalendar {
 		tray.dataset.day = 'none';
 		const titleId = `tasklines-cal-tray-${++idCount}`;
 		const head = tray.createDiv({ cls: 'tasklines-column-head', attr: { role: 'heading', 'aria-level': '3', id: titleId, tabindex: '-1', 'data-focus-key': 'day:none' } });
-		head.createSpan({ cls: 'tasklines-column-title', text: 'No date' });
+		head.createSpan({ cls: 'tasklines-column-title', text: t('calendar.noDate') });
 		const count = head.createSpan({ cls: 'tasklines-column-count', text: String(rows.length) });
-		count.createSpan({ cls: 'tasklines-sr-only', text: rows.length === 1 ? ' task' : ' tasks' });
-		if (input.selection?.active) drawGroupSelect(head, rows.map((r) => r.task), input.selection, 'No date');
+		count.createSpan({ cls: 'tasklines-sr-only', text: ` ${tn('word.task', rows.length)}` });
+		if (input.selection?.active) drawGroupSelect(head, rows.map((r) => r.task), input.selection, t('calendar.noDate'));
 		const scroll = tray.createDiv({ cls: 'tasklines-column-cards', attr: { 'data-scroll': 'tray' } });
 		const list = scroll.createDiv({ cls: 'tasklines-card-list', attr: { role: 'list', 'aria-labelledby': titleId } });
 		this.drawPaged(list, scroll, rows, input, 'none', false, 'none');
 		// Dragging is off in select mode, so the hint would promise something that can't happen.
-		if (!rows.length) scroll.createDiv({ cls: 'tasklines-column-empty', text: input.selection?.active ? 'No tasks' : 'Drop a task here to remove its date' });
+		if (!rows.length) scroll.createDiv({ cls: 'tasklines-column-empty', text: input.selection?.active ? t('board.noTasks') : t('calendar.dropToRemove') });
 		this.dropTarget(tray, null, input);
 	}
 
@@ -275,16 +289,16 @@ export class TaskCalendar {
 			sec.dataset.day = section.key;
 			sec.toggleClass('is-locked', section.date === null && section.key !== 'none');
 			const titleId = `tasklines-agenda-${++idCount}`;
-			const label = section.key === 'overdue' ? 'Overdue' : section.key === 'later' ? 'Later' : section.key === 'none' ? 'No date' : dayLabel(section.key, input.today);
+			const label = section.key === 'overdue' ? t('dueBucket.overdue') : section.key === 'later' ? t('dueBucket.later') : section.key === 'none' ? t('calendar.noDate') : dayLabel(section.key, input.today);
 			const head = sec.createDiv({ cls: 'tasklines-agenda-head', attr: { role: 'heading', 'aria-level': '3', id: titleId, tabindex: '-1', 'data-focus-key': `day:${section.key}` } });
 			head.createSpan({ cls: 'tasklines-column-title', text: label });
 			const count = head.createSpan({ cls: 'tasklines-column-count', text: String(section.rows.length) });
-			count.createSpan({ cls: 'tasklines-sr-only', text: section.rows.length === 1 ? ' task' : ' tasks' });
+			count.createSpan({ cls: 'tasklines-sr-only', text: ` ${tn('word.task', section.rows.length)}` });
 			if (input.selection?.active) drawGroupSelect(head, section.rows.map((r) => r.task), input.selection, label);
 			const list = sec.createDiv({ cls: 'tasklines-card-list', attr: { role: 'list', 'aria-labelledby': titleId } });
 			if (section.date === null) this.drawPaged(list, sec, section.rows, input, section.key, section.key !== 'none', section.key);
 			else for (const row of section.rows) this.drawChip(list, row, input, false, section.key);
-			if (!section.rows.length) sec.createDiv({ cls: 'tasklines-column-empty', text: section.key === 'none' && !input.selection?.active ? 'Drop a task here to remove its date' : section.key === 'none' ? 'No tasks' : 'Nothing scheduled' });
+			if (!section.rows.length) sec.createDiv({ cls: 'tasklines-column-empty', text: section.key === 'none' && !input.selection?.active ? t('calendar.dropToRemove') : section.key === 'none' ? t('board.noTasks') : t('calendar.nothingScheduled') });
 			if (section.date !== null) this.dropTarget(sec, section.date, input);
 			else if (section.key === 'none') this.dropTarget(sec, null, input);
 		}
@@ -338,11 +352,11 @@ export class TaskCalendar {
 			const box = top.createEl('input', {
 				type: 'checkbox',
 				cls: 'task-list-item-checkbox tasklines-checkbox',
-				attr: { 'aria-label': open ? `Complete: ${task.text}` : `Reopen: ${task.text}`, 'data-task': task.status, 'data-focus-key': 'check' },
+				attr: { 'aria-label': open ? t('task.complete', { task: task.text }) : t('task.reopen', { task: task.text }), 'data-task': task.status, 'data-focus-key': 'check' },
 			});
 			if (task.recurrence && open && !input.tasksPluginAvailable) {
 				box.addClass('tasklines-needs-tasks');
-				box.setAttr('title', 'Completing a recurring task needs the Tasks plugin (7.2.0 or later). Open the note to complete it there.');
+				box.setAttr('title', t('task.needsTasksPlugin'));
 			}
 			box.checked = kind !== 'todo';
 			box.indeterminate = kind === 'in-progress';
@@ -352,14 +366,14 @@ export class TaskCalendar {
 				box.setAttr('aria-disabled', 'true');
 				void input.toggleTask(task).finally(() => box.removeAttribute('aria-disabled'));
 			});
-			const link = top.createEl('a', { text: task.text || '(empty)', href: '#', cls: 'tasklines-open tasklines-card-text', attr: { draggable: 'false' } });
-			link.setAttr('aria-label', `${task.text} — open ${task.path} at line ${task.line + 1}`);
+			const link = top.createEl('a', { text: task.text || t('common.empty'), href: '#', cls: 'tasklines-open tasklines-card-text', attr: { draggable: 'false' } });
+			link.setAttr('aria-label', t('task.openAt', { task: task.text, path: task.path, line: task.line + 1 }));
 			link.dataset.focusKey = 'open';
 			link.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				input.openTask(task.path, task.line, ev.metaKey || ev.ctrlKey);
 			});
-			const menuBtn = top.createEl('button', { cls: 'clickable-icon tasklines-card-menu', text: '⋯', attr: { 'aria-label': `Actions: ${task.text}`, 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
+			const menuBtn = top.createEl('button', { cls: 'clickable-icon tasklines-card-menu', text: '⋯', attr: { 'aria-label': t('task.actions', { task: task.text }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
 			menuBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
@@ -372,14 +386,14 @@ export class TaskCalendar {
 				};
 				const choices: MenuChoice[] = quickDates(task, input.field, input.today).map((c) => ({ label: c.label, run: () => move(c.date) }));
 				choices.push({
-					label: 'Pick a date…',
+					label: t('dateChoice.pick'),
 					run: () => {
 						void input.pickDate(valid ? date : undefined).then((picked) => {
 							if (picked !== undefined && picked !== date) move(picked);
 						});
 					},
 				});
-				choices.push({ label: 'Edit text…', run: () => input.editText(task) });
+				choices.push({ label: t('task.editTextMenu'), run: () => input.editText(task) });
 				input.showMenu(menuBtn, ev, choices);
 			});
 		}
@@ -387,12 +401,12 @@ export class TaskCalendar {
 		const showMeta = (showDate && !!date) || !!(date && !valid) || !!task.recurrence || overdue || !!waitingWords;
 		if (showMeta) {
 			const meta = chip.createDiv({ cls: 'tasklines-card-meta' });
-			if (date && !valid) meta.createSpan({ cls: 'tasklines-card-due is-overdue', text: `Not a real date: ${date}` });
+			if (date && !valid) meta.createSpan({ cls: 'tasklines-card-due is-overdue', text: t('calendar.notADate', { date }) });
 			else if (date && showDate) {
-				const d = meta.createSpan({ cls: `tasklines-card-due${overdue ? ' is-overdue' : ''}`, text: shortDate.format(utc(date)) });
-				if (overdue) d.createSpan({ cls: 'tasklines-sr-only', text: ' (Overdue)' });
-			} else if (overdue) meta.createSpan({ cls: 'tasklines-sr-only', text: '(Overdue)' });
-			if (task.recurrence) meta.createSpan({ text: '🔁', attr: { role: 'img', 'aria-label': `Repeats ${task.recurrence}` } });
+				const d = meta.createSpan({ cls: `tasklines-card-due${overdue ? ' is-overdue' : ''}`, text: dates.shortDate.format(utc(date)) });
+				if (overdue) d.createSpan({ cls: 'tasklines-sr-only', text: ` (${t('dueBucket.overdue')})` });
+			} else if (overdue) meta.createSpan({ cls: 'tasklines-sr-only', text: `(${t('dueBucket.overdue')})` });
+			if (task.recurrence) meta.createSpan({ text: '🔁', attr: { role: 'img', 'aria-label': t('task.repeats', { rule: task.recurrence }) } });
 			drawWaiting(meta, waitingWords);
 		}
 

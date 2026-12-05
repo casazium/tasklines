@@ -1,6 +1,8 @@
 // Pure task-line parser. No Obsidian imports, so it runs under `node --test`.
 // Fixtures: tests/fixtures/task-lines.json. Add a fixture for every bug found.
 
+import { t, type MessageKey } from './i18n.ts';
+
 export type Priority = 'highest' | 'high' | 'medium' | 'none' | 'low' | 'lowest';
 export type TaskFormat = 'tasks-emoji' | 'dataview' | 'mixed' | 'plain';
 
@@ -300,6 +302,23 @@ export const DEFAULT_STATUSES: StatusDef[] = [
 	{ char: '!', name: 'Important', kind: 'todo' },
 ];
 
+const DEFAULT_NAME_KEYS: Record<string, MessageKey> = {
+	'To do': 'status.todo',
+	'In progress': 'status.inProgress',
+	Done: 'status.done',
+	Cancelled: 'status.cancelled',
+	Forwarded: 'statusName.forwarded',
+	Scheduling: 'statusName.scheduling',
+	Question: 'statusName.question',
+	Important: 'statusName.important',
+};
+
+/** A status name to show: the default English names follow the language; names the user wrote stay as written. */
+export function shownStatusName(name: string): string {
+	const key = DEFAULT_NAME_KEYS[name];
+	return key ? t(key) : name;
+}
+
 let statusTable = new Map(DEFAULT_STATUSES.map((s) => [s.char, s]));
 
 /** Replace the status set (from settings). Space, x and - always keep their core meaning. */
@@ -321,7 +340,8 @@ export function statusKind(status: string): StatusKind {
 }
 
 export function statusName(status: string): string {
-	return statusTable.get(status)?.name ?? `[${status}]`;
+	const name = statusTable.get(status)?.name;
+	return name === undefined ? `[${status}]` : shownStatusName(name);
 }
 
 const KINDS: StatusKind[] = ['todo', 'in-progress', 'done', 'cancelled', 'other'];

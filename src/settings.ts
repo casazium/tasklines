@@ -2,6 +2,7 @@ import { App, normalizePath, PluginSettingTab, type Plugin, type Setting, type S
 import type { FieldFormat } from './edit.ts';
 import { configureStatuses, DEFAULT_STATUSES, formatStatusSetting, parseStatusSetting } from './parser.ts';
 import type { CompletionDate } from './writeback.ts';
+import { t } from './i18n.ts';
 
 export interface TasklinesSettings {
 	completionDate: CompletionDate;
@@ -51,32 +52,32 @@ export class TasklinesSettingTab extends PluginSettingTab {
 		return [
 			{
 				type: 'group',
-				heading: 'Completing tasks',
+				heading: t('settings.completing'),
 				items: [
 					{
-						name: 'Add a completion date when ticking a task',
-						desc: 'Uses the format the task already has: ✅ for Tasks-style lines, [completion:: …] for Dataview-style lines. Plain lines get ✅ only when the Tasks plugin is installed. Cancelling a task adds a ❌ or [cancelled:: …] date the same way.',
+						name: t('settings.completionDate'),
+						desc: t('settings.completionDateDesc'),
 						control: { type: 'toggle', key: 'completionDate' },
 					},
 					{
-						name: 'Let the Tasks plugin complete tasks',
-						desc: 'When the Tasks plugin (7.2.0 or later) is enabled, it decides the new line, so recurrence, done dates and custom statuses follow your Tasks settings. Recurring tasks cannot be completed from this view without it.',
+						name: t('settings.useTasks'),
+						desc: t('settings.useTasksDesc'),
 						control: { type: 'toggle', key: 'useTasksPlugin' },
 					},
 				],
 			},
 			{
 				type: 'group',
-				heading: 'Editing tasks',
+				heading: t('settings.editing'),
 				items: [
 					{
-						name: 'Style for new fields on plain tasks',
-						desc: 'When you set a date or priority on a task with no metadata yet. Tasks that already use a style keep it.',
-						control: { type: 'dropdown', key: 'newFieldFormat', options: { 'tasks-emoji': 'Tasks emoji (📅 2026-01-31)', dataview: 'Dataview field ([due:: 2026-01-31])' } },
+						name: t('settings.fieldStyle'),
+						desc: t('settings.fieldStyleDesc'),
+						control: { type: 'dropdown', key: 'newFieldFormat', options: { 'tasks-emoji': t('settings.fieldStyle.emoji'), dataview: t('settings.fieldStyle.dataview') } },
 					},
 					{
-						name: 'Task statuses',
-						desc: 'One per line: character | name | kind. Kind is todo, in-progress, done, cancelled or other. Space, x and - always mean to do, done and cancelled.',
+						name: t('settings.statuses'),
+						desc: t('settings.statusesDesc'),
 						aliases: ['custom statuses', 'checkbox characters'],
 						render: (setting) => this.renderStatuses(setting),
 					},
@@ -84,11 +85,11 @@ export class TasklinesSettingTab extends PluginSettingTab {
 			},
 			{
 				type: 'group',
-				heading: 'Indexing',
+				heading: t('settings.indexing'),
 				items: [
 					{
-						name: 'Excluded folders',
-						desc: 'Tasks in these folders (one per line) never appear, even if a base selects their notes. Useful for templates and archives.',
+						name: t('settings.excluded'),
+						desc: t('settings.excludedDesc'),
 						control: { type: 'textarea', key: 'excludeFolders', rows: 4, placeholder: 'Templates\narchive/2024' },
 					},
 				],
@@ -116,11 +117,11 @@ export class TasklinesSettingTab extends PluginSettingTab {
 		const errorsEl = setting.descEl.createDiv({ cls: 'mod-warning' });
 		const showErrors = (errors: string[]) => errorsEl.setText(errors.join(' '));
 		let area: TextAreaComponent | null = null;
-		setting.addTextArea((t) => {
-			area = t;
-			t.inputEl.rows = 10;
-			t.inputEl.addClass('tasklines-status-setting');
-			t.setValue(this.settings.statuses).onChange(async (v) => {
+		setting.addTextArea((box) => {
+			area = box;
+			box.inputEl.rows = 10;
+			box.inputEl.addClass('tasklines-status-setting');
+			box.setValue(this.settings.statuses).onChange(async (v) => {
 				this.settings.statuses = v;
 				showErrors(applyStatusSetting(this.settings));
 				await this.save();
@@ -129,7 +130,7 @@ export class TasklinesSettingTab extends PluginSettingTab {
 		setting.addExtraButton((b) =>
 			b
 				.setIcon('reset')
-				.setTooltip('Restore defaults')
+				.setTooltip(t('settings.restoreDefaults'))
 				.onClick(async () => {
 					this.settings.statuses = DEFAULT_SETTINGS.statuses;
 					showErrors(applyStatusSetting(this.settings));

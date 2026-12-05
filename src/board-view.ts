@@ -5,7 +5,8 @@ import { boardLayout, type BoardColumn, type BoardField, type BoardLayout, type 
 import type { IndexedTask } from './extract.ts';
 import type { IndexStats } from './indexer.ts';
 import { statusKind } from './parser.ts';
-import { formatSummary, summarize } from './query.ts';
+import { t, tn } from './i18n.ts';
+import { formatSummary, PRIORITY_LABELS, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import { drawTint, drawWaiting, type ViewRow } from './view.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
@@ -113,7 +114,7 @@ export class TaskBoard {
 
 	/** "Urgent / Not urgent" across the top and "Important / Not important" down the side; shown only in the grid. */
 	private drawAxes(): void {
-		for (const [axis, text] of [['urgent', 'Urgent'], ['not-urgent', 'Not urgent'], ['important', 'Important'], ['not-important', 'Not important']]) {
+		for (const [axis, text] of [['urgent', t('board.axis.urgent')], ['not-urgent', t('board.axis.notUrgent')], ['important', t('board.axis.important')], ['not-important', t('board.axis.notImportant')]]) {
 			// Hidden from screen readers: each box's note already says what it means.
 			this.el.createDiv({ cls: `tasklines-axis tasklines-axis-${axis}`, text, attr: { 'aria-hidden': 'true' } });
 		}
@@ -145,7 +146,7 @@ export class TaskBoard {
 		const move = input.moveFor(task, column);
 		if (!move) return;
 		const changed = await input.move(task, move, column);
-		if (changed) this.announce(`Moved "${task.text}" to ${column.label}.`);
+		if (changed) this.announce(t('board.moved', { task: task.text, place: column.label }));
 	}
 
 	private draw(input: BoardInput): void {
@@ -155,7 +156,7 @@ export class TaskBoard {
 		this.statsEl.empty();
 		this.statsEl.createSpan({ cls: 'tasklines-summary', text: formatSummary(summarize(shown, input.today)) });
 		this.statsEl.createSpan({
-			text: `${hidden > 0 ? ` · ${hidden} filtered out` : ''} · ${input.notes.total} notes (${input.notes.total - input.notes.withTasks} without tasks) · ${s.ms.toFixed(0)}\u00a0ms`,
+			text: `${hidden > 0 ? ` · ${t('stats.filteredOut', { n: hidden })}` : ''} · ${t('stats.notes', { notes: input.notes.total, without: input.notes.total - input.notes.withTasks })} · ${s.ms.toFixed(0)}\u00a0ms`,
 		});
 
 		// Redrawing replaces every card: keep scroll positions and keyboard focus.
@@ -174,7 +175,7 @@ export class TaskBoard {
 		boardEl.empty();
 		this.applyLayout();
 		if (input.total === 0) {
-			boardEl.createDiv({ cls: 'tasklines-empty', text: 'No checkbox tasks in the notes this base selects.' });
+			boardEl.createDiv({ cls: 'tasklines-empty', text: t('empty.noTasks') });
 			return;
 		}
 		if (input.field === 'eisenhower') this.drawAxes();
@@ -202,7 +203,7 @@ export class TaskBoard {
 		head.createSpan({ cls: 'tasklines-column-title', text: column.label, attr: { id: titleId } });
 		// Hidden words, not aria-label: Obsidian shows an aria-label as a tooltip.
 		const count = head.createSpan({ cls: 'tasklines-column-count', text: String(n) });
-		count.createSpan({ cls: 'tasklines-sr-only', text: n === 1 ? ' task' : ' tasks' });
+		count.createSpan({ cls: 'tasklines-sr-only', text: ` ${tn('word.task', n)}` });
 		if (n) head.setAttr('title', formatSummary(summarize(column.rows, input.today)));
 		if (input.selection?.active) drawGroupSelect(head, column.rows.map((r) => r.task), input.selection, column.label);
 		if (column.note) colEl.createDiv({ cls: 'tasklines-column-note', text: column.note });
@@ -254,14 +255,14 @@ export class TaskBoard {
 			});
 		}
 		if (n > limit) {
-			const more = scroll.createEl('button', { cls: 'tasklines-btn tasklines-more', text: `Show ${Math.min(CARD_PAGE, n - limit)} more` });
+			const more = scroll.createEl('button', { cls: 'tasklines-btn tasklines-more', text: t('common.showMore', { n: Math.min(CARD_PAGE, n - limit) }) });
 			more.addEventListener('click', () => {
 				this.limits.set(limitKey, limit + CARD_PAGE);
 				if (this.input) this.render(this.input);
 			});
 		}
 		// Phones move cards with the menu, so there is nothing to drop there.
-		if (n === 0) scroll.createDiv({ cls: 'tasklines-column-empty', text: column.target && !input.selection?.active && !input.touch ? 'Drop tasks here' : 'No tasks' });
+		if (n === 0) scroll.createDiv({ cls: 'tasklines-column-empty', text: column.target && !input.selection?.active && !input.touch ? t('board.dropHere') : t('board.noTasks') });
 	}
 
 	private drawCard(parent: HTMLElement, row: ViewRow, input: BoardInput): HTMLElement {
@@ -277,11 +278,11 @@ export class TaskBoard {
 			const box = top.createEl('input', {
 				type: 'checkbox',
 				cls: 'task-list-item-checkbox tasklines-checkbox',
-				attr: { 'aria-label': kind === 'done' || kind === 'cancelled' ? `Reopen: ${task.text}` : `Complete: ${task.text}`, 'data-task': task.status, 'data-focus-key': 'check' },
+				attr: { 'aria-label': kind === 'done' || kind === 'cancelled' ? t('task.reopen', { task: task.text }) : t('task.complete', { task: task.text }), 'data-task': task.status, 'data-focus-key': 'check' },
 			});
 			if (task.recurrence && open && !input.tasksPluginAvailable) {
 				box.addClass('tasklines-needs-tasks');
-				box.setAttr('title', 'Completing a recurring task needs the Tasks plugin (7.2.0 or later). Open the note to complete it there.');
+				box.setAttr('title', t('task.needsTasksPlugin'));
 			}
 			box.checked = kind !== 'todo';
 			box.indeterminate = kind === 'in-progress';
@@ -292,8 +293,8 @@ export class TaskBoard {
 				box.setAttr('aria-disabled', 'true');
 				void input.toggleTask(task).finally(() => box.removeAttribute('aria-disabled'));
 			});
-			const link = top.createEl('a', { text: task.text || '(empty)', href: '#', cls: 'tasklines-open tasklines-card-text', attr: { title: task.text, draggable: 'false' } });
-			link.setAttr('aria-label', `${task.text} — open ${task.path} at line ${task.line + 1}`);
+			const link = top.createEl('a', { text: task.text || t('common.empty'), href: '#', cls: 'tasklines-open tasklines-card-text', attr: { title: task.text, draggable: 'false' } });
+			link.setAttr('aria-label', t('task.openAt', { task: task.text, path: task.path, line: task.line + 1 }));
 			link.dataset.focusKey = 'open';
 			link.addEventListener('click', (ev) => {
 				ev.preventDefault();
@@ -302,7 +303,7 @@ export class TaskBoard {
 			const menuBtn = top.createEl('button', {
 				cls: 'clickable-icon tasklines-card-menu',
 				text: '⋯',
-				attr: { 'aria-label': `Actions: ${task.text}`, 'aria-haspopup': 'menu', 'data-focus-key': 'menu' },
+				attr: { 'aria-label': t('task.actions', { task: task.text }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' },
 			});
 			menuBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
@@ -310,11 +311,11 @@ export class TaskBoard {
 				ev.stopPropagation();
 				const from = input.columns.find((c) => c.rows.includes(row));
 				input.showMenu(menuBtn, ev, [
-					{ label: 'Edit text…', run: () => input.editText(task) },
+					{ label: t('task.editTextMenu'), run: () => input.editText(task) },
 					...input.columns
 						.filter((c) => c.target !== null)
 						.map((c) => ({
-							label: `Move to ${c.label}`,
+							label: t('board.moveTo', { place: c.label }),
 							disabled: input.moveFor(task, c) === null,
 							run: () => {
 								this.refocus = { key: cardKey(task), from: from?.key ?? '', index: from ? from.rows.indexOf(row) : 0, until: Date.now() + 5000 };
@@ -331,11 +332,11 @@ export class TaskBoard {
 			const overdue = open && task.due < input.today;
 			const due = meta.createSpan({ cls: `tasklines-card-due${overdue ? ' is-overdue' : ''}`, text: `📅 ${task.due}` });
 			// Red alone doesn't reach a screen reader.
-			if (overdue) due.createSpan({ cls: 'tasklines-sr-only', text: ' (Overdue)' });
+			if (overdue) due.createSpan({ cls: 'tasklines-sr-only', text: ` (${t('dueBucket.overdue')})` });
 		}
 		const mark = PRIORITY_MARK[task.priority];
-		if (mark && input.field !== 'priority') meta.createSpan({ text: mark, attr: { role: 'img', 'aria-label': `${task.priority} priority`, title: `${task.priority} priority` } });
-		if (task.recurrence) meta.createSpan({ text: '🔁', attr: { role: 'img', title: `Repeats ${task.recurrence}`, 'aria-label': `Repeats ${task.recurrence}` } });
+		if (mark && input.field !== 'priority') meta.createSpan({ text: mark, attr: { role: 'img', 'aria-label': t('tint.priority', { priority: PRIORITY_LABELS[task.priority].toLowerCase() }), title: t('tint.priority', { priority: PRIORITY_LABELS[task.priority].toLowerCase() }) } });
+		if (task.recurrence) meta.createSpan({ text: '🔁', attr: { role: 'img', title: t('task.repeats', { rule: task.recurrence }), 'aria-label': t('task.repeats', { rule: task.recurrence }) } });
 		drawWaiting(meta, input.waiting?.(task));
 		const tint = input.tint?.(row);
 		drawTint(card, top, tint, !!tint && tintAlreadySaid(tint, { view: 'board', field: input.field }));

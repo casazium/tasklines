@@ -1,6 +1,7 @@
 import { apiVersion, getLanguage, Notice, Platform, type Plugin } from 'obsidian';
 import { formatDebugInfo, type DebugFacts, type PluginFact } from './debug-info.ts';
 import { DEFAULT_SETTINGS, excludedFolders, type TasklinesSettings } from './settings.ts';
+import { t } from './i18n.ts';
 
 // Not in the public typings. Every read is optional, so a change in Obsidian only blanks a line.
 interface AppInternals {
@@ -18,7 +19,7 @@ function platformName(): string {
 export function registerDebugCommand(plugin: Plugin, settings: TasklinesSettings): void {
 	plugin.addCommand({
 		id: 'copy-debug-info',
-		name: 'Copy debug info',
+		name: t('command.debug'),
 		callback: () => void copy(plugin, settings),
 	});
 }
@@ -49,8 +50,8 @@ async function copy(plugin: Plugin, settings: TasklinesSettings): Promise<void> 
 	};
 	try {
 		await navigator.clipboard.writeText(formatDebugInfo(facts));
-		new Notice('Tasklines: debug info copied. It has versions and settings, and no note content.');
+		new Notice(`Tasklines: ${t('debug.copied')}`);
 	} catch (err) {
-		new Notice(`Tasklines: could not copy debug info: ${err instanceof Error ? err.message : String(err)}`);
+		new Notice(`Tasklines: ${t('debug.failed', { error: err instanceof Error ? err.message : String(err) })}`);
 	}
 }

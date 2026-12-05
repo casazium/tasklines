@@ -3,7 +3,7 @@
 // fake note that can change between the two reads, fail, or hold a write open.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSY_MESSAGE, checkedWrite, ERROR_MESSAGE, FAILURE_TEXT, MISSING_MESSAGE, toggleCompute, type Compute, type NoteIO, type TaskTarget } from '../src/checked-write.ts';
+import { busyMessage, checkedWrite, errorMessage, FAILURE_TEXT, missingMessage, toggleCompute, type Compute, type NoteIO, type TaskTarget } from '../src/checked-write.ts';
 import { editInContent, insertTaskInContent, replaceLineInContent, type ToggleOptions } from '../src/writeback.ts';
 
 const OPTS: ToggleOptions = { today: '2026-11-20', completionDate: 'auto', plainGetsEmojiDate: false, newFieldFormat: 'tasks-emoji' };
@@ -156,7 +156,7 @@ test('a reason with no plain-words text falls back to its detail', async () => {
 test('a missing note is reported and takes no lock', async () => {
 	const pending = new Set<string>();
 	const r = await checkedWrite(null, target('- [ ] A'), pending, () => assert.fail('must not compute'));
-	assert.deepEqual(r, { status: 'missing', message: MISSING_MESSAGE });
+	assert.deepEqual(r, { status: 'missing', message: missingMessage() });
 	assert.equal(pending.size, 0);
 });
 
@@ -221,7 +221,7 @@ test('a failed read is an error, writes nothing and frees the lock', async (t) =
 	const pending = new Set<string>();
 	const tt = target('- [ ] Buy milk 📅 2026-01-01');
 	const r = await quietly(t, () => checkedWrite(note, tt, pending, due(tt, '2026-02-02')));
-	assert.deepEqual(r, { status: 'error', message: ERROR_MESSAGE });
+	assert.deepEqual(r, { status: 'error', message: errorMessage() });
 	assert.equal(note.processes, 0);
 	assert.equal(pending.size, 0);
 });
@@ -260,7 +260,7 @@ test('a second change to the same task while one is in flight is refused as busy
 	const t = target('- [ ] Buy milk 📅 2026-01-01');
 	const first = checkedWrite(note, t, pending, due(t, '2026-02-02'));
 	const second = await checkedWrite(note, t, pending, due(t, '2026-03-03'));
-	assert.deepEqual(second, { status: 'busy', message: BUSY_MESSAGE });
+	assert.deepEqual(second, { status: 'busy', message: busyMessage() });
 	open();
 	assert.equal((await first).status, 'written');
 	assert.equal(note.content, '# Tasks\r\n- [ ] Buy milk 📅 2026-02-02\r\n- [ ] Other\r\n', 'only the first change landed');
