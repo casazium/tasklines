@@ -4,11 +4,12 @@
 
 import { isRealDate } from './calendar.ts';
 import { statusKind, type Priority } from './parser.ts';
-import type { QueryRow } from './query.ts';
+import { PRIORITY_LABELS, type QueryRow } from './query.ts';
+import { labels, t as tr } from './i18n.ts';
 
 export const COLOR_BY = ['none', 'due', 'priority', 'property'] as const;
 export type ColorBy = (typeof COLOR_BY)[number];
-export const COLOR_BY_LABELS: Record<ColorBy, string> = { none: 'None', due: 'Due date', priority: 'Priority', property: 'Note property' };
+export const COLOR_BY_LABELS = labels<ColorBy>({ none: 'color.none', due: 'color.due', priority: 'color.priority', property: 'color.property' });
 
 /** Obsidian's theme colours (`--color-<tone>-rgb`), so every theme picks its own shades. */
 export const TONES = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'] as const;
@@ -43,12 +44,12 @@ export function tintFor(row: Pick<QueryRow, 'task' | 'props'>, by: ColorBy, toda
 		case 'due':
 			// A date that doesn't exist (2026-02-30) is neither overdue nor today; the calendar flags it.
 			if (!open || !t.due || !isRealDate(t.due)) return null;
-			if (t.due < today) return { kind: 'overdue', tone: 'red', label: 'overdue' };
-			if (t.due === today) return { kind: 'today', tone: 'orange', label: 'due today' };
+			if (t.due < today) return { kind: 'overdue', tone: 'red', label: tr('tint.overdue') };
+			if (t.due === today) return { kind: 'today', tone: 'orange', label: tr('tint.dueToday') };
 			return null;
 		case 'priority': {
 			const tone = open ? PRIORITY_TONES[t.priority] : undefined;
-			return tone ? { kind: 'priority', tone, label: `${t.priority} priority` } : null;
+			return tone ? { kind: 'priority', tone, label: tr('tint.priority', { priority: PRIORITY_LABELS[t.priority].toLowerCase() }) } : null;
 		}
 		case 'property': {
 			if (!property) return null;

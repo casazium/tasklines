@@ -81,9 +81,9 @@ test('undo records below an insertion move down', () => {
 test('reports and confirmations', () => {
 	const s = summarize([{ outcome: 'written' }, { outcome: 'written', toggle: true }, { outcome: 'skipped', reason: 'already finished' }, { outcome: 'skipped', reason: 'already finished' }, { outcome: 'refused', reason: 'line changed' }]);
 	assert.deepEqual([s.written, s.skipped, s.refused, s.toggled], [2, 2, 1, 1]);
-	assert.equal(describeSummary('Completed', 5, s), "Completed 2 of 5 tasks. 2 skipped: already finished. 1 refused: line changed. 1 recurring task completed through the Tasks plugin can't be undone here.");
+	assert.equal(describeSummary({ kind: 'complete' }, 5, s), "Completed 2 of 5 tasks. 2 skipped: already finished. 1 refused: line changed. 1 recurring task completed through the Tasks plugin can't be undone here.");
 	const plan = planBulk([task('- [ ] a', 0, 'A.md'), task('- [x] b', 1, 'A.md'), task('- [ ] c 🔁 every day 📅 2026-11-21', 0, 'B.md')], { kind: 'complete' }, TODAY);
-	const d = describePlan('Complete', plan);
+	const d = describePlan({ kind: 'complete' }, plan);
 	assert.deepEqual([d.writes, d.notes, d.toggles], [2, 2, 1]);
 	assert.match(d.text, /^Complete 2 tasks in 2 notes\? 1 selected task will be skipped or refused\. 1 recurring task/);
 });

@@ -10,6 +10,10 @@ import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEd
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
+import { t, type MessageKey } from './i18n.ts';
+
+const DRAG_DETAIL: Record<'start' | 'scheduled' | 'due', MessageKey> = { due: 'timeline.drag.due', start: 'timeline.drag.start', scheduled: 'timeline.drag.scheduled' };
+const DATE_SET: Record<'start' | 'scheduled' | 'due', MessageKey> = { due: 'timeline.set.due', start: 'timeline.set.start', scheduled: 'timeline.set.scheduled' };
 
 export interface TimelineInput {
 	groups: RowGroup<ViewRow>[];
@@ -122,7 +126,7 @@ export class TaskTimeline {
 
 		this.statsEl.empty();
 		if (input.total === 0) {
-			this.el.createDiv({ cls: 'tasklines-empty', text: 'No checkbox tasks in the notes this base selects.' });
+			this.el.createDiv({ cls: 'tasklines-empty', text: t('empty.noTasks') });
 			return;
 		}
 		this.statsEl.createSpan({ cls: 'tasklines-summary', text: timelineSummary([...new Map(input.groups.flatMap((g) => g.rows).map((r) => [key(r.task), r])).values()], input.total, input.today) });
@@ -141,28 +145,28 @@ export class TaskTimeline {
 		const { shown, hidden } = limitRows(outlined.map((o) => ({ rows: o.map((x) => x.row) })), this.limit);
 
 		const bar = this.el.createDiv({ cls: 'tasklines-tl-bar' });
-		const zooms = bar.createDiv({ cls: 'tasklines-tl-zooms', attr: { role: 'group', 'aria-label': 'Zoom' } });
+		const zooms = bar.createDiv({ cls: 'tasklines-tl-zooms', attr: { role: 'group', 'aria-label': t('option.zoom') } });
 		for (const z of TIMELINE_ZOOMS) {
 			const b = zooms.createEl('button', { cls: 'tasklines-btn', text: TIMELINE_ZOOM_LABELS[z], attr: { 'aria-pressed': String(z === input.zoom), 'data-focus-key': `zoom-${z}` } });
 			b.addEventListener('click', () => input.setZoom(z));
 		}
-		const todayBtn = bar.createEl('button', { cls: 'tasklines-btn', text: 'Today', attr: { 'data-focus-key': 'today' } });
+		const todayBtn = bar.createEl('button', { cls: 'tasklines-btn', text: t('dateChoice.today'), attr: { 'data-focus-key': 'today' } });
 		const notes: string[] = [];
-		if (undated) notes.push(`${undated} without dates`);
-		if (range.clipped) notes.push('dates far from today are marked with an arrow');
-		if (hidden) notes.push(`${hidden} more below`);
+		if (undated) notes.push(t('timeline.note.undated', { n: undated }));
+		if (range.clipped) notes.push(t('timeline.note.clipped'));
+		if (hidden) notes.push(t('timeline.note.moreBelow', { n: hidden }));
 		if (notes.length) bar.createSpan({ cls: 'tasklines-tl-note', text: notes.join(' · ') });
 		this.detailEl = this.el.createDiv({ cls: 'tasklines-tl-detail', attr: { 'aria-live': 'polite' } });
 
-		const scroll = this.el.createDiv({ cls: 'tasklines-tl-scroll', attr: { tabindex: '0', 'aria-label': 'Timeline, scrolls sideways' } });
+		const scroll = this.el.createDiv({ cls: 'tasklines-tl-scroll', attr: { tabindex: '0', 'aria-label': t('timeline.scrollLabel') } });
 		this.scrollEl = scroll;
 		scroll.setCssProps({ '--tl-name-width': `${nameColumnWidth(this.el.clientWidth)}px`, '--tl-width': `${width}px`, '--tl-day': `${px}px` });
-		const grid = scroll.createDiv({ cls: 'tasklines-tl-grid', attr: { role: 'table', 'aria-label': 'Task timeline' } });
+		const grid = scroll.createDiv({ cls: 'tasklines-tl-grid', attr: { role: 'table', 'aria-label': t('viewName.timeline') } });
 
 		// Axis.
 		const head = grid.createDiv({ cls: 'tasklines-tl-row tasklines-tl-head', attr: { role: 'row' } });
-		head.createDiv({ cls: 'tasklines-tl-name', text: 'Task', attr: { role: 'columnheader' } });
-		const axis = head.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'columnheader', 'aria-label': 'Dates' } });
+		head.createDiv({ cls: 'tasklines-tl-name', text: t('column.task'), attr: { role: 'columnheader' } });
+		const axis = head.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'columnheader', 'aria-label': t('timeline.dates') } });
 		for (const tick of axisTicks(range, input.zoom, input.weekStart, input.locale)) {
 			const el = axis.createDiv({ cls: `tasklines-tl-tick${tick.major ? ' is-major' : ''}`, text: tick.label, attr: { 'aria-hidden': 'true' } });
 			el.setCssProps({ '--tl-x': `${tick.offset * px}px` });
@@ -177,7 +181,7 @@ export class TaskTimeline {
 			if (g.label || input.groups.length > 1) {
 				const gh = grid.createDiv({ cls: 'tasklines-tl-row tasklines-tl-group', attr: { role: 'row' } });
 				const count = rows.length === g.rows.length ? String(g.rows.length) : `${rows.length} of ${g.rows.length}`;
-				const ghName = gh.createDiv({ cls: 'tasklines-tl-name', text: `${g.label || '(none)'} · ${count}`, attr: { role: 'rowheader' } });
+				const ghName = gh.createDiv({ cls: 'tasklines-tl-name', text: `${g.label || t('common.none')} · ${count}`, attr: { role: 'rowheader' } });
 				// Every task in the group, including those past Show more, as a board column's box does.
 				if (input.selection?.active) drawGroupSelect(ghName, g.rows.map((r) => r.task), input.selection, g.label ?? '');
 				const ghTrack = gh.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
@@ -194,7 +198,7 @@ export class TaskTimeline {
 			for (const r of rows) this.drawRow(grid, r, bars.get(r) ?? null, range, px, input, depthOf.get(r) ?? 0);
 		});
 		if (hidden) {
-			const more = this.el.createEl('button', { cls: 'tasklines-btn tasklines-more', text: `Show ${Math.min(ROW_PAGE, hidden)} more`, attr: { 'data-focus-key': 'more' } });
+			const more = this.el.createEl('button', { cls: 'tasklines-btn tasklines-more', text: t('common.showMore', { n: Math.min(ROW_PAGE, hidden) }), attr: { 'data-focus-key': 'more' } });
 			more.addEventListener('click', () => {
 				const firstNew = this.limit;
 				this.limit += ROW_PAGE;
@@ -234,7 +238,7 @@ export class TaskTimeline {
 
 	/** The task's text as a link to its line, and its ⋯ menu. */
 	private drawName(name: HTMLElement, r: ViewRow, b: Bar | null, input: TimelineInput): void {
-		const link = name.createEl('a', { text: r.task.text || '(empty)', href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
+		const link = name.createEl('a', { text: r.task.text || t('common.empty'), href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
 		link.dataset.focusKey = 'open';
 		link.addEventListener('click', (ev) => {
 			ev.preventDefault();
@@ -242,11 +246,11 @@ export class TaskTimeline {
 		});
 		// One ⋯ menu per row: Edit text first (F2 also opens it), then the date changes a drag makes,
 		// for phones and keyboards, where there is no drag.
-		const menu = name.createEl('button', { cls: 'clickable-icon tasklines-card-menu tasklines-tl-menu', text: '⋯', attr: { 'aria-label': `Actions: ${r.task.text}`, 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
+		const menu = name.createEl('button', { cls: 'clickable-icon tasklines-card-menu tasklines-tl-menu', text: '⋯', attr: { 'aria-label': t('task.actions', { task: r.task.text }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
 		menu.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
-			const choices: MenuChoice[] = [{ label: 'Edit text…', run: () => input.editText(r.task) }];
+			const choices: MenuChoice[] = [{ label: t('task.editTextMenu'), run: () => input.editText(r.task) }];
 			if (b) for (const c of timelineChoices(b)) choices.push({ label: c.label, run: () => void this.applyChoice(r.task, b, c.end, c.days, c.pick === true, input) });
 			input.showMenu?.(menu, ev, choices);
 		});
@@ -255,15 +259,15 @@ export class TaskTimeline {
 	/** The row's bar or diamond (or why there is none), its words, and its drag handles. */
 	private drawTrack(row: HTMLElement, name: HTMLElement, track: HTMLElement, r: ViewRow, b: Bar | null, range: { from: string; to: string }, px: number, input: TimelineInput, selecting: boolean): void {
 		const waiting = input.waiting?.(r.task) ?? null;
-		const base = b ? barLabel(r.task.text, b, input.today, input.locale) : `${r.task.text || '(empty)'}, no dates`;
-		const label = waiting ? `${base}, ${waiting}` : base;
+		const base = b ? barLabel(r.task.text, b, input.today, input.locale) : t('timeline.noDatesLabel', { task: r.task.text || t('common.empty') });
+		const label = waiting ? `${base}${t('common.listSeparator')}${waiting}` : base;
 		const place = b ? placeBar(b, range) : null;
-		const detail = b && !place ? `${label} (outside the chart)` : label;
+		const detail = b && !place ? t('timeline.outside', { label }) : label;
 		// Tapping anywhere on the row's track shows its full text and dates: on a phone the name is cut short.
 		track.addEventListener('click', () => this.showDetail(detail));
 		if (!b || !place) row.addEventListener('focusin', () => this.showDetail(detail));
 		if (!b) {
-			track.createSpan({ cls: 'tasklines-tl-nodate', text: 'No dates' });
+			track.createSpan({ cls: 'tasklines-tl-nodate', text: t('timeline.noDates') });
 			return;
 		}
 		if (!place) {
@@ -341,7 +345,7 @@ export class TaskTimeline {
 						item.addClass('is-milestone');
 						item.setCssProps({ '--tl-x': `${place.left * px + px / 2 - 6}px` });
 					}
-					this.showDetail(e ? `${e.field === 'due' ? 'Due' : e.field === 'start' ? 'Start' : 'Scheduled'}: ${shortDate(e.value, input.today, input.locale)}` : barLabel(task.text, b, input.today, input.locale));
+					this.showDetail(e ? t(DRAG_DETAIL[e.field], { date: shortDate(e.value, input.today, input.locale) }) : barLabel(task.text, b, input.today, input.locale));
 				};
 				const finish = (commit: boolean) => {
 					if (g.ended) return;
@@ -350,7 +354,7 @@ export class TaskTimeline {
 					item.removeClass('is-dragging');
 					if (el.hasPointerCapture(down.pointerId)) el.releasePointerCapture(down.pointerId);
 					const e = days === null ? null : dragEdit(b, which(), days);
-					if (e) void input.changeDate?.(task, e, `${e.field === 'due' ? 'Due date' : e.field === 'start' ? 'Start date' : 'Scheduled date'} set to ${shortDate(e.value, input.today, input.locale)}.`);
+					if (e) void input.changeDate?.(task, e, t(DATE_SET[e.field], { date: shortDate(e.value, input.today, input.locale) }));
 					else {
 						g.days = 0;
 						preview(); // back where it was
@@ -393,7 +397,7 @@ export class TaskTimeline {
 		} else edit = dragEdit(b, end, days ?? 0);
 		if (edit?.kind !== 'date' || !edit.value) return;
 		const field = edit.field;
-		await input.changeDate?.(task, edit, `${field === 'due' ? 'Due date' : field === 'start' ? 'Start date' : 'Scheduled date'} set to ${shortDate(edit.value, input.today, input.locale)}.`);
+		await input.changeDate?.(task, edit, t(DATE_SET[field], { date: shortDate(edit.value, input.today, input.locale) }));
 	}
 
 	/**
@@ -442,7 +446,7 @@ export class TaskTimeline {
 	/** The notice after moving a whole bar: "Moved to 5 Dec – 12 Dec." */
 	private movedWords(move: { changes: Array<{ value: string }> }, input: TimelineInput): string {
 		const [a, z] = move.changes;
-		return `Moved to ${shortDate(a?.value ?? '', input.today, input.locale)} – ${shortDate(z?.value ?? '', input.today, input.locale)}.`;
+		return t('timeline.moved', { from: shortDate(a?.value ?? '', input.today, input.locale), to: shortDate(z?.value ?? '', input.today, input.locale) });
 	}
 
 	/** Dragging a bar's body moves the whole bar (both dates, one write); its ends still stretch it. Escape cancels. */

@@ -9,6 +9,7 @@
 // - Ids are vault-wide: the task it waits on can be in another note.
 
 import { statusKind } from './parser.ts';
+import { t as tr } from './i18n.ts';
 
 export interface DepTask {
 	path: string;
@@ -78,8 +79,9 @@ export function waitingOn<T extends DepTask>(task: DepTask, ids: Map<string, T[]
 
 /** Words for a waiting task: "waiting on Draft the spec", "waiting on A, B and 2 more". */
 export function waitingLabel(w: Waiting): string {
-	const names = w.on.map((t) => t.text.trim() || '(empty)');
+	const names = w.on.map((t) => t.text.trim() || tr('common.empty'));
 	const shown = names.slice(0, 2);
 	const more = names.length - shown.length;
-	return `waiting on ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+	const list = shown.join(tr('common.listSeparator'));
+	return more > 0 ? tr('waiting.more', { names: list, n: more }) : tr('waiting.on', { names: list });
 }

@@ -5,11 +5,12 @@
 import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { statusDefs, statusKind, type Priority, type StatusKind } from './parser.ts';
-import { addDays, PRIORITY_ORDER, STATUS_KINDS, STATUS_LABELS, type QueryRow } from './query.ts';
+import { addDays, PRIORITY_LABELS, PRIORITY_ORDER, STATUS_KINDS, STATUS_LABELS, type QueryRow } from './query.ts';
+import { labels, t as tr } from './i18n.ts';
 
 export const BOARD_FIELDS = ['status', 'priority', 'due', 'eisenhower'] as const;
 export type BoardField = (typeof BOARD_FIELDS)[number];
-export const BOARD_FIELD_LABELS: Record<BoardField, string> = { status: 'Status', priority: 'Priority', due: 'Due date', eisenhower: 'Urgent and important (Eisenhower)' };
+export const BOARD_FIELD_LABELS = labels<BoardField>({ status: 'board.field.status', priority: 'board.field.priority', due: 'board.field.due', eisenhower: 'board.field.eisenhower' });
 
 /**
  * What a move does. `toggle` completes a recurring task through the checkbox's toggle (so the
@@ -56,7 +57,6 @@ type Bucket = Omit<BoardColumn, 'rows'>;
 
 const isOpen = (task: IndexedTask) => !['done', 'cancelled'].includes(statusKind(task.status));
 
-const RANGE_NOTE = 'A range of dates, so tasks cannot be dropped here.';
 
 function buckets(field: BoardField): Bucket[] {
 	switch (field) {
@@ -64,29 +64,29 @@ function buckets(field: BoardField): Bucket[] {
 			return STATUS_KINDS.map((kind) => {
 				const char = kind === 'other' ? null : charFor(kind);
 				return char === null
-					? { key: kind, label: STATUS_LABELS[kind], target: null, note: 'Custom statuses differ, so tasks cannot be dropped here. Change them in the Status column or the note.' }
+					? { key: kind, label: STATUS_LABELS[kind], target: null, note: tr('board.note.customStatus') }
 					: { key: kind, label: STATUS_LABELS[kind], target: { field: 'status', char, statusKind: kind } };
 			});
 		case 'priority':
-			return PRIORITY_ORDER.map((p) => ({ key: p, label: p === 'none' ? 'No priority' : (p[0]?.toUpperCase() ?? '') + p.slice(1), target: { field: 'priority', value: p } }));
+			return PRIORITY_ORDER.map((p) => ({ key: p, label: PRIORITY_LABELS[p], target: { field: 'priority', value: p } }));
 		case 'due':
 			return [
-				{ key: 'overdue', label: 'Overdue', target: null, note: 'Drop an overdue task on Today or Tomorrow to reschedule it.' },
-				{ key: 'today', label: 'Today', target: { field: 'due', daysFromToday: 0 } },
-				{ key: 'tomorrow', label: 'Tomorrow', target: { field: 'due', daysFromToday: 1 } },
-				{ key: 'week', label: 'Next 7 days', target: null, note: RANGE_NOTE },
-				{ key: 'later', label: 'Later', target: null, note: RANGE_NOTE },
-				{ key: 'none', label: 'No due date', target: { field: 'due', daysFromToday: null } },
+				{ key: 'overdue', label: tr('dueBucket.overdue'), target: null, note: tr('board.note.overdue') },
+				{ key: 'today', label: tr('dueBucket.today'), target: { field: 'due', daysFromToday: 0 } },
+				{ key: 'tomorrow', label: tr('dateChoice.tomorrow'), target: { field: 'due', daysFromToday: 1 } },
+				{ key: 'week', label: tr('dueBucket.next7'), target: null, note: tr('board.note.range') },
+				{ key: 'later', label: tr('dueBucket.later'), target: null, note: tr('board.note.range') },
+				{ key: 'none', label: tr('dueBucket.none'), target: { field: 'due', daysFromToday: null } },
 				// Finished tasks with a past due date are not overdue (the stats line agrees).
-				{ key: 'past', label: 'Finished, past due', target: null, note: 'Done or cancelled tasks whose due date has passed.' },
+				{ key: 'past', label: tr('board.col.pastDue'), target: null, note: tr('board.note.pastDue') },
 			];
 		case 'eisenhower':
 			return [
-				{ key: 'do', label: QUADRANT_LABELS.do, note: 'Urgent and important', target: { field: 'eisenhower', urgent: true, important: true } },
-				{ key: 'schedule', label: QUADRANT_LABELS.schedule, note: 'Important, not urgent', target: { field: 'eisenhower', urgent: false, important: true } },
-				{ key: 'delegate', label: QUADRANT_LABELS.delegate, note: 'Urgent, not important', target: { field: 'eisenhower', urgent: true, important: false } },
-				{ key: 'later', label: QUADRANT_LABELS.later, note: 'Neither urgent nor important', target: { field: 'eisenhower', urgent: false, important: false } },
-				{ key: 'finished', label: 'Finished', target: null, note: 'Done or cancelled tasks.' },
+				{ key: 'do', label: QUADRANT_LABELS.do, note: tr('board.note.do'), target: { field: 'eisenhower', urgent: true, important: true } },
+				{ key: 'schedule', label: QUADRANT_LABELS.schedule, note: tr('board.note.schedule'), target: { field: 'eisenhower', urgent: false, important: true } },
+				{ key: 'delegate', label: QUADRANT_LABELS.delegate, note: tr('board.note.delegate'), target: { field: 'eisenhower', urgent: true, important: false } },
+				{ key: 'later', label: QUADRANT_LABELS.later, note: tr('board.note.later'), target: { field: 'eisenhower', urgent: false, important: false } },
+				{ key: 'finished', label: tr('board.col.finished'), target: null, note: tr('board.note.finished') },
 			];
 	}
 }
@@ -126,7 +126,7 @@ export function isImportant(task: IndexedTask): boolean {
 }
 
 const QUADRANT: Record<string, string> = { 'true,true': 'do', 'false,true': 'schedule', 'true,false': 'delegate', 'false,false': 'later' };
-const QUADRANT_LABELS = { do: 'Do first', schedule: 'Schedule', delegate: 'Delegate', later: 'Later' } as const;
+const QUADRANT_LABELS = labels({ do: 'board.col.do', schedule: 'board.col.schedule', delegate: 'board.col.delegate', later: 'board.col.later' });
 
 
 /** The column key a task belongs in. */
@@ -173,7 +173,7 @@ export function moveFor(task: IndexedTask, column: Pick<BoardColumn, 'key' | 'ta
 			if (from === t.statusKind) return null;
 			if (task.recurrence && t.statusKind === 'done') {
 				// Only completing an open recurring task creates the next occurrence (through Tasks).
-				if (from === 'cancelled') return { kind: 'blocked', reason: 'This recurring task is cancelled. Reopen it first, then complete it, so the next occurrence is created.' };
+				if (from === 'cancelled') return { kind: 'blocked', reason: tr('move.recurringCancelled') };
 				return { kind: 'toggle' };
 			}
 			return { kind: 'edit', edit: { kind: 'status', value: t.char } };
@@ -186,20 +186,20 @@ export function moveFor(task: IndexedTask, column: Pick<BoardColumn, 'key' | 'ta
 			return { kind: 'edit', edit: { kind: 'date', field: 'due', value } };
 		}
 		case 'eisenhower': {
-			if (!isOpen(task)) return { kind: 'blocked', reason: 'This task is finished. Reopen it first to place it on the board.' };
+			if (!isOpen(task)) return { kind: 'blocked', reason: tr('move.finished') };
 			const urgent = isUrgent(task, today) !== t.urgent;
 			const important = isImportant(task) !== t.important;
 			if (!urgent && !important) return null;
 			// Each move is one edit of one line: a diagonal move would need two.
 			if (urgent && important) {
 				const via = [QUADRANT[`${t.urgent},${!t.important}`], QUADRANT[`${!t.urgent},${t.important}`]].map((k) => QUADRANT_LABELS[k as keyof typeof QUADRANT_LABELS]);
-				return { kind: 'blocked', reason: `That would change both its due date and its priority. Move it to ${via[0]} or ${via[1]}, then here.` };
+				return { kind: 'blocked', reason: tr('move.twoSteps', { first: via[0] ?? '', second: via[1] ?? '' }) };
 			}
 			// Urgent: due today. Not urgent: no due date. Important: high priority. Not important: no priority.
 			if (urgent && t.urgent) return { kind: 'edit', edit: { kind: 'date', field: 'due', value: today } };
 			if (urgent) {
 				// Tasks works out the next occurrence from the dates: removing one would break the repeat.
-				if (task.recurrence) return { kind: 'blocked', reason: 'A recurring task needs its due date. Give it a later date in the list or the calendar instead.' };
+				if (task.recurrence) return { kind: 'blocked', reason: tr('move.recurringNeedsDue') };
 				return { kind: 'edit', edit: { kind: 'date', field: 'due', value: null } };
 			}
 			return { kind: 'edit', edit: { kind: 'priority', value: t.important ? 'high' : 'none' } };

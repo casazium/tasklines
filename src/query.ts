@@ -2,11 +2,13 @@
 // Note-level filtering is done by the base's own filters before rows reach here.
 
 import type { IndexedTask } from './extract.ts';
+import { labels, t } from './i18n.ts';
 import { statusKind, type Priority, type StatusKind } from './parser.ts';
 
 export const STATUS_KINDS: StatusKind[] = ['todo', 'in-progress', 'done', 'cancelled', 'other'];
-export const STATUS_LABELS: Record<StatusKind, string> = { todo: 'To do', 'in-progress': 'In progress', done: 'Done', cancelled: 'Cancelled', other: 'Other' };
+export const STATUS_LABELS = labels<StatusKind>({ todo: 'status.todo', 'in-progress': 'status.inProgress', done: 'status.done', cancelled: 'status.cancelled', other: 'status.other' });
 export const PRIORITY_ORDER: Priority[] = ['highest', 'high', 'medium', 'none', 'low', 'lowest'];
+export const PRIORITY_LABELS = labels<Priority>({ highest: 'priority.highest', high: 'priority.high', medium: 'priority.medium', none: 'priority.none', low: 'priority.low', lowest: 'priority.lowest' });
 export const DUE_PRESETS = ['any', 'overdue', 'today', 'next7', 'next30', 'has', 'none', 'range'] as const;
 export type DuePreset = (typeof DUE_PRESETS)[number];
 
@@ -231,7 +233,8 @@ export function sortRows<R extends QueryRow>(rows: R[], keys: SortKey[]): R[] {
 	});
 }
 
-const DUE_BUCKETS = ['Overdue', 'Today', 'Next 7 days', 'Later', 'No due date'];
+const DUE_BUCKET = labels({ overdue: 'dueBucket.overdue', today: 'dueBucket.today', next7: 'dueBucket.next7', later: 'dueBucket.later', none: 'dueBucket.none' });
+const dueBuckets = (): string[] => [DUE_BUCKET.overdue, DUE_BUCKET.today, DUE_BUCKET.next7, DUE_BUCKET.later, DUE_BUCKET.none];
 
 function groupLabels(row: QueryRow, key: string, today: string): string[] {
 	const t = row.task;
@@ -243,15 +246,15 @@ function groupLabels(row: QueryRow, key: string, today: string): string[] {
 		case 'status':
 			return [STATUS_LABELS[statusKind(t.status)]];
 		case 'priority':
-			return [t.priority];
+			return [PRIORITY_LABELS[t.priority]];
 		case 'tag':
 			// A task with several tags appears under each of them.
 			return t.tags.length ? t.tags : [''];
 		case 'due':
-			if (!t.due) return ['No due date'];
-			if (t.due < today) return ['Overdue'];
-			if (t.due === today) return ['Today'];
-			return [t.due <= addDays(today, 7) ? 'Next 7 days' : 'Later'];
+			if (!t.due) return [DUE_BUCKET.none];
+			if (t.due < today) return [DUE_BUCKET.overdue];
+			if (t.due === today) return [DUE_BUCKET.today];
+			return [t.due <= addDays(today, 7) ? DUE_BUCKET.next7 : DUE_BUCKET.later];
 		case 'bases':
 			return [row.baseGroup];
 		default:
@@ -264,9 +267,9 @@ function groupOrder(key: string, groups: Map<string, { first: QueryRow }>): stri
 	const fixed = (order: readonly string[]) => labels.sort((a, b) => order.indexOf(a) - order.indexOf(b));
 	switch (key) {
 		case 'due':
-			return fixed(DUE_BUCKETS);
+			return fixed(dueBuckets());
 		case 'priority':
-			return fixed(PRIORITY_ORDER);
+			return fixed(PRIORITY_ORDER.map((p) => PRIORITY_LABELS[p]));
 		case 'status':
 			return fixed(STATUS_KINDS.map((k) => STATUS_LABELS[k]));
 		case 'bases':
@@ -340,11 +343,11 @@ export function summarize(rows: Array<{ task: IndexedTask }>, today: string): Su
 
 /** "12 open · 3 overdue · 5 done (29%)" — cancelled tasks are left out of the percentage. */
 export function formatSummary(s: Summary): string {
-	const parts = [`${s.open} open`];
-	if (s.overdue) parts.push(`${s.overdue} overdue`);
+	const parts = [t('summary.open', { n: s.open })];
+	if (s.overdue) parts.push(t('summary.overdue', { n: s.overdue }));
 	const finished = s.open + s.done;
-	if (s.done) parts.push(`${s.done} done${finished ? ` (${Math.round((100 * s.done) / finished)}%)` : ''}`);
-	if (s.cancelled) parts.push(`${s.cancelled} cancelled`);
+	if (s.done) parts.push(finished ? t('summary.donePercent', { n: s.done, percent: Math.round((100 * s.done) / finished) }) : t('summary.done', { n: s.done }));
+	if (s.cancelled) parts.push(t('summary.cancelled', { n: s.cancelled }));
 	return parts.join(' · ');
 }
 

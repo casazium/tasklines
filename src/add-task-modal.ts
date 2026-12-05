@@ -1,7 +1,8 @@
 import { App, Modal, Setting } from 'obsidian';
-import { PRIORITY_ORDER } from './query.ts';
+import { PRIORITY_LABELS, PRIORITY_ORDER } from './query.ts';
 import type { Priority } from './parser.ts';
 import type { NewTask } from './writeback.ts';
+import { t } from './i18n.ts';
 
 export interface NoteChoice {
 	path: string;
@@ -25,7 +26,7 @@ export class AddTaskModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl } = this;
-		this.setTitle('New task');
+		this.setTitle(t('addTask.title'));
 
 		const submit = () => {
 			if (!this.task.text.trim()) return;
@@ -33,35 +34,35 @@ export class AddTaskModal extends Modal {
 			this.onSubmit(this.path, this.task);
 		};
 
-		new Setting(contentEl).setName('Task').addText((t) => {
-			t.setPlaceholder('What needs doing?').onChange((v) => (this.task.text = v));
+		new Setting(contentEl).setName(t('addTask.task')).addText((field) => {
+			field.setPlaceholder(t('addTask.placeholder')).onChange((v) => (this.task.text = v));
 			// The phone keyboard's action key then says Done and adds the task, which the
 			// keyboard would otherwise hide.
-			t.inputEl.setAttr('enterkeyhint', 'done');
-			t.inputEl.addEventListener('keydown', (ev) => {
+			field.inputEl.setAttr('enterkeyhint', 'done');
+			field.inputEl.addEventListener('keydown', (ev) => {
 				if (ev.key === 'Enter') {
 					ev.preventDefault();
 					submit();
 				}
 			});
-			window.setTimeout(() => t.inputEl.focus(), 0);
+			window.setTimeout(() => field.inputEl.focus(), 0);
 		});
 		new Setting(contentEl)
-			.setName('Note')
-			.setDesc('Added after the note’s last task, in the same style.')
+			.setName(t('addTask.note'))
+			.setDesc(t('addTask.noteHint'))
 			.addDropdown((d) => {
 				for (const n of this.notes) d.addOption(n.path, n.label);
 				d.setValue(this.path).onChange((v) => (this.path = v));
 			});
-		new Setting(contentEl).setName('Due').addText((t) => {
-			t.inputEl.type = 'date';
-			t.onChange((v) => (this.task.due = v || undefined));
+		new Setting(contentEl).setName(t('addTask.due')).addText((field) => {
+			field.inputEl.type = 'date';
+			field.onChange((v) => (this.task.due = v || undefined));
 		});
-		new Setting(contentEl).setName('Priority').addDropdown((d) => {
-			for (const p of PRIORITY_ORDER) d.addOption(p, p === 'none' ? '(none)' : p);
+		new Setting(contentEl).setName(t('addTask.priority')).addDropdown((d) => {
+			for (const p of PRIORITY_ORDER) d.addOption(p, PRIORITY_LABELS[p]);
 			d.setValue('none').onChange((v) => (this.task.priority = v as Priority));
 		});
-		new Setting(contentEl).addButton((b) => b.setButtonText('Add task').setCta().onClick(submit));
+		new Setting(contentEl).addButton((b) => b.setButtonText(t('addTask.add')).setCta().onClick(submit));
 	}
 
 	onClose(): void {

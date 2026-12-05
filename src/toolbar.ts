@@ -1,45 +1,46 @@
 // In-view toolbar for task-level filter, sort and group. The query it edits is saved
 // in the .base view config by the adapter, so each view keeps its own preset.
 
-import { activeQueryCount, DEFAULT_QUERY, normalizeTag, PRIORITY_ORDER, STATUS_KINDS, STATUS_LABELS, TASK_GROUP_KEYS, TASK_SORT_KEYS, type DuePreset, type TaskQuery } from './query.ts';
+import { labels, t } from './i18n.ts';
+import { activeQueryCount, DEFAULT_QUERY, normalizeTag, PRIORITY_LABELS, PRIORITY_ORDER, STATUS_KINDS, STATUS_LABELS, TASK_GROUP_KEYS, TASK_SORT_KEYS, type DuePreset, type TaskQuery } from './query.ts';
 
 export interface PropChoice {
 	id: string;
 	label: string;
 }
 
-const DUE_LABELS: Record<DuePreset, string> = {
-	any: 'Any due date',
-	overdue: 'Overdue',
-	today: 'Due today',
-	next7: 'Due in next 7 days',
-	next30: 'Due in next 30 days',
-	has: 'Has a due date',
-	none: 'No due date',
-	range: 'Due between…',
-};
-const SORT_LABELS: Record<string, string> = {
-	due: 'Due',
-	scheduled: 'Scheduled',
-	start: 'Start',
-	created: 'Created',
-	done: 'Done date',
-	priority: 'Priority',
-	status: 'Status',
-	text: 'Task text',
-	note: 'Note name',
-	position: 'Base order',
-};
-const GROUP_LABELS: Record<string, string> = {
-	bases: 'Base grouping',
-	none: 'No grouping',
-	note: 'Note',
-	section: 'Section',
-	status: 'Status',
-	due: 'Due bucket',
-	priority: 'Priority',
-	tag: 'Tag',
-};
+const DUE_LABELS = labels<DuePreset>({
+	any: 'toolbar.due.any',
+	overdue: 'toolbar.due.overdue',
+	today: 'toolbar.due.today',
+	next7: 'toolbar.due.next7',
+	next30: 'toolbar.due.next30',
+	has: 'toolbar.due.has',
+	none: 'toolbar.due.none',
+	range: 'toolbar.due.range',
+});
+const SORT_LABELS: Record<string, string> = labels({
+	due: 'toolbar.sort.due',
+	scheduled: 'toolbar.sort.scheduled',
+	start: 'toolbar.sort.start',
+	created: 'toolbar.sort.created',
+	done: 'toolbar.sort.done',
+	priority: 'toolbar.sort.priority',
+	status: 'toolbar.sort.status',
+	text: 'toolbar.sort.text',
+	note: 'toolbar.sort.note',
+	position: 'toolbar.sort.position',
+});
+const GROUP_LABELS: Record<string, string> = labels({
+	bases: 'toolbar.group.bases',
+	none: 'toolbar.group.none',
+	note: 'toolbar.group.note',
+	section: 'toolbar.group.section',
+	status: 'toolbar.group.status',
+	due: 'toolbar.group.due',
+	priority: 'toolbar.group.priority',
+	tag: 'toolbar.group.tag',
+});
 
 export class TaskToolbar {
 	private el: HTMLElement;
@@ -106,7 +107,7 @@ export class TaskToolbar {
 			const active = activeQueryCount(this.showGroup ? q : { ...q, group: DEFAULT_QUERY.group, subgroup: DEFAULT_QUERY.subgroup });
 			const toggle = header.createEl('button', {
 				cls: `tasklines-btn tasklines-filter-toggle${active ? ' is-active' : ''}`,
-				text: `${this.expanded ? '▾' : '▸'} ${this.showGroup ? 'Filter, sort, group' : 'Filter, sort'}${active ? ` (${active})` : ''}`,
+				text: `${this.expanded ? '▾' : '▸'} ${this.showGroup ? t('toolbar.filterSortGroup') : t('toolbar.filterSort')}${active ? ` (${active})` : ''}`,
 				attr: { 'aria-expanded': String(this.expanded) },
 			});
 			toggle.addEventListener('click', () => {
@@ -114,91 +115,91 @@ export class TaskToolbar {
 				this.build();
 			});
 			this.selectButton(header);
-			const add = header.createEl('button', { cls: 'tasklines-btn mod-cta tasklines-add', text: 'New task', attr: { 'aria-label': 'Add a new task' } });
+			const add = header.createEl('button', { cls: 'tasklines-btn mod-cta tasklines-add', text: t('toolbar.newTask'), attr: { 'aria-label': t('toolbar.newTaskLabel') } });
 			add.addEventListener('click', () => this.onAdd());
 			if (!this.expanded) return;
 		}
 
 		// Row 1: status and priority chips.
 		const chips = this.el.createDiv({ cls: 'tasklines-toolbar-row' });
-		this.chipSet(chips, 'Status', STATUS_KINDS, q.statuses, (s) => STATUS_LABELS[s] ?? s, (v) => this.set({ statuses: v }));
-		this.chipSet(chips, 'Priority', PRIORITY_ORDER, q.priorities, (p) => p[0]?.toUpperCase() + p.slice(1), (v) => this.set({ priorities: v }));
+		this.chipSet(chips, t('toolbar.status'), STATUS_KINDS, q.statuses, (s) => STATUS_LABELS[s] ?? s, (v) => this.set({ statuses: v }));
+		this.chipSet(chips, t('toolbar.priority'), PRIORITY_ORDER, q.priorities, (p) => PRIORITY_LABELS[p], (v) => this.set({ priorities: v }));
 
 		// Row 2: due, tags, text.
 		const filters = this.el.createDiv({ cls: 'tasklines-toolbar-row' });
-		const due = this.select(filters, 'Due', Object.entries(DUE_LABELS), q.due);
+		const due = this.select(filters, t('toolbar.due'), Object.entries(DUE_LABELS), q.due);
 		due.addEventListener('change', () => this.set({ due: due.value as DuePreset }));
 		if (q.due === 'range') {
 			for (const key of ['dueFrom', 'dueTo'] as const) {
-				const input = filters.createEl('input', { type: 'date', cls: 'tasklines-date', attr: { 'aria-label': key === 'dueFrom' ? 'Due from' : 'Due to' } });
+				const input = filters.createEl('input', { type: 'date', cls: 'tasklines-date', attr: { 'aria-label': key === 'dueFrom' ? t('toolbar.dueFrom') : t('toolbar.dueTo') } });
 				input.value = q[key];
 				input.addEventListener('change', () => this.set({ [key]: input.value }, false));
 			}
 		}
 		const doneChoices: Array<[string, string]> = [
-			['all', 'All completed'],
-			['0', 'Completed today'],
-			['7', 'Completed in last 7 days'],
-			['30', 'Completed in last 30 days'],
+			['all', t('toolbar.done.all')],
+			['0', t('toolbar.done.today')],
+			['7', t('toolbar.done.7')],
+			['30', t('toolbar.done.30')],
 		];
 		const doneValue = q.doneWithinDays === null ? 'all' : String(q.doneWithinDays);
-		const doneSel = this.select(filters, 'Completed tasks', doneChoices, doneValue);
+		const doneSel = this.select(filters, t('toolbar.completedTasks'), doneChoices, doneValue);
 		doneSel.addEventListener('change', () => this.set({ doneWithinDays: doneSel.value === 'all' ? null : Number(doneSel.value) }));
-		const tags = filters.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: 'Tags: #work #home', 'aria-label': 'Filter by tags' } });
+		const tags = filters.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: t('toolbar.tagsPlaceholder'), 'aria-label': t('toolbar.tagsLabel') } });
 		tags.value = q.tags.join(' ');
 		tags.addEventListener('input', () => this.setLater({ tags: tags.value.split(/[\s,]+/).map(normalizeTag).filter(Boolean) }));
-		const text = filters.createEl('input', { type: 'search', cls: 'tasklines-input', attr: { placeholder: 'Search task text', 'aria-label': 'Search task text' } });
+		const text = filters.createEl('input', { type: 'search', cls: 'tasklines-input', attr: { placeholder: t('toolbar.search'), 'aria-label': t('toolbar.search') } });
 		text.value = q.text;
 		text.addEventListener('input', () => this.setLater({ text: text.value }));
 
 		// Row 3: sort keys and group.
 		const order = this.el.createDiv({ cls: 'tasklines-toolbar-row' });
-		order.createSpan({ cls: 'tasklines-label', text: 'Sort' });
+		order.createSpan({ cls: 'tasklines-label', text: t('toolbar.sort') });
 		const sortChoices: Array<[string, string]> = [
 			...TASK_SORT_KEYS.map((k): [string, string] => [k, SORT_LABELS[k] ?? k]),
 			...this.props.map((p): [string, string] => [`prop:${p.id}`, p.label]),
 		];
 		q.sort.forEach((s, i) => {
 			const wrap = order.createSpan({ cls: 'tasklines-sort-key' });
-			const sel = this.select(wrap, `Sort key ${i + 1}`, sortChoices, s.key);
+			const sel = this.select(wrap, t('toolbar.sortKey', { n: i + 1 }), sortChoices, s.key);
 			sel.addEventListener('change', () => this.set({ sort: q.sort.map((x, j) => (j === i ? { ...x, key: sel.value } : x)) }));
-			const dir = wrap.createEl('button', { cls: 'tasklines-btn', text: s.desc ? '↓' : '↑', attr: { 'aria-label': s.desc ? 'Descending' : 'Ascending' } });
+			const dir = wrap.createEl('button', { cls: 'tasklines-btn', text: s.desc ? '↓' : '↑', attr: { 'aria-label': s.desc ? t('toolbar.descending') : t('toolbar.ascending') } });
 			dir.addEventListener('click', () => this.set({ sort: q.sort.map((x, j) => (j === i ? { ...x, desc: !x.desc } : x)) }));
-			const rm = wrap.createEl('button', { cls: 'tasklines-btn', text: '×', attr: { 'aria-label': 'Remove sort key' } });
+			const rm = wrap.createEl('button', { cls: 'tasklines-btn', text: '×', attr: { 'aria-label': t('toolbar.removeSortKey') } });
 			rm.addEventListener('click', () => this.set({ sort: q.sort.filter((_, j) => j !== i) }));
 		});
 		if (q.sort.length < 3) {
-			const add = order.createEl('button', { cls: 'tasklines-btn', text: q.sort.length ? '+ then by' : '+ add sort' });
+			const add = order.createEl('button', { cls: 'tasklines-btn', text: q.sort.length ? t('toolbar.thenBy') : t('toolbar.addSort') });
 			add.addEventListener('click', () => this.set({ sort: [...q.sort, { key: q.sort.length ? 'priority' : 'due', desc: false }] }));
 		}
 
 		if (this.showGroup) {
 			// Label and dropdown stay together when the row wraps.
 			const groupWrap = order.createSpan({ cls: 'tasklines-control' });
-			groupWrap.createSpan({ cls: 'tasklines-label', text: 'Group' });
+			groupWrap.createSpan({ cls: 'tasklines-label', text: t('toolbar.group') });
 			const groupChoices: Array<[string, string]> = [
 				...TASK_GROUP_KEYS.map((k): [string, string] => [k, GROUP_LABELS[k] ?? k]),
 				...this.props.map((p): [string, string] => [`prop:${p.id}`, p.label]),
 			];
-			const group = this.select(groupWrap, 'Group tasks by', groupChoices, q.group);
+			const group = this.select(groupWrap, t('toolbar.groupBy'), groupChoices, q.group);
 			// A second level that the new group makes meaningless ("No grouping", or the same key) is cleared, so it can't come back unseen.
 			group.addEventListener('change', () => this.set(group.value === 'none' || group.value === q.subgroup ? { group: group.value, subgroup: 'none' } : { group: group.value }));
 			// A second level, inside each group. Hidden while there are no groups to split.
 			if (q.group !== 'none') {
 				const thenWrap = order.createSpan({ cls: 'tasklines-control' });
-				thenWrap.createSpan({ cls: 'tasklines-label', text: 'Then by' });
-				const thenChoices: Array<[string, string]> = [['none', 'Nothing'], ...groupChoices.filter(([k]) => k !== 'none' && k !== q.group)];
-				const then = this.select(thenWrap, 'Then group by', thenChoices, q.subgroup === q.group ? 'none' : q.subgroup);
+				thenWrap.createSpan({ cls: 'tasklines-label', text: t('toolbar.thenByLabel') });
+				const thenChoices: Array<[string, string]> = [['none', t('toolbar.nothing')], ...groupChoices.filter(([k]) => k !== 'none' && k !== q.group)];
+				const then = this.select(thenWrap, t('toolbar.thenGroupBy'), thenChoices, q.subgroup === q.group ? 'none' : q.subgroup);
 				then.addEventListener('change', () => this.set({ subgroup: then.value }));
 			}
 		}
 
 		if (!this.collapsible) {
-			const add = order.createEl('button', { cls: 'tasklines-btn mod-cta tasklines-add', text: 'New task', attr: { 'aria-label': 'Add a new task' } });
+			const add = order.createEl('button', { cls: 'tasklines-btn mod-cta tasklines-add', text: t('toolbar.newTask'), attr: { 'aria-label': t('toolbar.newTaskLabel') } });
 			add.addEventListener('click', () => this.onAdd());
 			this.selectButton(order);
 		}
-		const reset = order.createEl('button', { cls: 'tasklines-btn tasklines-reset', text: 'Reset' });
+		const reset = order.createEl('button', { cls: 'tasklines-btn tasklines-reset', text: t('toolbar.reset') });
 		reset.addEventListener('click', () =>
 			this.set({ statuses: [], priorities: [], due: 'any', dueFrom: '', dueTo: '', tags: [], text: '', doneWithinDays: null, sort: [], group: 'bases', subgroup: 'none' }),
 		);
@@ -206,7 +207,7 @@ export class TaskToolbar {
 
 	private selectButton(parent: HTMLElement): void {
 		if (!this.onSelect) return;
-		const b = parent.createEl('button', { cls: 'tasklines-btn tasklines-select-mode', text: 'Select', attr: { 'data-focus-key': 'select' } });
+		const b = parent.createEl('button', { cls: 'tasklines-btn tasklines-select-mode', text: t('toolbar.select'), attr: { 'data-focus-key': 'select' } });
 		this.showSelecting(b);
 		b.addEventListener('click', () => this.onSelect?.());
 	}
@@ -220,7 +221,7 @@ export class TaskToolbar {
 	private showSelecting(b: HTMLElement): void {
 		b.toggleClass('is-active', this.selecting);
 		b.setAttr('aria-pressed', String(this.selecting));
-		b.setAttr('aria-label', this.selecting ? 'Leave select mode' : 'Select tasks to change several at once');
+		b.setAttr('aria-label', this.selecting ? t('toolbar.leaveSelect') : t('toolbar.startSelect'));
 	}
 
 	/** Put keyboard focus back on Select (after leaving select mode). */
@@ -242,7 +243,7 @@ export class TaskToolbar {
 		const sel = parent.createEl('select', { cls: 'dropdown tasklines-select', attr: { 'aria-label': label } });
 		for (const [v, text] of choices) sel.createEl('option', { value: v, text });
 		// Keep a saved value visible even if its property is not in this base any more.
-		if (!choices.some(([v]) => v === value)) sel.createEl('option', { value, text: `${value} (missing)` });
+		if (!choices.some(([v]) => v === value)) sel.createEl('option', { value, text: t('toolbar.missing', { value }) });
 		sel.value = value;
 		return sel;
 	}

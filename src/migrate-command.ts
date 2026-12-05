@@ -1,11 +1,12 @@
 import { normalizePath, Notice, TFile, type Editor, type MarkdownFileInfo, type MarkdownView, type Plugin } from 'obsidian';
 import { findDataviewBlock, migrationToBase, translateDataviewTask } from './dataview-migrate.ts';
+import { t, tn } from './i18n.ts';
 
 /** Command: turn the Dataview TASK query under the cursor into a .base file next to the note. */
 export function registerMigrateCommand(plugin: Plugin): void {
 	plugin.addCommand({
 		id: 'convert-dataview-task-query',
-		name: 'Convert Dataview task query under cursor to a base',
+		name: t('command.migrate'),
 		editorCheckCallback: (checking: boolean, editor: Editor, ctx: MarkdownView | MarkdownFileInfo) => {
 			const block = findDataviewBlock(editor.getValue().split(/\r?\n/), editor.getCursor().line);
 			if (!block || !/^\s*task\b/i.test(block.source) || !ctx.file) return false;
@@ -32,8 +33,7 @@ async function convert(plugin: Plugin, note: TFile, source: string): Promise<voi
 	const name = file.name;
 	const warn = migration.warnings.length;
 	new Notice(
-		`Tasklines: created ${name}${warn ? ` — ${warn} part${warn === 1 ? '' : 's'} need checking (listed at the top of the file)` : ''}. ` +
-			`Your note is unchanged; embed the base with ![[${name}]].`,
+		`Tasklines: ${warn ? tn('migrate.createdWarn', warn, { name }) : t('migrate.created', { name })}`,
 		10000,
 	);
 	if (file instanceof TFile) await app.workspace.getLeaf('tab').openFile(file);

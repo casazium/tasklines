@@ -4,6 +4,7 @@
 // from the note it is given, so tests can run it against a fake note.
 
 import { toggleInContent, type ToggleOptions } from './writeback.ts';
+import { labels, t } from './i18n.ts';
 
 export interface TaskTarget {
 	path: string;
@@ -29,25 +30,22 @@ export interface NoteIO {
 	process(fn: (data: string) => string): Promise<unknown>;
 }
 
-export const FAILURE_TEXT: Record<string, string> = {
-	'line-missing': 'The task is no longer in the note.',
-	'line-changed': 'The task line changed since the view was drawn.',
-	'not-a-task': 'That line is no longer a task.',
-	'recurring-needs-tasks': 'Completing a recurring task needs the Tasks plugin (7.2.0 or later), so the next occurrence is created. Open the note to complete it there.',
-	'bad-external-output': 'The Tasks plugin returned an unexpected result.',
-	'recurring-outside-global-filter':
-		'This recurring task does not contain your Tasks global filter, so the Tasks plugin would complete it without creating the next occurrence. Add the filter to the line, or complete it in the note.',
-	'not-completed': 'The Tasks plugin would move this task to a status other than done (it follows your Tasks status cycle). Complete it in the note instead.',
-	'invalid-edit': 'That change could not be made safely on this line (it has repeated or ambiguous fields). Make it in the note instead.',
-	'tasks-localized-dates':
-		"The Tasks plugin would write this recurring task's dates in your language's digits, which can't be read back as dates. To complete it, switch Obsidian to a language that uses 0-9, or edit the line by hand.",
-	'tasks-format-mismatch':
-		'The Tasks plugin is set to a different task format than this line uses (emoji or Dataview), so it cannot create the next occurrence. Change the format in the Tasks settings, or complete it in the note.',
-};
+export const FAILURE_TEXT: Readonly<Record<string, string>> = labels({
+	'line-missing': 'write.lineMissing',
+	'line-changed': 'write.lineChanged',
+	'not-a-task': 'modal.editText.notATask',
+	'recurring-needs-tasks': 'write.recurringNeedsTasks',
+	'bad-external-output': 'write.badExternalOutput',
+	'recurring-outside-global-filter': 'write.outsideGlobalFilter',
+	'not-completed': 'write.notCompleted',
+	'invalid-edit': 'write.invalidEdit',
+	'tasks-localized-dates': 'write.localizedDates',
+	'tasks-format-mismatch': 'write.formatMismatch',
+});
 
-export const MISSING_MESSAGE = 'The note was moved or deleted.';
-export const BUSY_MESSAGE = 'Another change to this task was still being written.';
-export const ERROR_MESSAGE = 'Could not write the change.';
+export const missingMessage = (): string => t('write.missing');
+export const busyMessage = (): string => t('write.busy');
+export const errorMessage = (): string => t('write.error');
 
 /**
  * One checked write. `note` is null when the note no longer exists. `pending` holds the tasks
@@ -56,8 +54,8 @@ export const ERROR_MESSAGE = 'Could not write the change.';
  */
 export async function checkedWrite(note: NoteIO | null, target: TaskTarget, pending: Set<string>, compute: Compute): Promise<WriteResult> {
 	const key = `${target.path}:${target.line}`;
-	if (pending.has(key)) return { status: 'busy', message: BUSY_MESSAGE };
-	if (!note) return { status: 'missing', message: MISSING_MESSAGE };
+	if (pending.has(key)) return { status: 'busy', message: busyMessage() };
+	if (!note) return { status: 'missing', message: missingMessage() };
 	pending.add(key);
 	const refused = (f: Failure): WriteResult => ({ status: 'refused', reason: f.reason, message: FAILURE_TEXT[f.reason] ?? f.detail });
 	try {
@@ -80,7 +78,7 @@ export async function checkedWrite(note: NoteIO | null, target: TaskTarget, pend
 		return { status: 'written', lines: result.newLines ?? (result.newLine !== undefined ? [result.newLine] : []) };
 	} catch (err) {
 		console.error('Tasklines: write failed', err);
-		return { status: 'error', message: ERROR_MESSAGE };
+		return { status: 'error', message: errorMessage() };
 	} finally {
 		pending.delete(key);
 	}
