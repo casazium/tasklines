@@ -111,10 +111,13 @@
 .is-wrapping .tasklines-row > .tasklines-editable { line-height: 20px; }
 .is-wrapping .tasklines-row > .tasklines-text { white-space: normal; align-items: flex-start; }
 .is-wrapping .tasklines-text .tasklines-open { overflow-wrap: anywhere; }
-/* Small things beside the text sit level with its first line. */
-.is-wrapping .tasklines-text > :not(.tasklines-open) { margin-block-start: 2px; }
+/* Small things beside the text sit level with its first line, and no taller than it (a 🔁's
+   line is taller than the text's, which would make a one-line row a pixel too tall). */
+.is-wrapping .tasklines-text > :not(.tasklines-open) { margin-block-start: 2px; line-height: 16px; }
 .tasklines-view .is-wrapping .tasklines-text > input.tasklines-checkbox { margin-block-start: calc((20px - var(--checkbox-size, 16px)) / 2); }
 .tasklines-view.tasklines-touch .is-wrapping .tasklines-text > input.tasklines-checkbox { margin-block: -1px; }
+/* The touch ✎ keeps its larger tap area but takes only the line's height. */
+.tasklines-view.tasklines-touch .is-wrapping .tasklines-text > .tasklines-edit-text { margin-block: -2px; }
 
 /* Must out-rank `.tasklines-grid > div`, which sets padding on every cell. */
 .tasklines-grid > .tasklines-text { padding-inline-start: calc(8px + var(--tasklines-depth, 0) * 1.25em); }
