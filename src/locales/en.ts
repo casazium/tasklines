@@ -430,6 +430,11 @@ export const en = {
 	'settings.indexing': 'Indexing',
 	'settings.excluded': 'Excluded folders',
 	'settings.excludedDesc': 'Tasks in these folders (one per line) never appear, even if a base selects their notes. Useful for templates and archives.',
+	'settings.languageGroup': 'Language',
+	'settings.language': 'Show Tasklines in',
+	'settings.languageDesc': "Choose English to keep Tasklines' menus and messages in English, whatever language Obsidian uses. Restart Obsidian, or turn Tasklines off and on, for the change to take effect.",
+	'settings.language.auto': "Obsidian's language",
+	'settings.language.en': 'English',
 	'settings.restoreDefaults': 'Restore defaults',
 
 	// ---- Commands ----

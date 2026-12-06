@@ -7,17 +7,17 @@ import { registerMigrateCommand } from './migrate-command.ts';
 import { applyStatusSetting, DEFAULT_SETTINGS, excludedFolders, TasklinesSettingTab, type TasklinesSettings } from './settings.ts';
 import { describeUndo } from './undo-history.ts';
 import { TaskWriter } from './writer.ts';
-import { setLanguage, t } from './i18n.ts';
+import { languageFor, setLanguage, t } from './i18n.ts';
 
 export default class TasklinesPlugin extends Plugin {
 	private index!: TaskIndex;
 	private taskSettings: TasklinesSettings = { ...DEFAULT_SETTINGS };
 
 	async onload(): Promise<void> {
-		// Before anything shows words: view names, commands and settings are read in this language.
-		setLanguage(getLanguage());
 		const saved = (await this.loadData()) as Partial<TasklinesSettings> | null;
 		Object.assign(this.taskSettings, saved ?? {});
+		// Before anything shows words: view names, commands and settings are read in this language.
+		setLanguage(languageFor(this.taskSettings.language, getLanguage()));
 		applyStatusSetting(this.taskSettings);
 		this.index = new TaskIndex(this.app, () => excludedFolders(this.taskSettings));
 		this.addSettingTab(

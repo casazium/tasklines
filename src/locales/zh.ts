@@ -423,6 +423,11 @@ export const zh: Table = {
 	'settings.indexing': '索引',
 	'settings.excluded': '排除的文件夹',
 	'settings.excludedDesc': '这些文件夹（每行一个）中的任务永远不会显示，即使 Base 选取了其中的笔记。适用于模板和归档。',
+	'settings.languageGroup': '语言',
+	'settings.language': 'Tasklines 显示语言',
+	'settings.languageDesc': '选择 English，Tasklines 的菜单和消息将始终显示为英文，不随 Obsidian 的语言变化。重启 Obsidian，或关闭再开启 Tasklines 后生效。',
+	'settings.language.auto': '跟随 Obsidian',
+	'settings.language.en': 'English',
 	'settings.restoreDefaults': '恢复默认',
 
 	// ---- Commands ----
