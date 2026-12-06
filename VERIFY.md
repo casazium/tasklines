@@ -1066,10 +1066,10 @@ A coverage and edge-case review after #110 found gaps, all in tests except three
 
 Still to check by hand in the release pass:
 
-- [ ] **Text cells:** Escape cancels and leaves the line as it was. Clicking away saves.
-- [ ] **Tag dialog:** an invalid tag (`123`) disables the button and shows the reason. Escape cancels.
+- [x] **Text cells** (desktop, 2026-12-05, real mouse and keys): Escape in the Tags and Repeat cells closed them and left the note unchanged. Clicking away saved: `#work` was added to the Tags cell, and `every month` to the Repeat cell.
+- [x] **Tag dialog** (desktop, 2026-12-05): typing `123` showed "“123” can’t be a tag…" and disabled **Add tag**. Enter did nothing, and Escape closed the dialog without writing.
 - [x] **Bulk Remove tag with a global filter set** (desktop, 2026-12-05, filter `#task`): removing `#task` from 4 tasks refused the 2 that hold it and skipped the 2 without it; removing `#work` changed 3 and skipped 1. In a cell, clearing `#tasks #work` kept `#tasks` and the notice now names the filter: "#tasks stays: it holds the Tasks plugin's global filter, #task, …".
-- [ ] **Sidebar command** after `Tasks in this note.base` is renamed (it creates a new one), and when a folder has that name (it says it couldn't create the file).
+- [x] **Sidebar command** (desktop, 2026-12-05): after `Tasks in this note.base` was renamed, the renamed base stayed open in the sidebar and the command created a new one, opened as a second sidebar tab. With a folder of that name it said "could not create Tasks in this note.base: File already exists." and left the folder alone.
 
 ## Wrap long tasks
 
@@ -1080,3 +1080,50 @@ A view option, **Wrap long tasks** (off by default), lets a row grow to show a l
 - [x] **Desktop** (2026-12-05, a 300-task scratch note, one in three tasks long, driven over the DevTools protocol): long rows 129px and one-line rows 30px, the same as unwrapped; the checkbox is centred on the first line. Scrolled to a quarter, half and three quarters: no gaps between rows and the viewport covered. The last task is reachable. Adding a line to the note kept the same first visible row at the same place. A wider pane rewrapped the long rows to 69px, and back to 129px. Turning the option off went back to fixed 30px rows.
 - [ ] **Phone:** wrapped rows with the taller touch rows (40px), and the checkbox level with the first line. Leave it for the release pass.
 - [ ] **Chinese:** the option's name, 长任务自动换行, reads naturally (jeanys, discussion #61).
+
+## Release 1.8.0
+
+Batch: the timeline in the plugin's description (#106), timeline select mode (#107), menus and messages in Obsidian's language with Simplified Chinese (#108), the current note's tasks in the sidebar (#109), editing tags and repeat rules (#110) and its test gaps (#111), and wrapping long tasks (#112). Steps 1 to 3 of the full pass ran on 2026-12-05 on `main` at 5ab4236:
+
+- [x] Build, lint (no warnings) and 4,091 tests.
+- [x] Fuzz at 200,000 cases (seed 7): no failures. 199,581 tag edits (419 refused), 198,804 repeat edits (1,196 refused), 199,191 two-date moves (809 refused).
+- [x] Desktop (macOS, Obsidian 1.15.1, Tasks 8.6.0):
+  - **Feature sections:** the hand checks still open above (text cells, tag dialog, bulk Remove tag with a global filter, the sidebar command after a rename or with a folder in the way) are now done.
+  - **Quick pass:** the list shows 14 tasks and the board 15 cards. Ticking `Write announcement` in the list wrote `- [x] … ✅ 2026-12-05`, and unticking it on the board's Done column put `Alpha.md` back exactly.
+  - **Redraw:** `Project tasks.base` opened with Tasklines off showed "Unknown view type: tasklines"; turning it back on redrew its 14 tasks with its saved filter, in the same tab. The embedded base in `Manual tests/Other languages.md` redrew its 7.
+  - **Arabic and right-to-left** (`Other languages.md`): the list, board and calendar mirror; the calendar week starts on Saturday and its headings line up. Tasklines' menus and commands fall back to English (there's no Arabic table). Writing back used 0–9 digits throughout: a due date set from the list, a card moved to Tomorrow on the board (by due date), and a task moved to Tomorrow in the calendar. Ticking and unticking the plain task restored the note; ticking the recurring task was refused with the digits notice and nothing changed; `مراجعة التقرير` completed with `✅ 2026-12-05`, keeping its due date and priority. New in this batch: the Tags cell added `#عمل` to an Arabic line and the Repeat cell `🔁 every week` to a Hebrew one, both typed right to left; with **Wrap long tasks** on, the mixed Arabic and English task wrapped under its checkbox. Obsidian was switched back to English afterwards.
+  - **Found:**
+    - With **Wrap long tasks** on, a one-line row with a 🔁 icon was 31px instead of 30, because the icon's line was taller than the text's. Checking touch sizing then showed wrapped rows at 45px instead of 40, from the touch ✎ button's larger padding. Fixed in `styles.css`: the small items beside the text take a 16px line, and the touch ✎ keeps its 24px tap area with negative margins. Rechecked (a 🔁 task, a Waiting task, a done task and a long one): every one-line row is 30px, and 40px with touch sizing; on touch, the checkbox, text and ✎ share one centre line.
+    - In right-to-left, the stats line's English text reads out of order ("notes (…) · 1 · 6 open"): the bidi rules separate the note count from "notes". This dates from before the batch.
+  - Note for testers: on macOS, Obsidian uses native menus by default, so a script can't see or click the ⋯ menus. Turn off **Settings → Appearance → Native menus** in the test vault for scripted checks, and turn it back on afterwards.
+- [x] Android emulator (API 37, Obsidian 1.15.1, Tasks 8.6.0, a 411 px phone), with this branch's build. Taps and typing are real (`adb input`):
+  - The list shows 14 tasks and the board 15 cards.
+  - **Wrap long tasks:** one-line rows are 40px; long tasks wrap, and the checkbox, text and ✎ line up.
+  - **Tags and Repeat cells:** tapping the Tags cell and typing `#phone` wrote it; tapping Repeat and typing `every 2 weeks` wrote `🔁 every 2 weeks`. **Undo last change** undid both, in order.
+  - **More › Add tag…** in select mode opened the tag dialog, which fits above the keyboard with the known tags suggested. `phonebulk` added `#phonebulk` to 2 of 2 tasks, and the bar's **Undo** put both back ("Undid 2 of 2 changes.").
+  - **New task** added `- [ ] Phone new task` to `Alpha.md`.
+  - **Sidebar command:** opens the right drawer with its notice; the Open tasks view lists Beta's 6 open tasks, task and status in view.
+  - **Timeline select mode:** the two-row bar (count, Select all, Undo, Done; then Complete, Date, More) fits above the chart with nothing cut off.
+  - Afterwards the scratch files were deleted and the notes pushed back; the emulator's vault matches the repo (its `styles.css` is now this build).
+- [x] iPhone (Obsidian for iOS through iPhone Mirroring, the iCloud test vault with this branch's build, reloaded once it had synced). Every write was diffed on the Mac:
+  - The list shows 14 tasks and the board 15 cards.
+  - **Wrap long tasks** is in the phone's Configure view sheet. Turned on, long tasks wrap to two lines with the checkbox, 🔁 and ✎ on the first, and short tasks keep their height.
+  - **Tags and Repeat cells:** `every week` in Repeat and `#iphone` in Tags wrote `🔁 every week #iphone` on `Write announcement`. **Undo last change** undid the tag, then the rule ("Undid the repeat rule change on …"), leaving `Alpha.md` byte for byte as before.
+  - **Timeline select mode:** the two-row bar fits above the chart. With one row ticked, **More › Add tag…** (the iOS menu lists Tags › Add tag…, Remove tag…) added `#phonetest` at the end of the line, after `🆔 kickoff` ("Added #phonetest to 1 of 1 task."), and the bar's **Undo** restored the note byte for byte. Priorities in the menu read "No priority".
+  - **New task** added `- [ ] iPhone new task` as one line after the last task in `Alpha.md`.
+  - **Sidebar command:** created `Tasks in this note.base` with its notice and opened the right drawer with Beta's 6 open tasks.
+  - Afterwards the scratch files were deleted and the notes put back; the iCloud vault's notes and bases match the repo.
+  - Notes for testers: in the background, keystrokes didn't reach the phone (a word arrived as "aaa"), so this run used full-screen control. Taps on iOS sheets need a short press (button down, 0.15 s, up); a plain click closed the sheet. iOS menus scroll with the arrow keys, not the wheel or a drag. The grid scrolls sideways with the wheel.
+- [x] Windows (hypatia over Tailscale, Obsidian 1.15.1, Tasks 8.6.0, a separate profile and a throwaway copy of the test vault with `Alpha.md` and `Beta.md` in CRLF, driven over SSH and the DevTools protocol), with this branch's build. After every step the note was read back as raw bytes:
+  - **Cells:** Tags (`#launch`; clearing `#spec`; `#home #errand` on a Dataview line) and Repeat (`🔁 every week`; `[repeat:: every month]` on an indented Dataview line; clearing a Dataview rule) each changed only their own line, kept all CRLF endings (27 in Alpha, 15 in Beta) with no bare LF, and **Undo last change** restored the file byte for byte.
+  - **Bulk:** Add tag `#bulk` wrote 16 of 16 tasks across both notes with CRLF kept; the bar's **Undo** restored both byte for byte. With the Tasks global filter set to `#spec`, Remove `#spec` refused the one task holding it and skipped the rest.
+  - **Tasks plugin:** ticking `Recurring: water plants` added the next occurrence above the completed line, with all 16 CRLF endings.
+  - **Sidebar command:** created `Tasks in this note.base` and opened it in the right sidebar with Beta's 6 open tasks.
+  - **Wrap long tasks:** one-line rows are 30px.
+  - Cleanup: Obsidian stopped and the test folder removed. The real `obsidian.json` wasn't touched (last written 20 Nov).
+  - Notes for testers:
+    - Obsidian started from an SSH session exits when that session ends; keep the session open (start it, then wait on its process).
+    - A fresh profile opens the vault in Restricted Mode with a "Do you trust the author of this vault?" window. While that window is open it takes focus back from any cell editor, which closes at once. Close the window before testing.
+    - Pack the vault with `COPYFILE_DISABLE=1 tar`: macOS `._` files land on Windows as a file named `._.` that PowerShell can't delete (`rd /s /q "\\?\<path>"` can).
+- [x] Release notes: `docs/release-notes-1.8.0.md`, to paste into the GitHub release.
+- [ ] Chinese: waiting on jeanys (discussion #61).
