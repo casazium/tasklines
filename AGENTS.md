@@ -37,7 +37,7 @@ npm run bench   # index/query timing on a synthetic vault
 | `src/indexer.ts` | Per-file task cache keyed by mtime, invalidation listeners |
 | `src/query.ts` | Task-level filter, sort, group (two levels), summaries |
 | `src/tint.ts` | The views' Color option: tints and their words for screen readers (pure) |
-| `src/view.ts`, `src/virtual-list.ts`, `src/toolbar.ts` | Rendering |
+| `src/view.ts`, `src/virtual-list.ts`, `src/row-layout.ts`, `src/toolbar.ts` | Rendering; `row-layout.ts` keeps row positions when long tasks wrap (pure) |
 | `src/board.ts`, `src/board-view.ts` | Task board: columns and moves (pure), cards and drag and drop |
 | `src/calendar.ts`, `src/calendar-view.ts` | Task calendar: month grid, agenda and date moves (pure), rendering |
 | `src/edit.ts`, `src/writeback.ts`, `src/checked-write.ts`, `src/writer.ts` | Editing and writing back: the new line (pure), the checked write (pure, tested on a fake note), the Obsidian glue |

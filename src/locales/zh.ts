@@ -199,6 +199,7 @@ export const zh: Table = {
 	'option.colorProperty': '颜色属性',
 	'option.colorPropertyHint': '颜色设为“笔记属性”时使用',
 	'option.showToolbar': '显示任务工具栏',
+	'option.wrapRows': '长任务自动换行',
 	'option.zoom': '缩放',
 	'option.date': '日期',
 	'option.layout': '布局',

@@ -200,6 +200,7 @@ export const en = {
 	'option.colorProperty': 'Color property',
 	'option.colorPropertyHint': 'Used when Color is Note property',
 	'option.showToolbar': 'Show task toolbar',
+	'option.wrapRows': 'Wrap long tasks',
 	'option.zoom': 'Zoom',
 	'option.date': 'Date',
 	'option.layout': 'Layout',

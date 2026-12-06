@@ -1068,5 +1068,15 @@ Still to check by hand in the release pass:
 
 - [ ] **Text cells:** Escape cancels and leaves the line as it was. Clicking away saves.
 - [ ] **Tag dialog:** an invalid tag (`123`) disables the button and shows the reason. Escape cancels.
-- [ ] **Bulk Remove tag with a global filter set:** tasks where the filter would go are refused with the reason, and the rest change.
+- [x] **Bulk Remove tag with a global filter set** (desktop, 2026-12-05, filter `#task`): removing `#task` from 4 tasks refused the 2 that hold it and skipped the 2 without it; removing `#work` changed 3 and skipped 1. In a cell, clearing `#tasks #work` kept `#tasks` and the notice now names the filter: "#tasks stays: it holds the Tasks plugin's global filter, #task, …".
 - [ ] **Sidebar command** after `Tasks in this note.base` is renamed (it creates a new one), and when a folder has that name (it says it couldn't create the file).
+
+## Wrap long tasks
+
+A view option, **Wrap long tasks** (off by default), lets a row grow to show a long task's whole text. Only the task text wraps; other cells stay on one line, and every cell lines up at the top.
+
+- `src/row-layout.ts` (pure) keeps each row's position: rows not yet drawn count as one row tall, drawn rows give their real height, kept by key (note path and line) so a refresh that moves a row keeps its height. `tests/row-layout.test.ts` checks that unmeasured rows give exactly the old fixed-height positions and range, and that on random heights the range holds exactly the rows in view.
+- `src/virtual-list.ts` measures drawn rows only when wrapping is on. When rows above the first one in view change height, it scrolls by the same amount so the view doesn't jump. A width change forgets the measured heights so rows rewrap.
+- [x] **Desktop** (2026-12-05, a 300-task scratch note, one in three tasks long, driven over the DevTools protocol): long rows 129px and one-line rows 30px, the same as unwrapped; the checkbox is centred on the first line. Scrolled to a quarter, half and three quarters: no gaps between rows and the viewport covered. The last task is reachable. Adding a line to the note kept the same first visible row at the same place. A wider pane rewrapped the long rows to 69px, and back to 129px. Turning the option off went back to fixed 30px rows.
+- [ ] **Phone:** wrapped rows with the taller touch rows (40px), and the checkbox level with the first line. Leave it for the release pass.
+- [ ] **Chinese:** the option's name, 长任务自动换行, reads naturally (jeanys, discussion #61).
