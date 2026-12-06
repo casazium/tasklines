@@ -364,7 +364,9 @@
 }
 
 /* Each task keeps its own language's direction, so in a right-to-left vault English text is cut off
-   at its end and numbers stay beside their words. */
+   at its end and numbers stay beside their words. The stats line reads in its words' direction as a
+   whole, so its counts stay in order when Tasklines' language and the vault's direction differ. */
+.tasklines-stats,
 .tasklines-open,
 .tasklines-card-text,
 .tasklines-select-text,

@@ -103,6 +103,22 @@
 .tasklines-spacer { height: var(--tasklines-total-height, 0px); }
 .tasklines-window { transform: translateY(var(--tasklines-offset, 0px)); }
 .tasklines-item { height: var(--tasklines-row-height, 30px); }
+/* Wrap long tasks: rows grow to fit the task's text and every cell lines up at the top. The
+   padding keeps a one-line row inside the usual row height; min-height makes up the rest. */
+.tasklines-scroller.is-wrapping .tasklines-item { height: auto; min-height: var(--tasklines-row-height, 30px); }
+.is-wrapping .tasklines-row { align-items: start; }
+.is-wrapping .tasklines-row > div { line-height: 20px; padding-block: calc((var(--tasklines-row-height, 30px) - 22px) / 2); }
+.is-wrapping .tasklines-row > .tasklines-editable { line-height: 20px; }
+.is-wrapping .tasklines-row > .tasklines-text { white-space: normal; align-items: flex-start; }
+.is-wrapping .tasklines-text .tasklines-open { overflow-wrap: anywhere; }
+/* Small things beside the text sit level with its first line, and no taller than it (a 🔁's
+   line is taller than the text's, which would make a one-line row a pixel too tall). */
+.is-wrapping .tasklines-text > :not(.tasklines-open) { margin-block-start: 2px; line-height: 16px; }
+.tasklines-view .is-wrapping .tasklines-text > input.tasklines-checkbox { margin-block-start: calc((20px - var(--checkbox-size, 16px)) / 2); }
+.tasklines-view.tasklines-touch .is-wrapping .tasklines-text > input.tasklines-checkbox { margin-block: -1px; }
+/* The touch ✎ keeps its larger tap area but takes only the line's height. */
+.tasklines-view.tasklines-touch .is-wrapping .tasklines-text > .tasklines-edit-text { margin-block: -2px; }
+
 /* Must out-rank `.tasklines-grid > div`, which sets padding on every cell. */
 .tasklines-grid > .tasklines-text { padding-inline-start: calc(8px + var(--tasklines-depth, 0) * 1.25em); }
 
@@ -257,6 +273,7 @@
 .tasklines-agenda .tasklines-cal-chip { padding: var(--size-4-2); font-size: var(--font-ui-small); }
 .tasklines-agenda .tasklines-cal-chip .tasklines-card-text { white-space: normal; }
 /* Sized to its content and centred: a full-width date field runs past the window on iOS. */
+.tasklines-tag-pick { display: block; width: 100%; box-sizing: border-box; }
 .tasklines-date-pick { display: block; width: auto; max-width: 100%; margin: 0 auto; box-sizing: border-box; }
 /* Phones: one page that scrolls down (the whole month, then the tray); the grid scrolls sideways. */
 .tasklines-touch .tasklines-cal-body { flex-direction: column; overflow-y: auto; }
@@ -347,7 +364,9 @@
 }
 
 /* Each task keeps its own language's direction, so in a right-to-left vault English text is cut off
-   at its end and numbers stay beside their words. */
+   at its end and numbers stay beside their words. The stats line reads in its words' direction as a
+   whole, so its counts stay in order when Tasklines' language and the vault's direction differ. */
+.tasklines-stats,
 .tasklines-open,
 .tasklines-card-text,
 .tasklines-select-text,

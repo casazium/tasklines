@@ -1128,3 +1128,7 @@ Batch: the timeline in the plugin's description (#106), timeline select mode (#1
 - [x] Release notes: `docs/release-notes-1.8.0.md`, to paste into the GitHub release.
 - [ ] Chinese: waiting on jeanys (discussion #61).
 - [x] Release commit (version and the test vault's manifest only), on `main` at 02c22af: build, lint and tests rerun.
+
+## Next release
+
+- [x] **Stats line in right-to-left** (fixed after 1.8.0): with Obsidian in Arabic, so the view runs right to left while Tasklines' words are English, the stats line read "filtered out · 3 notes (…) · 2 · 14 open · 9 overdue", with "3 ms" on its own line. The line now takes the direction of its words (`unicode-bidi: plaintext` on `.tasklines-stats`), and reads "14 open · 9 overdue · 2 filtered out · 3 notes (1 without tasks; 2 read, 0 cached) · 3 ms", starting at the left. Checked on macOS desktop (Obsidian 1.15.1) in the list view, against the same build with the rule switched off; the board, calendar and timeline draw their stats line into the same element. Obsidian was switched back to English afterwards.
