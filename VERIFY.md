@@ -1127,3 +1127,4 @@ Batch: the timeline in the plugin's description (#106), timeline select mode (#1
     - Pack the vault with `COPYFILE_DISABLE=1 tar`: macOS `._` files land on Windows as a file named `._.` that PowerShell can't delete (`rd /s /q "\\?\<path>"` can).
 - [x] Release notes: `docs/release-notes-1.8.0.md`, to paste into the GitHub release.
 - [ ] Chinese: waiting on jeanys (discussion #61).
+- [x] Release commit (version and the test vault's manifest only), on `main` at 02c22af: build, lint and tests rerun.
