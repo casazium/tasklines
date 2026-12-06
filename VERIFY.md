@@ -1142,6 +1142,9 @@ Batch: the right-to-left stats line (#116), the theme check (#117), README updat
 
 - [x] Automated: build, lint (no warnings) and 4,092 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
 - [x] Desktop (macOS, Obsidian 1.15.1): the batch's sections above. `Task board.base` (15 cards in To do, In progress, Done and Cancelled), `Project tasks.base` (17 rows) and `Task calendar.base` render with no console errors, and the calendar redraws when Tasklines is turned off and on again.
-- [ ] Android emulator: the settings dropdown and the right-to-left stats line.
+- [x] Android emulator (Medium Phone, API 37, 411 px wide), the build from `main` at ea7089b:
+  - **Language setting:** with Obsidian in Simplified Chinese, Tasklines' settings show the Language group in Chinese, and the dropdown opens Android's own picker with 跟随 Obsidian and English. Tapping English saved `"language": "en"`; after restarting the app, Tasklines' command, toolbar, stats line and statuses were in English while Obsidian stayed in Chinese. Set back to *Obsidian's language* afterwards.
+  - **Right-to-left stats line:** with Obsidian in Arabic, the view mirrors and the stats line reads "14 open · 9 overdue · 2 filtered out · 3 notes (…) · 927 ms" from the left, as on desktop.
+  - **Quick pass**, with real taps: ticking Fix gate wrote `[x]` and `✅ 2026-12-06`, and Undo last change restored the line; the Status cell's picker set `[/]`, and Undo restored it; New task added `- [ ] Android 1.8.1 check` after Beta's last task (submitted with the keyboard's Enter, since the keyboard covers Add task on this phone); the board shows its cards. Afterwards the notes were put back and the emulator vault matched `test-vault/`, apart from `Project tasks.base`, which Obsidian had re-saved in its own format and was pushed back from the repo. Obsidian was switched back to English.
 - [ ] Release notes.
 
