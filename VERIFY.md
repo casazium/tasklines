@@ -1096,6 +1096,26 @@ Batch: the timeline in the plugin's description (#106), timeline select mode (#1
     - With **Wrap long tasks** on, a one-line row with a 🔁 icon was 31px instead of 30, because the icon's line was taller than the text's. Checking touch sizing then showed wrapped rows at 45px instead of 40, from the touch ✎ button's larger padding. Fixed in `styles.css`: the small items beside the text take a 16px line, and the touch ✎ keeps its 24px tap area with negative margins. Rechecked (a 🔁 task, a Waiting task, a done task and a long one): every one-line row is 30px, and 40px with touch sizing; on touch, the checkbox, text and ✎ share one centre line.
     - In right-to-left, the stats line's English text reads out of order ("notes (…) · 1 · 6 open"): the bidi rules separate the note count from "notes". This dates from before the batch.
   - Note for testers: on macOS, Obsidian uses native menus by default, so a script can't see or click the ⋯ menus. Turn off **Settings → Appearance → Native menus** in the test vault for scripted checks, and turn it back on afterwards.
-- [ ] Android emulator, iPhone and Windows: not run yet.
+- [x] Android emulator (API 37, Obsidian 1.15.1, Tasks 8.6.0, a 411 px phone), with this branch's build. Taps and typing are real (`adb input`):
+  - The list shows 14 tasks and the board 15 cards.
+  - **Wrap long tasks:** one-line rows are 40px; long tasks wrap, and the checkbox, text and ✎ line up.
+  - **Tags and Repeat cells:** tapping the Tags cell and typing `#phone` wrote it; tapping Repeat and typing `every 2 weeks` wrote `🔁 every 2 weeks`. **Undo last change** undid both, in order.
+  - **More › Add tag…** in select mode opened the tag dialog, which fits above the keyboard with the known tags suggested. `phonebulk` added `#phonebulk` to 2 of 2 tasks, and the bar's **Undo** put both back ("Undid 2 of 2 changes.").
+  - **New task** added `- [ ] Phone new task` to `Alpha.md`.
+  - **Sidebar command:** opens the right drawer with its notice; the Open tasks view lists Beta's 6 open tasks, task and status in view.
+  - **Timeline select mode:** the two-row bar (count, Select all, Undo, Done; then Complete, Date, More) fits above the chart with nothing cut off.
+  - Afterwards the scratch files were deleted and the notes pushed back; the emulator's vault matches the repo (its `styles.css` is now this build).
+- [ ] iPhone: not run yet.
+- [x] Windows (hypatia over Tailscale, Obsidian 1.15.1, Tasks 8.6.0, a separate profile and a throwaway copy of the test vault with `Alpha.md` and `Beta.md` in CRLF, driven over SSH and the DevTools protocol), with this branch's build. After every step the note was read back as raw bytes:
+  - **Cells:** Tags (`#launch`; clearing `#spec`; `#home #errand` on a Dataview line) and Repeat (`🔁 every week`; `[repeat:: every month]` on an indented Dataview line; clearing a Dataview rule) each changed only their own line, kept all CRLF endings (27 in Alpha, 15 in Beta) with no bare LF, and **Undo last change** restored the file byte for byte.
+  - **Bulk:** Add tag `#bulk` wrote 16 of 16 tasks across both notes with CRLF kept; the bar's **Undo** restored both byte for byte. With the Tasks global filter set to `#spec`, Remove `#spec` refused the one task holding it and skipped the rest.
+  - **Tasks plugin:** ticking `Recurring: water plants` added the next occurrence above the completed line, with all 16 CRLF endings.
+  - **Sidebar command:** created `Tasks in this note.base` and opened it in the right sidebar with Beta's 6 open tasks.
+  - **Wrap long tasks:** one-line rows are 30px.
+  - Cleanup: Obsidian stopped and the test folder removed. The real `obsidian.json` wasn't touched (last written 20 Nov).
+  - Notes for testers:
+    - Obsidian started from an SSH session exits when that session ends; keep the session open (start it, then wait on its process).
+    - A fresh profile opens the vault in Restricted Mode with a "Do you trust the author of this vault?" window. While that window is open it takes focus back from any cell editor, which closes at once. Close the window before testing.
+    - Pack the vault with `COPYFILE_DISABLE=1 tar`: macOS `._` files land on Windows as a file named `._.` that PowerShell can't delete (`rd /s /q "\\?\<path>"` can).
 - [ ] Release notes: not written yet.
 - [ ] Chinese: waiting on jeanys (discussion #61).
