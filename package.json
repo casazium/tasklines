@@ -1,7 +1,7 @@
 {
 	"name": "tasklines",
 	"version": "1.8.0",
-	"description": "Show inline checkbox tasks in Bases as a table, a board, an urgent-and-important matrix, a calendar or a timeline, with each note’s properties as columns. Filter, sort, group, color, tick and edit tasks in place.",
+	"description": "Show inline checkbox tasks in Bases as a table, board, urgent-and-important matrix, calendar or timeline, with each note’s properties as columns. Filter, sort, group, color, tick and edit in place.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
