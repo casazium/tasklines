@@ -264,6 +264,12 @@ Anything else (`OR` inside `WHERE`, `LIMIT`, `FLATTEN`, link sources, custom fun
 - **Task statuses:** one per line, `character | name | kind`, where kind is `todo`, `in-progress`, `done`, `cancelled` or `other`. Space, `x` and `-` always mean to do, done and cancelled.
 - **Excluded folders:** notes in these folders are never indexed (for example `Templates`).
 
+## Languages
+
+Tasklines shows its menus and messages in Obsidian's language when it has a translation, and in English otherwise. Simplified Chinese is the first translation, arriving in the next release. Text written into your notes, such as dates and field names, stays the same in every language.
+
+**Help translate.** If you'd like Tasklines in your language, or can check an existing translation, please say so in [Discussions](https://github.com/casazium/tasklines/discussions). A translation is a copy of [`src/locales/en.ts`](src/locales/en.ts) with the English replaced, so no coding is needed; words in `{braces}` are filled in by the plugin and stay as they are. A language is added once a native speaker has reviewed it.
+
 ## Troubleshooting
 
 - **A task disappeared after I ticked it.** It's still in your note. The view's **Status** filter is hiding finished tasks. Turn on **Done** in the task toolbar to see it.
