@@ -266,9 +266,9 @@ Anything else (`OR` inside `WHERE`, `LIMIT`, `FLATTEN`, link sources, custom fun
 
 ## Languages
 
-Tasklines shows its menus and messages in Obsidian's language when it has a translation, and in English otherwise. Simplified Chinese is the first translation (since 1.8.0). Text written into your notes, such as dates and field names, stays the same in every language.
+Tasklines shows its menus and messages in Obsidian's language when it has a translation, and in English otherwise. Simplified Chinese is the first translation (since 1.8.0). With Obsidian set to Traditional Chinese, Tasklines shows the Simplified translation until a Traditional one has been reviewed. Text written into your notes, such as dates and field names, stays the same in every language.
 
-**Help translate.** If you'd like Tasklines in your language, or can check an existing translation, please say so in [Discussions](https://github.com/casazium/tasklines/discussions). A translation is a copy of [`src/locales/en.ts`](src/locales/en.ts) with the English replaced, so no coding is needed; words in `{braces}` are filled in by the plugin and stay as they are. A language is added once a native speaker has reviewed it.
+**Help translate.** If you'd like Tasklines in your language, or can check an existing translation, please say so in [Discussions](https://github.com/casazium/tasklines/discussions). A translation is a copy of [`src/locales/en.ts`](src/locales/en.ts) with the English replaced, so no coding is needed; words in `{braces}` are filled in by the plugin and stay as they are. A language is added once a native speaker has reviewed it. A Traditional Chinese reviewer would be especially welcome.
 
 ## Troubleshooting
 
