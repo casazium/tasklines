@@ -166,6 +166,11 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 			return;
 		}
 		renderRow(el, item.row, input);
+	}, (i) => {
+		const item = items[i];
+		if (!item) return String(i);
+		// Matches the row's data-key; a heading's key can't collide with it (no line number).
+		return item.kind === 'row' ? `${item.row.task.path}\n${item.row.task.line}` : `group\n${item.parent ?? ''}\n${item.label}`;
 	});
 }
 

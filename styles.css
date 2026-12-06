@@ -103,6 +103,19 @@
 .tasklines-spacer { height: var(--tasklines-total-height, 0px); }
 .tasklines-window { transform: translateY(var(--tasklines-offset, 0px)); }
 .tasklines-item { height: var(--tasklines-row-height, 30px); }
+/* Wrap long tasks: rows grow to fit the task's text and every cell lines up at the top. The
+   padding keeps a one-line row inside the usual row height; min-height makes up the rest. */
+.tasklines-scroller.is-wrapping .tasklines-item { height: auto; min-height: var(--tasklines-row-height, 30px); }
+.is-wrapping .tasklines-row { align-items: start; }
+.is-wrapping .tasklines-row > div { line-height: 20px; padding-block: calc((var(--tasklines-row-height, 30px) - 22px) / 2); }
+.is-wrapping .tasklines-row > .tasklines-editable { line-height: 20px; }
+.is-wrapping .tasklines-row > .tasklines-text { white-space: normal; align-items: flex-start; }
+.is-wrapping .tasklines-text .tasklines-open { overflow-wrap: anywhere; }
+/* Small things beside the text sit level with its first line. */
+.is-wrapping .tasklines-text > :not(.tasklines-open) { margin-block-start: 2px; }
+.tasklines-view .is-wrapping .tasklines-text > input.tasklines-checkbox { margin-block-start: calc((20px - var(--checkbox-size, 16px)) / 2); }
+.tasklines-view.tasklines-touch .is-wrapping .tasklines-text > input.tasklines-checkbox { margin-block: -1px; }
+
 /* Must out-rank `.tasklines-grid > div`, which sets padding on every cell. */
 .tasklines-grid > .tasklines-text { padding-inline-start: calc(8px + var(--tasklines-depth, 0) * 1.25em); }
 
