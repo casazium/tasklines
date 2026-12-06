@@ -1,7 +1,7 @@
 import { apiVersion, getLanguage, Notice, Platform, type Plugin } from 'obsidian';
 import { formatDebugInfo, type DebugFacts, type PluginFact } from './debug-info.ts';
 import { DEFAULT_SETTINGS, excludedFolders, type TasklinesSettings } from './settings.ts';
-import { t } from './i18n.ts';
+import { currentLanguage, t } from './i18n.ts';
 
 // Not in the public typings. Every read is optional, so a change in Obsidian only blanks a line.
 interface AppInternals {
@@ -35,6 +35,7 @@ async function copy(plugin: Plugin, settings: TasklinesSettings): Promise<void> 
 		obsidian: apiVersion,
 		platform: platformName(),
 		language: getLanguage(),
+		shownIn: currentLanguage(),
 		utcOffset: -new Date().getTimezoneOffset(),
 		theme: app.customCss?.theme || 'default',
 		snippets: app.customCss?.enabledSnippets?.size ?? 0,
@@ -47,6 +48,7 @@ async function copy(plugin: Plugin, settings: TasklinesSettings): Promise<void> 
 		newFieldFormat: settings.newFieldFormat,
 		customStatuses: settings.statuses !== DEFAULT_SETTINGS.statuses,
 		excludedFolders: excludedFolders(settings).length,
+		languageSetting: settings.language,
 	};
 	try {
 		await navigator.clipboard.writeText(formatDebugInfo(facts));

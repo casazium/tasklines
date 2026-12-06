@@ -263,6 +263,7 @@ Anything else (`OR` inside `WHERE`, `LIMIT`, `FLATTEN`, link sources, custom fun
 - **Style for new fields on plain tasks:** Tasks emoji (`📅 2026-01-31`) or Dataview fields (`[due:: 2026-01-31]`). Tasks that already have a style keep it.
 - **Task statuses:** one per line, `character | name | kind`, where kind is `todo`, `in-progress`, `done`, `cancelled` or `other`. Space, `x` and `-` always mean to do, done and cancelled.
 - **Excluded folders:** notes in these folders are never indexed (for example `Templates`).
+- **Language:** Obsidian's language (the default) or English. Takes effect after restarting Obsidian or turning Tasklines off and on.
 
 ## Languages
 

@@ -11,6 +11,8 @@ export interface DebugFacts {
 	obsidian: string;
 	platform: string;
 	language: string;
+	/** The language Tasklines shows: a translation's code, or "en". */
+	shownIn: string;
 	/** Minutes east of UTC. */
 	utcOffset: number;
 	theme: string;
@@ -24,6 +26,7 @@ export interface DebugFacts {
 	newFieldFormat: string;
 	customStatuses: boolean;
 	excludedFolders: number;
+	languageSetting: string;
 }
 
 export function formatUtcOffset(minutes: number): string {
@@ -39,12 +42,12 @@ export function formatDebugInfo(f: DebugFacts): string {
 		`Tasklines: ${f.tasklines}`,
 		`Obsidian: ${f.obsidian}`,
 		`Platform: ${f.platform}`,
-		`Language: ${f.language}, ${formatUtcOffset(f.utcOffset)}`,
+		`Language: ${f.language}, Tasklines in ${f.shownIn}, ${formatUtcOffset(f.utcOffset)}`,
 		`Theme: ${f.theme}, ${f.snippets} CSS snippet${f.snippets === 1 ? '' : 's'}`,
 		`Bases: ${f.basesEnabled ? 'on' : 'off'}`,
 		`Tasks plugin: ${plugin(f.tasks)}`,
 		`Dataview: ${plugin(f.dataview)}`,
 		`Community plugins on: ${f.communityPlugins}`,
-		`Settings: completion date ${f.completionDate}, use Tasks ${f.useTasksPlugin ? 'yes' : 'no'}, new fields ${f.newFieldFormat}, custom statuses ${f.customStatuses ? 'yes' : 'no'}, excluded folders ${f.excludedFolders}`,
+		`Settings: completion date ${f.completionDate}, use Tasks ${f.useTasksPlugin ? 'yes' : 'no'}, new fields ${f.newFieldFormat}, custom statuses ${f.customStatuses ? 'yes' : 'no'}, excluded folders ${f.excludedFolders}, language ${f.languageSetting}`,
 	].join('\n');
 }

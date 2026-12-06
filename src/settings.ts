@@ -2,7 +2,7 @@ import { App, normalizePath, PluginSettingTab, type Plugin, type Setting, type S
 import type { FieldFormat } from './edit.ts';
 import { configureStatuses, DEFAULT_STATUSES, formatStatusSetting, parseStatusSetting } from './parser.ts';
 import type { CompletionDate } from './writeback.ts';
-import { t } from './i18n.ts';
+import { t, type LanguageSetting } from './i18n.ts';
 
 export interface TasklinesSettings {
 	completionDate: CompletionDate;
@@ -13,6 +13,8 @@ export interface TasklinesSettings {
 	statuses: string;
 	/** Folders whose notes are never indexed, one per line. */
 	excludeFolders: string;
+	/** 'auto' follows Obsidian's language; 'en' always shows English. Read once, when the plugin loads. */
+	language: LanguageSetting;
 }
 
 export const DEFAULT_SETTINGS: TasklinesSettings = {
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: TasklinesSettings = {
 	newFieldFormat: 'tasks-emoji',
 	statuses: formatStatusSetting(DEFAULT_STATUSES),
 	excludeFolders: '',
+	language: 'auto',
 };
 
 /** Apply settings that affect parsing. Call on load and after each change. */
@@ -94,6 +97,17 @@ export class TasklinesSettingTab extends PluginSettingTab {
 					},
 				],
 			},
+			{
+				type: 'group',
+				heading: t('settings.languageGroup'),
+				items: [
+					{
+						name: t('settings.language'),
+						desc: t('settings.languageDesc'),
+						control: { type: 'dropdown', key: 'language', options: { auto: t('settings.language.auto'), en: t('settings.language.en') } },
+					},
+				],
+			},
 		];
 	}
 
@@ -107,6 +121,7 @@ export class TasklinesSettingTab extends PluginSettingTab {
 		if (key === 'completionDate') this.settings.completionDate = value ? 'auto' : 'off';
 		else if (key === 'useTasksPlugin') this.settings.useTasksPlugin = Boolean(value);
 		else if (key === 'newFieldFormat') this.settings.newFieldFormat = value as FieldFormat;
+		else if (key === 'language') this.settings.language = value === 'en' ? 'en' : 'auto';
 		else if (key === 'excludeFolders') this.settings.excludeFolders = typeof value === 'string' ? value : '';
 		await this.save();
 	}

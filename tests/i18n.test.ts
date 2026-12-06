@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { currentLanguage, labels, setLanguage, t, TABLES, tn } from '../src/i18n.ts';
+import { currentLanguage, labels, languageFor, setLanguage, t, TABLES, tn } from '../src/i18n.ts';
 import { en } from '../src/locales/en.ts';
 import { describePlan, describeSummary, planBulk, summarize } from '../src/bulk.ts';
 import { formatSummary } from '../src/query.ts';
@@ -48,6 +48,15 @@ test('English by default; an exact language, then the language without its regio
 	assert.equal(currentLanguage(), 'zh', 'no Traditional table yet: Simplified beats English');
 	setLanguage('fr');
 	assert.equal(currentLanguage(), 'en');
+	assert.equal(t('status.todo'), 'To do');
+	setLanguage('en');
+});
+
+test('the Language setting: English whatever Obsidian uses, or follow Obsidian', () => {
+	assert.equal(languageFor('en', 'zh-TW'), 'en');
+	assert.equal(languageFor('auto', 'zh-TW'), 'zh-TW');
+	assert.equal(languageFor(undefined, 'zh'), 'zh', 'settings saved before 1.8.1 follow Obsidian');
+	setLanguage(languageFor('en', 'zh'));
 	assert.equal(t('status.todo'), 'To do');
 	setLanguage('en');
 });

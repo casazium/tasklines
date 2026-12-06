@@ -7,6 +7,7 @@ const FACTS: DebugFacts = {
 	obsidian: '1.15.1',
 	platform: 'macOS desktop',
 	language: 'en',
+	shownIn: 'en',
 	utcOffset: -480,
 	theme: 'Minimal',
 	snippets: 1,
@@ -19,6 +20,7 @@ const FACTS: DebugFacts = {
 	newFieldFormat: 'tasks-emoji',
 	customStatuses: false,
 	excludedFolders: 2,
+	languageSetting: 'auto',
 };
 
 test('debug info lists versions and settings', () => {
@@ -28,13 +30,13 @@ test('debug info lists versions and settings', () => {
 			'Tasklines: 1.5.0',
 			'Obsidian: 1.15.1',
 			'Platform: macOS desktop',
-			'Language: en, UTC-08:00',
+			'Language: en, Tasklines in en, UTC-08:00',
 			'Theme: Minimal, 1 CSS snippet',
 			'Bases: on',
 			'Tasks plugin: 7.2.0 (on)',
 			'Dataview: not installed',
 			'Community plugins on: 12',
-			'Settings: completion date auto, use Tasks yes, new fields tasks-emoji, custom statuses no, excluded folders 2',
+			'Settings: completion date auto, use Tasks yes, new fields tasks-emoji, custom statuses no, excluded folders 2, language auto',
 		].join('\n'),
 	);
 });

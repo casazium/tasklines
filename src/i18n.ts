@@ -32,6 +32,12 @@ export function setLanguage(code: string): void {
 	language = chosen || 'en';
 }
 
+/** The Language setting: follow Obsidian ('auto'), or always English ('en'). */
+export type LanguageSetting = 'auto' | 'en';
+
+/** The language code to pass to `setLanguage`, given the setting and Obsidian's language. */
+export const languageFor = (setting: LanguageSetting | undefined, obsidian: string): string => (setting === 'en' ? 'en' : obsidian);
+
 /** The language the words are in: a key of `TABLES`, or "en". */
 export const currentLanguage = (): string => language;
 
