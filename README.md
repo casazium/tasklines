@@ -290,6 +290,7 @@ Tasklines works entirely inside your vault. It makes no network requests, collec
 - Task fields can't appear in Bases' own filter, sort or group menus, because the Bases API only allows note, file and formula properties. That's why the task toolbar exists.
 - Recurrence rules can't be edited in the view yet. Open the note for those.
 - Task text can be edited when it's one piece, or when only tags come after the fields, as in `Buy milk 📅 2026-12-01 #shop`. There the words before the fields change and the tags after them stay. To change those tags, edit the note. On a line such as `Buy 📅 2026-12-01 milk`, where words sit on both sides of a field, the edit is refused and the note is the place to change it.
+- Bases' own "N results" counter, above the view, counts the notes the base returns, not tasks, so two notes holding five tasks read "2 results". The Bases API gives views one entry per note and no way to change that counter. Task counts are in the line above the table.
 - Rows have a fixed height. Long text is cut off with an ellipsis, and the full text is in the tooltip.
 - Sorting and grouping by a note property use the value's displayed text, with numbers in natural order (`9` before `10`).
 - In files with old Mac line endings (CR only), a change may be refused if Obsidian numbers lines differently. Tasklines never writes to the wrong line.
