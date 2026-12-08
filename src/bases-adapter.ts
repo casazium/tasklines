@@ -104,8 +104,10 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
  * is the only public way to redraw it.
  */
 export async function reopenBasesShowingErrors(plugin: Plugin): Promise<void> {
-	// Every base has a .bases-error element; it is hidden and empty unless there is an error.
-	const showsError = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('.bases-error')).some((e) => e.isShown() && !!e.textContent?.trim());
+	// Every base has a .bases-error element; it is hidden and empty unless there is an error. Look
+	// at the element itself, not whether it's on screen: a base in a background tab is hidden with
+	// its tab, and still needs redrawing.
+	const showsError = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('.bases-error')).some((e) => e.style.display !== 'none' && !!e.textContent?.trim());
 	const leaves: WorkspaceLeaf[] = [];
 	plugin.app.workspace.iterateAllLeaves((leaf) => {
 		if (showsError(leaf.view.containerEl)) leaves.push(leaf);
