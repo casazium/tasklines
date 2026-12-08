@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agenda, byDay, CALENDAR_FIELDS, canClear, isRealDate, monthGrid, moveToDate, normalizeCalendarField, normalizeCalendarLayout, quickDates, shiftMonth, weekday } from '../src/calendar.ts';
+import { agenda, byDay, CALENDAR_FIELDS, canClear, isMovable, isRealDate, monthGrid, moveToDate, normalizeCalendarDate, normalizeCalendarField, normalizeCalendarLayout, quickDates, shiftMonth, weekday } from '../src/calendar.ts';
 import { applyEdit, type EditOptions } from '../src/edit.ts';
 import type { IndexedTask } from '../src/extract.ts';
 import { parseTaskLine } from '../src/parser.ts';
@@ -22,6 +22,10 @@ const texts = (rows: QueryRow[]) => rows.map((r) => r.task.text);
 test('settings fall back to due and to the given layout', () => {
 	assert.equal(normalizeCalendarField('start'), 'start');
 	assert.equal(normalizeCalendarField('done'), 'due', 'the done date is not something to reschedule');
+	assert.equal(normalizeCalendarDate('done'), 'done', 'but the calendar can show it');
+	assert.equal(normalizeCalendarDate('created'), 'due');
+	assert.equal(isMovable('done'), false);
+	assert.equal(isMovable('scheduled'), true);
 	assert.equal(normalizeCalendarLayout('agenda', 'month'), 'agenda');
 	assert.equal(normalizeCalendarLayout(undefined, 'agenda'), 'agenda');
 });
@@ -159,4 +163,28 @@ test('month grid: leap-year February from Monday, and a month starting on the we
 	assert.equal(feb.at(-1)?.at(-1), '2028-03-05');
 	assert.equal(monthGrid('2026-06-01', 1)[0]?.[0], '2026-06-01', 'June 2026 starts on a Monday');
 	assert.equal(monthGrid('2026-11-01', 6)[0]?.[0], '2026-10-31', 'Saturday week start');
+});
+
+test('done calendar: tasks on the day they were finished, the agenda looking back', () => {
+	const rows = [
+		row('- [x] ep 1 ✅ 2026-11-21'),
+		row('- [x] ep 2 ✅ 2026-11-19', 1),
+		row('- [x] ep 3 [completion:: 2026-11-19]', 2),
+		row('- [x] pilot ✅ 2026-10-02', 3),
+		row('- [x] typo ✅ 2027-11-19', 4),
+		row('- [ ] ep 4 📅 2026-11-20', 5),
+		row('- [x] no date', 6),
+	];
+	const { days, undated } = byDay(rows, 'done');
+	assert.deepEqual(texts(days.get('2026-11-19') ?? []), ['ep 2', 'ep 3'], 'emoji and Dataview done dates both count');
+	assert.deepEqual(texts(undated), ['ep 4', 'no date'], 'an open task has no done date, whatever its due date');
+	const sections = agenda(rows, 'done', TODAY, 7);
+	assert.deepEqual(sections.map((s) => s.key), ['later', '2026-11-21', '2026-11-19', 'earlier', 'none'], 'newest first; empty days skipped even on desktop');
+	assert.deepEqual(texts(sections.find((s) => s.key === 'earlier')?.rows ?? []), ['pilot']);
+	assert.deepEqual(texts(sections.find((s) => s.key === 'later')?.rows ?? []), ['typo'], 'a done date in the future can still be found');
+	assert.equal(sections.flatMap((s) => s.rows).length, rows.length, 'every task appears somewhere');
+	assert.deepEqual(agenda([], 'done', TODAY).map((s) => s.key), ['2026-11-21', 'none'], 'today shows even when empty');
+	// The 14 days run back from today: the 14th day back is the first one left for Earlier.
+	const edge = agenda([row('- [x] a ✅ 2026-11-08'), row('- [x] b ✅ 2026-11-07')], 'done', TODAY).map((s) => s.key);
+	assert.deepEqual(edge, ['2026-11-21', '2026-11-08', 'earlier', 'none']);
 });

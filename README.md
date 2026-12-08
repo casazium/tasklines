@@ -117,7 +117,7 @@ views:
 Add a view with the **Task calendar** layout to see tasks on the days of their dates.
 
 ![The task calendar's month view, with tasks on their due dates, overdue ones outlined, and a No date tray](docs/screenshots/calendar.png) In the view's config menu:
-- **Date** picks which date places a task: **Due**, **Scheduled** or **Start**.
+- **Date** picks which date places a task: **Due**, **Scheduled**, **Start** or **Done**. **Done** shows what you finished on each day, like a log. You can't drag a task to another day there, because ticking the task sets its done date. Its agenda looks back: today, then each of the past two weeks' days, newest first, then **Earlier**.
 - **Layout** picks **Month**, **Agenda** or **Automatic**. Automatic, the default, shows the agenda on phones and the month elsewhere, so one base suits both.
 
 The task toolbar's filters and sort still apply.
