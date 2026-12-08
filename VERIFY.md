@@ -1194,3 +1194,25 @@ On a phone the month didn't fit: seven columns of task chips scrolled sideways. 
 - [x] **Android** (2026-12-08, emulator, Medium Phone, API 37, 411 px wide, `Phone month.base` on the due date, removed afterwards): the month fits in 370 px with no sideways scroll, 35 days in five weeks. Days show dots, red on days with overdue tasks. Tapping November 20 listed its 3 recurring tasks; a real tap on November 25 listed Write announcement and Kick-off. That card's **⋯ → Tomorrow** wrote `📅 2026-12-09` and the task left the day's list; **Undo last change** put back `📅 2026-11-25`. The vault was pulled back and diffed: no note changed.
 - [ ] **Desktop and tablet:** not drawn by hand; only phones take the new path, and its CSS rules are all under `is-compact`.
 - [x] **iPhone** (2026-12-08, Obsidian for iOS through iPhone Mirroring; the build from `main` at d5897d5 synced over iCloud, then **Reload app without saving**): the month fits the screen with seven columns, red dots on past days with open tasks and grey ones ahead, and today chosen ("Nothing scheduled"). Tapping December 3 listed its 2 overdue tasks. That card's **⋯ → Tomorrow** gave "Moved to Wednesday, December 9.", with one dot left on the 3rd, a dot on the 9th and overdue down from 20 to 19; the notice's **Undo** put it back. Tapping January 1 went to January 2027 and listed that day. The base was removed afterwards, the iCloud vault's notes diffed against a copy taken before (unchanged), and the phone switched back to its previous vault. Through iPhone Mirroring, a press and release on an iOS menu sheet closes it without choosing the item, in Obsidian's own menus too; a plain click chooses it.
+
+## Release 1.8.3
+
+### 1.8.3 pass
+
+Batch: bases in background tabs redrawn when Tasklines turns on (#132), the calendar's month on a phone and the Tags and Repeat cells' keyboard (#133), and the phone month's iPhone check (#134). Steps run on 2026-12-08 on `main` at f451891:
+
+- [x] Automated: build, lint (no warnings) and 4,096 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
+- [x] Desktop (macOS, Obsidian 1.15.1): `Project tasks.base` (14 rows: "14 open · 9 overdue · 2 filtered out · 3 notes") and `Task board.base` (To do 13, In progress 1, Done 1, Cancelled 0) render with no console errors. `Task calendar.base` draws the full month as before: 35 days, 7 chips, all draggable, no compact grid.
+  - **Turned off and on:** with Tasklines off, reopening `Project tasks.base` showed "Unknown view type: tasklines". `Task board.base` and `Manual tests/Other languages.md` were opened in background tabs. Turning Tasklines on redrew the base in front (14 rows), the board when its tab was brought forward (15 cards), and the embedded base.
+  - **Arabic** (right to left), with `app.emulateMobile(true)` in a 420 px window so the calendar takes the phone path: a temporary `Phone month.base` (removed afterwards) draws the compact month mirrored, with Saturday on the right, dots and the `+` past three. Tapping December 3 listed its 3 tasks below the month, laid out right to left.
+  - Notes put back with `git checkout -- test-vault/`. Obsidian was switched back to English, desktop width and mobile emulation off.
+- [x] Android emulator (Medium Phone, API 37, 411 px wide), the build from `main` at f451891: the batch's phone sections above. **Quick pass:**
+  - Ticking Fix gate with a real tap wrote `[x]` and `✅ 2026-12-08`, and **Undo last change** restored the line.
+  - The Status cell's picker set `[/]`, and Undo restored it.
+  - **New task** added `- [ ] Android` after Beta's last task. adb's typing dropped the rest of "Android 1.8.3 check", and the keyboard's Enter submitted the dialog.
+  - The board shows 16 cards, To do 14 with the new task.
+  - Afterwards the notes were pulled back and diffed. Only that line and Obsidian's re-saved `Project tasks.base` differed; both were pushed back from the repo, and the emulator vault matched `test-vault/`.
+- [x] iPhone: the phone month (section above). The Tags and Repeat cells' keyboard change can't be checked through iPhone Mirroring, which types from the Mac's keyboard.
+- [x] Windows: not needed (nothing in the batch reads or writes files differently).
+- [x] Release notes: `docs/release-notes-1.8.3.md`, to paste into the GitHub release.
+- [ ] Chinese: the calendar's Done words and the Language setting's draft are still waiting on jeanys (discussion #61); 1.8.3 ships without them, as 1.8.2 did.
