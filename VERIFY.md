@@ -1149,3 +1149,38 @@ Batch: the right-to-left stats line (#116), the theme check (#117), README updat
 - [x] Release notes: `docs/release-notes-1.8.1.md`, to paste into the GitHub release.
 - [x] Release commit (version and the test vault's manifest only), on `main` at f424315: build, lint and 4,092 tests rerun.
 
+
+## Task calendar: Done date (#128)
+
+Checked on 2026-12-08 with a temporary `Done log.base` (the whole vault; a **Done agenda** and a **Done month** view, `calendarField: done`), removed afterwards.
+
+- [x] **Desktop** (macOS, Obsidian 1.15.1): the **Date** option lists Due date, Scheduled date, Start date and Done date. November shows Book venue on the 10th, Kick-off meeting on the 19th and Kick-off on the 25th; no chip is draggable, while `Task calendar.base` (due) still has 7 draggable chips. The agenda reads "Today · Tuesday, December 8" (empty, "Nothing done"), Wednesday, November 25, **Earlier** (Nov 19, Nov 10, Jun 1) and No date (100). Ticking "Write announcement" in No date moved it to Today; unticking moved it back, and the note was unchanged. Nothing was logged as an error.
+- [x] **Arabic** (right to left): the same days and agenda; the month starts on Saturday. Tasklines' words and the calendar's dates stay English, as there is no Arabic table.
+- [x] **Android** (emulator, Medium Phone, API 37): the agenda (the phone default) and the month match desktop; the **⋯** menu has only **Edit text…**; tick and untick move a task between Today and No date. The vault was pulled back and diffed: no note changed.
+- [ ] **iPhone**: the **⋯** menu sheet with only **Edit text…**, and the agenda.
+
+## Timeline: first axis label when scrolled (#129)
+
+At phone width the chart opens scrolled toward today, and the first axis label slid under the sticky Task column ("2" of "Nov 22"). Labels now stick at the column's edge until the next one reaches them, and are hidden while it pushes them under. Checked on 2026-12-08 with `Task timeline.base`, scrolling 450 px in 3 px steps at each zoom and looking for a visible label that crosses the column's edge:
+
+- [x] **Android** (emulator, 411 px): no label stays cut at Days, Weeks or Months. Two frames showed one during fast scripted scrolling; both labels were hidden 200 ms later, a one-frame lag.
+- [x] **Desktop** (macOS, Obsidian 1.15.1, 1007 px chart): no cut label at any zoom; a label sits at the edge in 79, 56 and 58 of 151 steps (Days, Weeks, Months).
+- [x] **Arabic** (right to left, the Task column on the right): no cut label at any zoom, with Arabic dates ("7 نوفمبر", "نوفمبر 2026"). A screenshot shows the stuck label whole against the column.
+
+## Release 1.8.2
+
+### 1.8.2 pass
+
+Batch: the README's date columns (#127), Done on the calendar (#128) and the timeline's first axis label (#129). Steps run on 2026-12-08 on `main` at 87649fd:
+
+- [x] Automated: build, lint (no warnings) and 4,095 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
+- [x] Desktop (macOS, Obsidian 1.15.1): the batch's sections above, in English and Arabic. `Project tasks.base` (14 rows: "14 open · 9 overdue · 2 filtered out · 3 notes") and `Task board.base` (To do 13, In progress 1, Done 1, Cancelled 0) render with no console errors.
+  - **Turned off and on:** with `Project tasks.base` in front, turning Tasklines off and reopening the base shows "Unknown view type: tasklines"; turning it on redraws the base with its saved filters (14 rows) without reopening it. The base embedded in `Manual tests/Other languages.md` showed the same error and redrew too.
+  - Found, not new in this batch: a base in a **background tab** when Tasklines is turned on isn't redrawn, even after it's brought to the front, because the redraw only looks at error messages on screen (`isShown()`). Reopening the base fixes it.
+  - Notes put back with `git checkout -- test-vault/`; Obsidian switched back to English.
+- [x] Android emulator (Medium Phone, API 37, 411 px wide), the build from `main` at 87649fd: the batch's sections above. **Quick pass:** ticking Fix gate wrote `[x]` and `✅ 2026-12-08`, and **Undo last change** restored the line; **New task** added `- [ ] Android 1.8.2 check` after Beta's last task; the board shows 14 cards in To do with it. Afterwards the notes were pulled back and diffed (only that line and Obsidian's re-saved `Project tasks.base` differed), both were pushed back from the repo, and the emulator vault matched `test-vault/`.
+- [ ] iPhone: the Done calendar's **⋯** menu and agenda.
+- [x] Windows: not needed (nothing in the batch reads or writes files differently).
+- [x] Release notes: `docs/release-notes-1.8.2.md`, to paste into the GitHub release.
+- [ ] Chinese: the calendar's new words (`date.done`, `calendar.nothingDone`, `calendar.earlier`) and the Language setting's draft, waiting on jeanys (discussion #61).
+- [ ] Release commit (version and the test vault's manifest only).
