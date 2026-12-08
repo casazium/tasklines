@@ -199,6 +199,35 @@ export function axisTicks(range: { from: string; to: string }, zoom: TimelineZoo
 }
 
 /**
+ * How many days each tick's label may travel: to the next tick with a label (blanked ones don't
+ * count), the last to the end of the range. A label scrolled under the name column sticks at its
+ * edge until the next label pushes it on, so the first label in view is always readable.
+ */
+export function tickSpans(ticks: Tick[], range: { from: string; to: string }): number[] {
+	const end = daysBetween(range.from, range.to) + 1;
+	return ticks.map((t, i) => (ticks.slice(i + 1).find((n) => n.label)?.offset ?? end) - t.offset);
+}
+
+/** How far a stuck label sits from the name column's edge, in px (the stylesheet's offset). */
+export const STICK_GAP = 4;
+
+/**
+ * The label stuck at the name column's edge without room to show whole, because the next label
+ * is pushing it under the column; -1 if none. `at` is how far the chart is scrolled from its start
+ * in px, and `width(i)` how wide label i draws. That label is hidden rather than shown cut.
+ */
+export function squeezedTick(ticks: Tick[], spans: number[], px: number, at: number, width: (i: number) => number): number {
+	for (let i = 0; i < ticks.length; i++) {
+		const tick = ticks[i]!;
+		if (tick.offset * px >= at) break;
+		if (!tick.label) continue;
+		const room = (tick.offset + (spans[i] ?? 0)) * px - at - STICK_GAP;
+		if (room > -STICK_GAP && room < width(i)) return i;
+	}
+	return -1;
+}
+
+/**
  * About how wide an axis label draws, in px, with its padding: generous, so a label is blanked
  * rather than overlapped. Wide (CJK) characters count double.
  */

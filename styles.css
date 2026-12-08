@@ -401,7 +401,10 @@
 .tasklines-tl-track { position: relative; flex: none; width: var(--tl-width); }
 .tasklines-tl-head { position: sticky; top: 0; z-index: 3; background: var(--background-secondary); font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .tasklines-tl-head .tasklines-tl-name { background: var(--background-secondary); font-weight: var(--font-semibold); }
-.tasklines-tl-tick { position: absolute; top: 0; bottom: 0; inset-inline-start: var(--tl-x); padding-inline-start: 3px; border-inline-start: 1px solid var(--background-modifier-border); line-height: 28px; white-space: nowrap; }
+.tasklines-tl-tick { position: absolute; top: 0; bottom: 0; inset-inline-start: var(--tl-x); width: var(--tl-span); box-sizing: border-box; padding-inline-start: 3px; border-inline-start: 1px solid var(--background-modifier-border); line-height: 28px; white-space: nowrap; }
+/* A label scrolled under the name column sticks at its edge until the next label pushes it on. */
+.tasklines-tl-tick-label { position: sticky; inset-inline-start: calc(var(--tl-name-width) + 4px); display: inline-block; }
+.tasklines-tl-tick-label.is-squeezed { visibility: hidden; }
 .tasklines-tl-tick.is-major { border-inline-start-color: var(--text-faint); color: var(--text-normal); }
 .tasklines-tl-group { background: var(--background-secondary-alt); font-weight: var(--font-semibold); }
 .tasklines-tl-group .tasklines-tl-name { background: var(--background-secondary-alt); }

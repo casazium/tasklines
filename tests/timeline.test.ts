@@ -1,7 +1,7 @@
 // Task timeline (spike): bar rules, the range, placement, the axis and the words for each bar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axisTicks, barFor, barLabel, DAY_WIDTH, labelWidth, MAX_DAYS, nameColumnWidth, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, timelineRange, timelineSummary, type Bar } from '../src/timeline.ts';
+import { axisTicks, barFor, barLabel, DAY_WIDTH, labelWidth, MAX_DAYS, nameColumnWidth, MAX_DAYS_BEFORE_TODAY, monthNames, normalizeZoom, placeBar, squeezedTick, STICK_GAP, tickSpans, timelineRange, timelineSummary, type Bar } from '../src/timeline.ts';
 import { limitRows, ROW_PAGE } from '../src/timeline-view.ts';
 import { configureStatuses, DEFAULT_STATUSES, statusKind } from '../src/parser.ts';
 import { addDays, daysBetween } from '../src/query.ts';
@@ -310,4 +310,35 @@ test('name column: never narrower than a phone, never wider than a desktop, and 
 		if (w >= 400) assert.ok(n <= w * 0.3 + 0.5, `${w}: at most 30%`);
 		prev = n;
 	}
+});
+
+test('axis labels travel to the next label, so one scrolled under the name column stays readable', () => {
+	const range = { from: '2026-11-02', to: '2026-11-30' }; // Mondays: 2, 9, 16, 23, 30
+	const ticks = axisTicks(range, 'week', 1);
+	assert.deepEqual(ticks.map((t) => t.offset), [0, 7, 14, 21, 28]);
+	assert.deepEqual(tickSpans(ticks, range), [7, 7, 7, 7, 1], 'the last one runs to the end of the range');
+	// At day zoom a month name blanks the days it covers; the label before it isn't cut short by them.
+	const days = { from: '2026-11-29', to: '2026-12-04' };
+	const dayTicks = axisTicks(days, 'day');
+	const blank = dayTicks.findIndex((t) => !t.label);
+	assert.ok(blank > 0, 'some day labels are blanked');
+	const spans = tickSpans(dayTicks, days);
+	const next = dayTicks.findIndex((t, i) => i > blank && t.label);
+	const owner = dayTicks.slice(0, blank).map((t) => !!t.label).lastIndexOf(true);
+	assert.equal(spans[owner], (next < 0 ? 6 : dayTicks[next]!.offset) - dayTicks[owner]!.offset);
+	assert.equal(tickSpans([], range).length, 0);
+});
+
+test('a stuck label the next one is pushing under the name column is hidden, not shown cut', () => {
+	const range = { from: '2026-11-02', to: '2026-11-30' };
+	const ticks = axisTicks(range, 'week', 1); // every 7 days
+	const spans = tickSpans(ticks, range);
+	const px = 10; // a week is 70 px; each label 40 px wide
+	const width = () => 40;
+	assert.equal(squeezedTick(ticks, spans, px, 0, width), -1, 'not scrolled: nothing is stuck');
+	assert.equal(squeezedTick(ticks, spans, px, 10, width), -1, 'the first label is stuck with room to spare');
+	assert.equal(squeezedTick(ticks, spans, px, 70 - STICK_GAP - 39, width), 0, 'less room than its width: hidden');
+	assert.equal(squeezedTick(ticks, spans, px, 70, width), -1, 'the next label has reached the edge and is whole');
+	assert.equal(squeezedTick(ticks, spans, px, 75, width), -1);
+	assert.equal(squeezedTick(ticks, spans, px, 140 - 20, width), 1, 'the second one in its turn');
 });
