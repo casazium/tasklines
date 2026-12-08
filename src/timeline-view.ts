@@ -6,7 +6,7 @@ import type { MenuChoice } from './board-view.ts';
 import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { addDays, daysBetween, type RowGroup } from './query.ts';
-import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEdit, editableField, groupSpan, moveBarEdit, nameColumnWidth, pickEdit, placeBar, shortDate, singleDate, spanLabel, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
+import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEdit, editableField, groupSpan, moveBarEdit, nameColumnWidth, pickEdit, placeBar, shortDate, singleDate, spanLabel, squeezedTick, tickSpans, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 import { drawTint, type ViewRow } from './view.ts';
 import type { Tint } from './tint.ts';
@@ -167,10 +167,24 @@ export class TaskTimeline {
 		const head = grid.createDiv({ cls: 'tasklines-tl-row tasklines-tl-head', attr: { role: 'row' } });
 		head.createDiv({ cls: 'tasklines-tl-name', text: t('column.task'), attr: { role: 'columnheader' } });
 		const axis = head.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'columnheader', 'aria-label': t('timeline.dates') } });
-		for (const tick of axisTicks(range, input.zoom, input.weekStart, input.locale)) {
-			const el = axis.createDiv({ cls: `tasklines-tl-tick${tick.major ? ' is-major' : ''}`, text: tick.label, attr: { 'aria-hidden': 'true' } });
-			el.setCssProps({ '--tl-x': `${tick.offset * px}px` });
-		}
+		const ticks = axisTicks(range, input.zoom, input.weekStart, input.locale);
+		const spans = tickSpans(ticks, range);
+		const labels = ticks.map((tick, i) => {
+			const el = axis.createDiv({ cls: `tasklines-tl-tick${tick.major ? ' is-major' : ''}`, attr: { 'aria-hidden': 'true' } });
+			el.setCssProps({ '--tl-x': `${tick.offset * px}px`, '--tl-span': `${(spans[i] ?? 1) * px}px` });
+			return el.createSpan({ cls: 'tasklines-tl-tick-label', text: tick.label });
+		});
+		// A label the next one is pushing under the name column is hidden rather than shown cut.
+		let squeezed = -1;
+		const unsqueeze = () => {
+			const i = squeezedTick(ticks, spans, px, this.scrollStart(scroll), (j) => labels[j]?.offsetWidth ?? 0);
+			if (i === squeezed) return;
+			labels[squeezed]?.removeClass('is-squeezed');
+			labels[i]?.addClass('is-squeezed');
+			squeezed = i;
+		};
+		scroll.addEventListener('scroll', unsqueeze, { passive: true });
+		this.el.win.requestAnimationFrame(unsqueeze);
 		const todayLeft = placeBar({ from: input.today, to: input.today }, range)?.left;
 		// One today line over the whole chart, not one per row.
 		if (todayLeft !== undefined) grid.createDiv({ cls: 'tasklines-tl-today', attr: { 'aria-hidden': 'true' } }).setCssProps({ '--tl-x': `${todayLeft * px + px / 2}px` });
