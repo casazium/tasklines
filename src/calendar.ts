@@ -115,6 +115,25 @@ export function byDay<R extends QueryRow>(rows: R[], field: CalendarDate): { day
 	return { days, undated };
 }
 
+/**
+ * The day a phone's month lists below the grid: the one chosen, while it's in the month shown;
+ * otherwise today, if it's in the month; otherwise the 1st.
+ */
+export function shownDay(chosen: string | null, month: string, today: string): string {
+	const ym = month.slice(0, 7);
+	if (chosen && chosen.startsWith(ym)) return chosen;
+	return today.startsWith(ym) ? today : monthOf(month);
+}
+
+/** Dots a phone's month draws under a day: one per task up to three, whether there are more, and whether any is overdue. */
+export function dayMarks(rows: QueryRow[], field: CalendarDate, today: string): { dots: number; more: boolean; overdue: boolean } {
+	const overdue = rows.some((r) => {
+		const d = r.task[field];
+		return isOpen(r.task) && !!d && d < today;
+	});
+	return { dots: Math.min(rows.length, 3), more: rows.length > 3, overdue };
+}
+
 export interface AgendaSection<R extends QueryRow = QueryRow> {
 	/** 'overdue', a YYYY-MM-DD day, 'later', 'earlier' or 'none'. */
 	key: string;

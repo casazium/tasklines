@@ -280,6 +280,19 @@
 .tasklines-touch .tasklines-cal-body > .tasklines-cal-scroll { flex: none; overflow-y: hidden; }
 .tasklines-touch .tasklines-cal-tray { flex: none; }
 .tasklines-touch .tasklines-cal-tray .tasklines-column-cards { overflow: visible; }
+/* Phone month: the grid fits the screen, each day shows dots, and the chosen day's tasks are listed below it. */
+.tasklines-calendar.is-compact .tasklines-cal-grid { min-width: 0; }
+.tasklines-calendar.is-compact .tasklines-cal-weekdays > div { padding: 4px 0; text-align: center; }
+.tasklines-cal-day.is-compact-day { min-height: 3.25rem; height: auto; margin: 0; padding: 6px 2px; align-items: center; justify-content: flex-start; gap: 5px; border-radius: 0; border-top: none; border-inline-start: none; background-color: transparent; box-shadow: none; font: inherit; color: inherit; cursor: pointer; }
+.tasklines-cal-day.is-compact-day.is-other-month { background-color: var(--background-secondary); }
+.tasklines-cal-day.is-compact-day.is-chosen { box-shadow: 0 0 0 2px var(--interactive-accent) inset; }
+.tasklines-cal-dots { display: flex; align-items: center; gap: 3px; min-height: 6px; }
+.tasklines-cal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
+.tasklines-cal-dots.is-overdue .tasklines-cal-dot { background: var(--text-error); }
+.tasklines-cal-dot-more { font-size: 10px; line-height: 6px; color: var(--text-muted); }
+.tasklines-cal-daylist { flex: none; }
+.tasklines-cal-daylist .tasklines-cal-chip { padding: var(--size-4-2); font-size: var(--font-ui-small); }
+.tasklines-cal-daylist .tasklines-cal-chip .tasklines-card-text { white-space: normal; }
 /* Day cells are narrow: where there is a mouse, the menu button appears on hover or keyboard focus. */
 @media (hover: hover) {
 	.tasklines-view:not(.tasklines-touch) .tasklines-cal-day .tasklines-card-menu { width: 0; padding: 0; overflow: hidden; opacity: 0; }

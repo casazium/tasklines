@@ -1019,7 +1019,7 @@ The timeline was the only view without **Select**. It now has select mode, as th
   - **Change date → Due → One day later** moved the four Dataview lines in `Launch plan.md` a day each, in their own style ("Moved the due date one day later on 4 of 4 tasks."). The bar's **Undo the last change (4 tasks)** gave "Undid 4 of 4 changes", and every note in `Timeline samples/` was byte for byte as before.
   - Escape left select mode with focus back on **Select**; the 12 draggable bars and 19 ⋯ menus came back.
 - [x] **Mobile emulation** (`app.emulateMobile(true)`, an 830 px view): **Select** shows in the folded toolbar, tapping a row's text selects it, and nothing is draggable. The action bar is the same height as in the list view at that width.
-- [ ] **Phone** (real device or a 390 px window): the two-row bar fits above the chart. Not run yet; leave it for the release pass.
+- [x] **Phone** (2026-12-08, Android emulator, 411 px): in `Task timeline.base` the two-row bar (Select all 19, Undo, Done; Complete, Date, More) sits within the view (16–390 px) above the chart, with nothing scrolling sideways.
 
 ## The current note's tasks in the sidebar
 
@@ -1031,7 +1031,7 @@ A new command, **Show this note's tasks in the sidebar**, opens `Tasks in this n
   - With Alpha open, the command created the file (with its notice) and opened it in the right sidebar: 8 open tasks, the toolbar hidden, the done task filtered out. Running it again revealed the same panel and added no second one.
   - Focusing the sidebar panel kept Alpha's tasks. NoTasks showed "No checkbox tasks in the notes this base selects." So did a `.base` file as the active tab. Beta showed its 6 open tasks.
   - Obsidian re-saves the file in its own format, which drops the comment lines, as it does for folder bases; both views' settings survive.
-- [ ] **Phone:** the command opens the base in the right drawer, and the Open tasks view fits it. Leave it for the release pass.
+- [x] **Phone** (2026-12-08, Android emulator, 411 px): with a note of 4 tasks open, the command created the file (with its notice) and slid the right drawer in with **Open tasks**: the 4 tasks, Task and Status columns, in the drawer's 341 px with nothing scrolling sideways. The file was removed afterwards.
 - [ ] **Chinese:** the command name and notice read naturally. Asked jeanys on discussion #61.
 
 ## Editing tags and repeat rules
@@ -1047,7 +1047,7 @@ The Tags and Repeat columns can now be edited in place, and select mode has **Ta
   - Select all, **Tags → Add tag…**: the dialog suggested `#home #shop #work`, and `bulk` added `#bulk` to 4 of 4 tasks. **Remove tag…** with `#BULK` removed it from all 4, and the bar's **Undo** put back all 4 lines exactly.
   - With the Tasks global filter set to `#task` for the test, clearing a Tags cell holding `#task #work #bulk` took off the other two, kept `#task` and said why. The filter was set back to empty afterwards.
   - Found while testing: disabling and re-enabling the plugin after copying a new `main.js` kept running the old code. Restart Obsidian before checking a new build.
-- [ ] **Phone:** the cells take typing, and the Tags item in **More** opens the dialog. Leave it for the release pass.
+- [x] **Phone** (2026-12-08, Android emulator, real taps and Android's keyboard): typing `#home` in a Tags cell wrote `- [ ] Short task #shop #home`. In the Repeat cell the keyboard capitalised the first word, so the line got `🔁 Every 2 weeks`; the cells now turn off autocapitalise and autocorrect (spellcheck was already off), and the same typing wrote `🔁 every 2 weeks`. In select mode, **More** opens Android's picker with a Tags group; **Add tag…** opens "Add a tag to the selected tasks" with the keyboard up, and Cancel closed it without writing.
 - [ ] **Chinese:** the new messages read naturally (jeanys, discussion #61).
 
 ## Editing tags and repeat rules: test gaps closed
@@ -1078,7 +1078,7 @@ A view option, **Wrap long tasks** (off by default), lets a row grow to show a l
 - `src/row-layout.ts` (pure) keeps each row's position: rows not yet drawn count as one row tall, drawn rows give their real height, kept by key (note path and line) so a refresh that moves a row keeps its height. `tests/row-layout.test.ts` checks that unmeasured rows give exactly the old fixed-height positions and range, and that on random heights the range holds exactly the rows in view.
 - `src/virtual-list.ts` measures drawn rows only when wrapping is on. When rows above the first one in view change height, it scrolls by the same amount so the view doesn't jump. A width change forgets the measured heights so rows rewrap.
 - [x] **Desktop** (2026-12-05, a 300-task scratch note, one in three tasks long, driven over the DevTools protocol): long rows 129px and one-line rows 30px, the same as unwrapped; the checkbox is centred on the first line. Scrolled to a quarter, half and three quarters: no gaps between rows and the viewport covered. The last task is reachable. Adding a line to the note kept the same first visible row at the same place. A wider pane rewrapped the long rows to 69px, and back to 129px. Turning the option off went back to fixed 30px rows.
-- [ ] **Phone:** wrapped rows with the taller touch rows (40px), and the checkbox level with the first line. Leave it for the release pass.
+- [x] **Phone** (2026-12-08, Android emulator, 411 px): one-line rows are 40px and a long task's row 139px; the checkbox's middle (19px) is level with the middle of the first line (19px).
 - [ ] **Chinese:** the option's name, 长任务自动换行, reads naturally (jeanys, discussion #61).
 
 ## Release 1.8.0
@@ -1185,3 +1185,12 @@ Batch: the README's date columns (#127), Done on the calendar (#128) and the tim
 - [x] Release notes: `docs/release-notes-1.8.2.md`, to paste into the GitHub release.
 - [ ] Chinese: the calendar's new words (`date.done`, `calendar.nothingDone`, `calendar.earlier`) and the Language setting's draft, waiting on jeanys (discussion #61). 1.8.2 ships without them: the new words show in English in Chinese.
 - [x] Release commit (version and the test vault's manifest only), on `main` at 1c0c744: build, lint and 4,095 tests rerun.
+
+## Task calendar: the month on a phone
+
+On a phone the month didn't fit: seven columns of task chips scrolled sideways. Phones (`Platform.isPhone`; tablets keep the full grid) now draw a compact month: each day shows its number and up to three dots (red when one of its tasks is overdue, `+` past three), and the chosen day's tasks are listed below the grid as agenda cards, with their ⋯ menus and ticking. The list starts on today in the current month, else on the 1st; tapping a day lists it, and tapping a day of the next or previous month goes to that month. The grid, the weekday headings and the dots are drawn only with the `is-compact` class, so desktop and tablets are unchanged.
+
+- `tests/calendar.test.ts`: the day listed (`shownDay`) for a chosen day in and out of the shown month, and the dots (`dayMarks`) for none, three, more than three, and an overdue open task.
+- [x] **Android** (2026-12-08, emulator, Medium Phone, API 37, 411 px wide, `Phone month.base` on the due date, removed afterwards): the month fits in 370 px with no sideways scroll, 35 days in five weeks. Days show dots, red on days with overdue tasks. Tapping November 20 listed its 3 recurring tasks; a real tap on November 25 listed Write announcement and Kick-off. That card's **⋯ → Tomorrow** wrote `📅 2026-12-09` and the task left the day's list; **Undo last change** put back `📅 2026-11-25`. The vault was pulled back and diffed: no note changed.
+- [ ] **Desktop and tablet:** not drawn by hand; only phones take the new path, and its CSS rules are all under `is-compact`.
+- [ ] **iPhone:** the same month on iOS. Leave it for the release pass.
