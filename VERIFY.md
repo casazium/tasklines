@@ -1216,3 +1216,4 @@ Batch: bases in background tabs redrawn when Tasklines turns on (#132), the cale
 - [x] Windows: not needed (nothing in the batch reads or writes files differently).
 - [x] Release notes: `docs/release-notes-1.8.3.md`, to paste into the GitHub release.
 - [ ] Chinese: the calendar's Done words and the Language setting's draft are still waiting on jeanys (discussion #61); 1.8.3 ships without them, as 1.8.2 did.
+- [x] Release commit (version and the test vault's manifest only), on `main` at 681759e: build, lint and 4,096 tests rerun.
