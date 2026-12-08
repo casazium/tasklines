@@ -8,9 +8,16 @@ import { statusKind } from './parser.ts';
 import { addDays, type QueryRow } from './query.ts';
 import { labels, t } from './i18n.ts';
 
+/** Dates a task can be moved to on the calendar. */
 export const CALENDAR_FIELDS = ['due', 'scheduled', 'start'] as const satisfies readonly DateField[];
 export type CalendarField = (typeof CALENDAR_FIELDS)[number];
-export const CALENDAR_FIELD_LABELS = labels<CalendarField>({ due: 'date.due', scheduled: 'date.scheduled', start: 'date.start' });
+/**
+ * Dates the calendar can place tasks by: the movable ones, and Done, which shows what was
+ * finished on each day. The done date follows the checkbox, so a Done calendar is view-only.
+ */
+export const CALENDAR_DATES = [...CALENDAR_FIELDS, 'done'] as const;
+export type CalendarDate = (typeof CALENDAR_DATES)[number];
+export const CALENDAR_DATE_LABELS = labels<CalendarDate>({ due: 'date.due', scheduled: 'date.scheduled', start: 'date.start', done: 'date.done' });
 
 export const CALENDAR_LAYOUTS = ['month', 'agenda'] as const;
 export type CalendarLayout = (typeof CALENDAR_LAYOUTS)[number];
@@ -23,8 +30,20 @@ export const AGENDA_DAYS = 14;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The calendar's saved Date option, or due. */
+export function normalizeCalendarDate(raw: unknown): CalendarDate {
+	return typeof raw === 'string' && (CALENDAR_DATES as readonly string[]).includes(raw) ? (raw as CalendarDate) : 'due';
+}
+
+/** The date that moves and date actions change: the calendar's own, or due on a Done calendar. */
 export function normalizeCalendarField(raw: unknown): CalendarField {
-	return typeof raw === 'string' && (CALENDAR_FIELDS as readonly string[]).includes(raw) ? (raw as CalendarField) : 'due';
+	const date = normalizeCalendarDate(raw);
+	return isMovable(date) ? date : 'due';
+}
+
+/** Whether tasks can be moved between days (not by their done date, which ticking sets). */
+export function isMovable(date: CalendarDate): date is CalendarField {
+	return date !== 'done';
 }
 
 /** The saved layout, or the device's default for Automatic or anything unrecognised. */
@@ -80,7 +99,7 @@ export function monthGrid(month: string, weekStart: number): string[][] {
  * Tasks by the day of their date field, keeping row order. Tasks without that date, or with one
  * that is not a real day, are set apart so they still show (in No date, with the bad date shown).
  */
-export function byDay<R extends QueryRow>(rows: R[], field: CalendarField): { days: Map<string, R[]>; undated: R[] } {
+export function byDay<R extends QueryRow>(rows: R[], field: CalendarDate): { days: Map<string, R[]>; undated: R[] } {
 	const days = new Map<string, R[]>();
 	const undated: R[] = [];
 	for (const r of rows) {
@@ -97,7 +116,7 @@ export function byDay<R extends QueryRow>(rows: R[], field: CalendarField): { da
 }
 
 export interface AgendaSection<R extends QueryRow = QueryRow> {
-	/** 'overdue', a YYYY-MM-DD day, 'later' or 'none'. */
+	/** 'overdue', a YYYY-MM-DD day, 'later', 'earlier' or 'none'. */
 	key: string;
 	/** The day a drop here sets, or null for sections that are not a single day. */
 	date: string | null;
@@ -110,7 +129,8 @@ export interface AgendaSection<R extends QueryRow = QueryRow> {
  * when empty, as places to drop tasks. Finished tasks dated before today are left out: the agenda
  * looks forward.
  */
-export function agenda<R extends QueryRow>(rows: R[], field: CalendarField, today: string, emptyDays = 1): AgendaSection<R>[] {
+export function agenda<R extends QueryRow>(rows: R[], field: CalendarDate, today: string, emptyDays = 1): AgendaSection<R>[] {
+	if (field === 'done') return doneAgenda(rows, today);
 	const end = addDays(today, AGENDA_DAYS - 1);
 	const overdue: R[] = [];
 	const later: R[] = [];
@@ -126,6 +146,32 @@ export function agenda<R extends QueryRow>(rows: R[], field: CalendarField, toda
 		if (list?.length || day < addDays(today, Math.max(1, emptyDays))) sections.push({ key: day, date: day, rows: list ?? [] });
 	}
 	if (later.length) sections.push({ key: 'later', date: null, rows: later });
+	sections.push({ key: 'none', date: null, rows: undated });
+	return sections;
+}
+
+/**
+ * The agenda by done date looks back: today (even when empty), then each of the past AGENDA_DAYS
+ * days that has tasks, newest first, then Earlier and No date. A done date after today (a typo,
+ * or a clock set wrong) goes in Later, at the top, so it can be found. No section is a drop target.
+ */
+function doneAgenda<R extends QueryRow>(rows: R[], today: string): AgendaSection<R>[] {
+	const start = addDays(today, -(AGENDA_DAYS - 1));
+	const later: R[] = [];
+	const earlier: R[] = [];
+	const { days, undated } = byDay(rows, 'done');
+	const newestFirst = [...days].sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0));
+	for (const [date, list] of newestFirst) {
+		if (date > today) later.push(...list);
+		else if (date < start) earlier.push(...list);
+	}
+	const sections: AgendaSection<R>[] = [];
+	if (later.length) sections.push({ key: 'later', date: null, rows: later });
+	for (let day = today; day >= start; day = addDays(day, -1)) {
+		const list = days.get(day);
+		if (list?.length || day === today) sections.push({ key: day, date: day, rows: list ?? [] });
+	}
+	if (earlier.length) sections.push({ key: 'earlier', date: null, rows: earlier });
 	sections.push({ key: 'none', date: null, rows: undated });
 	return sections;
 }

@@ -2,7 +2,7 @@
 // the adapter passes in callbacks for writing, opening notes, menus and the date picker.
 
 import { CARD_PAGE, type MenuChoice } from './board-view.ts';
-import { agenda, byDay, canClear, isRealDate, monthGrid, monthOf, quickDates, shiftMonth, type CalendarField, type CalendarLayout } from './calendar.ts';
+import { agenda, byDay, canClear, isMovable, isRealDate, monthGrid, monthOf, quickDates, shiftMonth, type CalendarDate, type CalendarLayout } from './calendar.ts';
 import type { IndexedTask } from './extract.ts';
 import type { IndexStats } from './indexer.ts';
 import { statusKind } from './parser.ts';
@@ -26,7 +26,8 @@ export interface CalendarInput {
 	/** Tasks before task-level filters, for the "N filtered out" count. */
 	total: number;
 	today: string;
-	field: CalendarField;
+	/** The date that places tasks. Done is view-only: no dragging, no reschedule choices. */
+	field: CalendarDate;
 	layout: CalendarLayout;
 	/** First day of the week, 0 = Sunday. */
 	weekStart: number;
@@ -275,7 +276,7 @@ export class TaskCalendar {
 		const list = scroll.createDiv({ cls: 'tasklines-card-list', attr: { role: 'list', 'aria-labelledby': titleId } });
 		this.drawPaged(list, scroll, rows, input, 'none', false, 'none');
 		// Dragging is off in select mode, so the hint would promise something that can't happen.
-		if (!rows.length) scroll.createDiv({ cls: 'tasklines-column-empty', text: input.selection?.active ? t('board.noTasks') : t('calendar.dropToRemove') });
+		if (!rows.length) scroll.createDiv({ cls: 'tasklines-column-empty', text: input.selection?.active || !isMovable(input.field) ? t('board.noTasks') : t('calendar.dropToRemove') });
 		this.dropTarget(tray, null, input);
 	}
 
@@ -283,13 +284,14 @@ export class TaskCalendar {
 	private drawAgenda(input: CalendarInput): ViewRow[] {
 		const scroll = this.el.createDiv({ cls: 'tasklines-cal-scroll tasklines-agenda', attr: { 'data-scroll': 'agenda' } });
 		const shown: ViewRow[] = [];
+		const movable = isMovable(input.field);
 		for (const section of agenda(input.rows, input.field, input.today, input.touch ? 1 : AGENDA_EMPTY_DAYS)) {
 			shown.push(...section.rows);
 			const sec = scroll.createDiv({ cls: 'tasklines-agenda-section' });
 			sec.dataset.day = section.key;
-			sec.toggleClass('is-locked', section.date === null && section.key !== 'none');
+			sec.toggleClass('is-locked', movable && section.date === null && section.key !== 'none');
 			const titleId = `tasklines-agenda-${++idCount}`;
-			const label = section.key === 'overdue' ? t('dueBucket.overdue') : section.key === 'later' ? t('dueBucket.later') : section.key === 'none' ? t('calendar.noDate') : dayLabel(section.key, input.today);
+			const label = section.key === 'overdue' ? t('dueBucket.overdue') : section.key === 'later' ? t('dueBucket.later') : section.key === 'earlier' ? t('calendar.earlier') : section.key === 'none' ? t('calendar.noDate') : dayLabel(section.key, input.today);
 			const head = sec.createDiv({ cls: 'tasklines-agenda-head', attr: { role: 'heading', 'aria-level': '3', id: titleId, tabindex: '-1', 'data-focus-key': `day:${section.key}` } });
 			head.createSpan({ cls: 'tasklines-column-title', text: label });
 			const count = head.createSpan({ cls: 'tasklines-column-count', text: String(section.rows.length) });
@@ -298,7 +300,10 @@ export class TaskCalendar {
 			const list = sec.createDiv({ cls: 'tasklines-card-list', attr: { role: 'list', 'aria-labelledby': titleId } });
 			if (section.date === null) this.drawPaged(list, sec, section.rows, input, section.key, section.key !== 'none', section.key);
 			else for (const row of section.rows) this.drawChip(list, row, input, false, section.key);
-			if (!section.rows.length) sec.createDiv({ cls: 'tasklines-column-empty', text: section.key === 'none' && !input.selection?.active ? t('calendar.dropToRemove') : section.key === 'none' ? t('board.noTasks') : t('calendar.nothingScheduled') });
+			if (!section.rows.length) {
+				const empty = section.key !== 'none' ? (movable ? t('calendar.nothingScheduled') : t('calendar.nothingDone')) : movable && !input.selection?.active ? t('calendar.dropToRemove') : t('board.noTasks');
+				sec.createDiv({ cls: 'tasklines-column-empty', text: empty });
+			}
 			if (section.date !== null) this.dropTarget(sec, section.date, input);
 			else if (section.key === 'none') this.dropTarget(sec, null, input);
 		}
@@ -306,11 +311,13 @@ export class TaskCalendar {
 	}
 
 	private dropTarget(el: HTMLElement, date: string | null, input: CalendarInput): void {
+		const field = input.field;
+		if (!isMovable(field)) return;
 		const accepts = (ev: DragEvent) => {
 			const t = this.dragged;
 			if (!t || !ev.dataTransfer?.types.includes(DRAG_TYPE)) return false;
-			if ((t[input.field] ?? null) === date) return false;
-			return date !== null || canClear(t, input.field);
+			if ((t[field] ?? null) === date) return false;
+			return date !== null || canClear(t, field);
 		};
 		el.addEventListener('dragover', (ev) => {
 			if (!accepts(ev)) return;
@@ -384,15 +391,19 @@ export class TaskCalendar {
 					if (d) this.expanded.add(d);
 					void this.doMove(task, d);
 				};
-				const choices: MenuChoice[] = quickDates(task, input.field, input.today).map((c) => ({ label: c.label, run: () => move(c.date) }));
-				choices.push({
-					label: t('dateChoice.pick'),
-					run: () => {
-						void input.pickDate(valid ? date : undefined).then((picked) => {
-							if (picked !== undefined && picked !== date) move(picked);
-						});
-					},
-				});
+				const field = input.field;
+				const choices: MenuChoice[] = [];
+				if (isMovable(field)) {
+					choices.push(...quickDates(task, field, input.today).map((c) => ({ label: c.label, run: () => move(c.date) })));
+					choices.push({
+						label: t('dateChoice.pick'),
+						run: () => {
+							void input.pickDate(valid ? date : undefined).then((picked) => {
+								if (picked !== undefined && picked !== date) move(picked);
+							});
+						},
+					});
+				}
 				choices.push({ label: t('task.editTextMenu'), run: () => input.editText(task) });
 				input.showMenu(menuBtn, ev, choices);
 			});
@@ -413,7 +424,8 @@ export class TaskCalendar {
 		const tint = input.tint?.(row);
 		drawTint(chip, top, tint, !!tint && tintAlreadySaid(tint, { view: 'calendar', field: input.field }));
 
-		if (input.touch || input.selection?.active) return; // phones reschedule with the menu; select mode doesn't drag
+		// Phones reschedule with the menu; select mode doesn't drag; done dates follow the checkbox.
+		if (input.touch || input.selection?.active || !isMovable(input.field)) return;
 		chip.draggable = true;
 		chip.addEventListener('dragstart', (ev) => {
 			if (!ev.dataTransfer) return;

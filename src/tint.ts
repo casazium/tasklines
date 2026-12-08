@@ -76,7 +76,7 @@ export function toneFor(value: string): Tone {
 export type TintPlace =
 	| { view: 'list'; priorityColumn: boolean }
 	| { view: 'board'; field: 'status' | 'priority' | 'due' | 'eisenhower' }
-	| { view: 'calendar'; field: 'due' | 'scheduled' | 'start' };
+	| { view: 'calendar'; field: 'due' | 'scheduled' | 'start' | 'done' };
 
 /**
  * Whether the place already says what the tint means, so screen readers don't hear it twice.

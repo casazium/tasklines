@@ -149,6 +149,7 @@ export const en = {
 	'date.due': 'Due date',
 	'date.scheduled': 'Scheduled date',
 	'date.start': 'Start date',
+	'date.done': 'Done date',
 	'dateChoice.today': 'Today',
 	'dateChoice.tomorrow': 'Tomorrow',
 	'dateChoice.dayLater': 'One day later',
@@ -402,6 +403,8 @@ export const en = {
 	'calendar.plusMore': '+{n} more',
 	'calendar.dropToRemove': 'Drop a task here to remove its date',
 	'calendar.nothingScheduled': 'Nothing scheduled',
+	'calendar.nothingDone': 'Nothing done',
+	'calendar.earlier': 'Earlier',
 	'calendar.notADate': 'Not a real date: {date}',
 
 	// ---- New task dialog ----
