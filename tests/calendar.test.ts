@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agenda, byDay, CALENDAR_FIELDS, canClear, isMovable, isRealDate, monthGrid, moveToDate, normalizeCalendarDate, normalizeCalendarField, normalizeCalendarLayout, quickDates, shiftMonth, weekday } from '../src/calendar.ts';
+import { agenda, byDay, CALENDAR_FIELDS, canClear, dayMarks, isMovable, isRealDate, monthGrid, moveToDate, normalizeCalendarDate, normalizeCalendarField, normalizeCalendarLayout, quickDates, shiftMonth, shownDay, weekday } from '../src/calendar.ts';
 import { applyEdit, type EditOptions } from '../src/edit.ts';
 import type { IndexedTask } from '../src/extract.ts';
 import { parseTaskLine } from '../src/parser.ts';
@@ -187,4 +187,16 @@ test('done calendar: tasks on the day they were finished, the agenda looking bac
 	// The 14 days run back from today: the 14th day back is the first one left for Earlier.
 	const edge = agenda([row('- [x] a ✅ 2026-11-08'), row('- [x] b ✅ 2026-11-07')], 'done', TODAY).map((s) => s.key);
 	assert.deepEqual(edge, ['2026-11-21', '2026-11-08', 'earlier', 'none']);
+});
+
+test('phone month: the day listed below the grid, and the dots on each day', () => {
+	assert.equal(shownDay(null, '2026-11-01', TODAY), TODAY, 'today, in its own month');
+	assert.equal(shownDay(null, '2026-12-01', TODAY), '2026-12-01', 'another month: its 1st');
+	assert.equal(shownDay('2026-11-03', '2026-11-01', TODAY), '2026-11-03', 'a tapped day');
+	assert.equal(shownDay('2026-11-03', '2026-12-01', TODAY), '2026-12-01', 'a tapped day in another month is let go');
+	const rows = [row('- [ ] a 📅 2026-11-20'), row('- [x] b 📅 2026-11-20', 1), row('- [ ] c 📅 2026-11-20', 2), row('- [ ] d 📅 2026-11-20', 3)];
+	assert.deepEqual(dayMarks(rows, 'due', TODAY), { dots: 3, more: true, overdue: true });
+	assert.deepEqual(dayMarks([rows[1]!], 'due', TODAY), { dots: 1, more: false, overdue: false }, 'a finished task is never overdue');
+	assert.deepEqual(dayMarks([row('- [ ] e 📅 2026-11-21')], 'due', TODAY), { dots: 1, more: false, overdue: false }, 'due today is not overdue');
+	assert.deepEqual(dayMarks([], 'due', TODAY), { dots: 0, more: false, overdue: false });
 });

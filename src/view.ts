@@ -259,7 +259,7 @@ function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['tas
 			control = inputEl;
 			toEdit = () => (inputEl.value === (task[field] ?? '') ? null : { kind: 'date', field, value: inputEl.value || null });
 		} else if (column.editor === 'tags' || column.editor === 'recurrence') {
-			const inputEl = cell.createEl('input', { type: 'text', cls: 'tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }), spellcheck: 'false' } });
+			const inputEl = cell.createEl('input', { type: 'text', cls: 'tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }), spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' } });
 			inputEl.value = column.editor === 'tags' ? task.tags.join(' ') : (task.recurrence ?? '');
 			if (column.editor === 'tags') inputEl.placeholder = '#tag';
 			control = inputEl;

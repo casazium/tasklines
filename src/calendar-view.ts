@@ -2,7 +2,7 @@
 // the adapter passes in callbacks for writing, opening notes, menus and the date picker.
 
 import { CARD_PAGE, type MenuChoice } from './board-view.ts';
-import { agenda, byDay, canClear, isMovable, isRealDate, monthGrid, monthOf, quickDates, shiftMonth, type CalendarDate, type CalendarLayout } from './calendar.ts';
+import { agenda, byDay, canClear, dayMarks, isMovable, isRealDate, monthGrid, monthOf, quickDates, shiftMonth, shownDay, type CalendarDate, type CalendarLayout } from './calendar.ts';
 import type { IndexedTask } from './extract.ts';
 import type { IndexStats } from './indexer.ts';
 import { statusKind } from './parser.ts';
@@ -46,6 +46,8 @@ export interface CalendarInput {
 	pickDate: (current: string | undefined) => Promise<string | undefined>;
 	tasksPluginAvailable: boolean;
 	touch: boolean;
+	/** Phones: the month fits the screen, with dots on each day and the chosen day's tasks listed below. */
+	phone?: boolean;
 	/** Words for a task waiting on others, or null. */
 	waiting?: (task: IndexedTask) => string | null;
 	/** Select mode for bulk actions. */
@@ -92,6 +94,8 @@ export class TaskCalendar {
 	private input: CalendarInput | null = null;
 	/** The month shown (YYYY-MM-01); null until the first render, then kept across refreshes. */
 	private month: string | null = null;
+	/** The day a phone's month lists below the grid, once one is tapped. */
+	private chosenDay: string | null = null;
 	/** Month cells showing all their tasks. */
 	private expanded = new Set<string>();
 	/** Tasks shown per long list (tray, Overdue, Later, No date), keyed by field and list. */
@@ -197,6 +201,7 @@ export class TaskCalendar {
 			b.addEventListener('click', () => {
 				if (this.month === to) return;
 				this.month = to;
+				this.chosenDay = null;
 				this.expanded.clear();
 				this.resetScroll = true;
 				this.redraw();
@@ -209,6 +214,9 @@ export class TaskCalendar {
 		nav.createEl('h3', { cls: 'tasklines-cal-title', text: dates.monthTitle.format(utc(month)), attr: { id: titleId } });
 
 		const { days, undated } = byDay(input.rows, input.field);
+		const compact = !!input.phone;
+		this.el.toggleClass('is-compact', compact);
+		const chosen = compact ? shownDay(this.chosenDay, month, input.today) : null;
 		const body = this.el.createDiv({ cls: 'tasklines-cal-body', attr: { 'data-scroll': 'body' } });
 		const scroll = body.createDiv({ cls: 'tasklines-cal-scroll', attr: { 'data-scroll': 'grid' } });
 		const grid = scroll.createDiv({ cls: 'tasklines-cal-grid', attr: { role: 'group', 'aria-labelledby': titleId } });
@@ -217,8 +225,13 @@ export class TaskCalendar {
 		for (const day of weeks[0] ?? []) head.createDiv({ text: dates.weekdayShort.format(utc(day)) });
 		for (const week of weeks) {
 			const row = grid.createDiv({ cls: 'tasklines-cal-week' });
-			for (const day of week) this.drawDay(row, day, days.get(day) ?? [], input, day.startsWith(month.slice(0, 7)));
+			for (const day of week) {
+				const inMonth = day.startsWith(month.slice(0, 7));
+				if (compact) this.drawCompactDay(row, day, days.get(day) ?? [], input, inMonth, day === chosen);
+				else this.drawDay(row, day, days.get(day) ?? [], input, inMonth);
+			}
 		}
+		if (chosen) this.drawDayList(body, chosen, days.get(chosen) ?? [], input);
 		this.drawTray(body, undated, input);
 	}
 
@@ -246,6 +259,51 @@ export class TaskCalendar {
 			});
 		}
 		this.dropTarget(cell, day, input);
+	}
+
+	/**
+	 * A day on a phone's month: its number and up to three dots (red when a task is overdue). Tapping
+	 * it lists its tasks below the grid; a day of the next or previous month goes to that month.
+	 */
+	private drawCompactDay(parent: HTMLElement, day: string, rows: ViewRow[], input: CalendarInput, inMonth: boolean, chosen: boolean): void {
+		const n = rows.length;
+		const cell = parent.createEl('button', { cls: 'tasklines-cal-day is-compact-day', attr: { 'aria-pressed': String(chosen), 'data-focus-key': `pick:${day}` } });
+		cell.toggleClass('is-today', day === input.today);
+		cell.toggleClass('is-other-month', !inMonth);
+		cell.toggleClass('is-past', day < input.today);
+		cell.toggleClass('is-chosen', chosen);
+		cell.setAttr('aria-label', tn(day === input.today ? 'calendar.daySrToday' : 'calendar.daySr', n, { day: dates.longDay.format(utc(day)) }));
+		cell.createDiv({ cls: 'tasklines-cal-daynum', attr: { 'aria-hidden': 'true' } }).createSpan({ text: String(Number(day.slice(8))) });
+		if (n) {
+			const marks = dayMarks(rows, input.field, input.today);
+			const dots = cell.createDiv({ cls: `tasklines-cal-dots${marks.overdue ? ' is-overdue' : ''}`, attr: { 'aria-hidden': 'true' } });
+			for (let i = 0; i < marks.dots; i++) dots.createSpan({ cls: 'tasklines-cal-dot' });
+			if (marks.more) dots.createSpan({ cls: 'tasklines-cal-dot-more', text: '+' });
+		}
+		cell.addEventListener('click', () => {
+			this.chosenDay = day;
+			if (!inMonth) {
+				this.month = monthOf(day);
+				this.expanded.clear();
+			}
+			this.redraw();
+		});
+	}
+
+	/** A phone's chosen day, listed below the month with its tasks whole. */
+	private drawDayList(parent: HTMLElement, day: string, rows: ViewRow[], input: CalendarInput): void {
+		const sec = parent.createDiv({ cls: 'tasklines-agenda-section tasklines-cal-daylist' });
+		sec.dataset.day = day;
+		const titleId = `tasklines-cal-daylist-${++idCount}`;
+		const label = dayLabel(day, input.today);
+		const head = sec.createDiv({ cls: 'tasklines-agenda-head', attr: { role: 'heading', 'aria-level': '3', id: titleId, tabindex: '-1', 'data-focus-key': `day:${day}` } });
+		head.createSpan({ cls: 'tasklines-column-title', text: label });
+		const count = head.createSpan({ cls: 'tasklines-column-count', text: String(rows.length) });
+		count.createSpan({ cls: 'tasklines-sr-only', text: ` ${tn('word.task', rows.length)}` });
+		if (input.selection?.active) drawGroupSelect(head, rows.map((r) => r.task), input.selection, label);
+		const list = sec.createDiv({ cls: 'tasklines-card-list', attr: { role: 'list', 'aria-labelledby': titleId } });
+		this.drawPaged(list, sec, rows, input, `day:${day}`, false, day);
+		if (!rows.length) sec.createDiv({ cls: 'tasklines-column-empty', text: isMovable(input.field) ? t('calendar.nothingScheduled') : t('calendar.nothingDone') });
 	}
 
 	/** Draw up to the list's limit, then a "Show more" button. */

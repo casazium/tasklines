@@ -123,6 +123,7 @@ Add a view with the **Task calendar** layout to see tasks on the days of their d
 The task toolbar's filters and sort still apply.
 
 - **Month:** a grid of weeks. It starts on the first day of the week for your Obsidian language. Use **‹**, **Today** and **›** to change month. A day shows three tasks, with **+N more** for the rest. Tasks without the date are in **No date**, beside the grid (below it on phones).
+  - On phones the month fits the screen: each day shows a dot per task (up to three, red when one is overdue). Tap a day to list its tasks below the month, where you can tick them and use their **⋯** menu.
 - **Agenda:** **Overdue** (open tasks only), then each of the next two weeks' days that has tasks, then **Later** and **No date**. On desktop the next seven days always show, as places to drop tasks.
 - **Reschedule a task** by dragging it to another day, or with its **⋯** menu (on phones, and from the keyboard): Today, Tomorrow, One day later, One week later, **Pick a date…** and Remove date. Each is one ordinary date edit, in the line's own style, with the same checks as everywhere else. The notice offers **Undo**. Dropping a task on **No date** removes that date.
 - A recurring task keeps its last date, so it always has one to repeat from.

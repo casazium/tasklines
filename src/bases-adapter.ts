@@ -1011,6 +1011,7 @@ class TaskCalendarView extends TaskViewBase {
 			pickDate: (current) => new Promise((resolve) => new DatePickModal(this.app, current, resolve).open()),
 			tasksPluginAvailable: this.writer.tasksPluginAvailable(),
 			touch: Platform.isMobile,
+			phone: Platform.isPhone,
 		});
 	}
 }
