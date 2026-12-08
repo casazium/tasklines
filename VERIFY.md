@@ -1182,5 +1182,5 @@ Batch: the README's date columns (#127), Done on the calendar (#128) and the tim
 - [x] iPhone: the Done calendar's agenda, **⋯** menu and ticking (section above).
 - [x] Windows: not needed (nothing in the batch reads or writes files differently).
 - [x] Release notes: `docs/release-notes-1.8.2.md`, to paste into the GitHub release.
-- [ ] Chinese: the calendar's new words (`date.done`, `calendar.nothingDone`, `calendar.earlier`) and the Language setting's draft, waiting on jeanys (discussion #61).
-- [ ] Release commit (version and the test vault's manifest only).
+- [ ] Chinese: the calendar's new words (`date.done`, `calendar.nothingDone`, `calendar.earlier`) and the Language setting's draft, waiting on jeanys (discussion #61). 1.8.2 ships without them: the new words show in English in Chinese.
+- [x] Release commit (version and the test vault's manifest only), on `main` at 1c0c744: build, lint and 4,095 tests rerun.
