@@ -1157,7 +1157,7 @@ Checked on 2026-12-08 with a temporary `Done log.base` (the whole vault; a **Don
 - [x] **Desktop** (macOS, Obsidian 1.15.1): the **Date** option lists Due date, Scheduled date, Start date and Done date. November shows Book venue on the 10th, Kick-off meeting on the 19th and Kick-off on the 25th; no chip is draggable, while `Task calendar.base` (due) still has 7 draggable chips. The agenda reads "Today · Tuesday, December 8" (empty, "Nothing done"), Wednesday, November 25, **Earlier** (Nov 19, Nov 10, Jun 1) and No date (100). Ticking "Write announcement" in No date moved it to Today; unticking moved it back, and the note was unchanged. Nothing was logged as an error.
 - [x] **Arabic** (right to left): the same days and agenda; the month starts on Saturday. Tasklines' words and the calendar's dates stay English, as there is no Arabic table.
 - [x] **Android** (emulator, Medium Phone, API 37): the agenda (the phone default) and the month match desktop; the **⋯** menu has only **Edit text…**; tick and untick move a task between Today and No date. The vault was pulled back and diffed: no note changed.
-- [ ] **iPhone**: the **⋯** menu sheet with only **Edit text…**, and the agenda.
+- [x] **iPhone** (Obsidian for iOS, through iPhone Mirroring; the build from `main` at 87649fd synced over iCloud, then **Reload app without saving**): the Done agenda reads Today ("Nothing done"), **Earlier** (Nov 19, Nov 10, Jun 1) and No date; the iCloud vault has no `Listing samples`, so there's no November 25. The **⋯** menu sheet offers only **Edit text…**. Ticking Write announcement moved it to Today, and unticking moved it back to No date. The base was removed afterwards and the iCloud vault's notes diffed against a copy taken before: unchanged. The phone was switched back to its previous vault.
 
 ## Timeline: first axis label when scrolled (#129)
 
@@ -1179,7 +1179,7 @@ Batch: the README's date columns (#127), Done on the calendar (#128) and the tim
   - Found, not new in this batch: a base in a **background tab** when Tasklines is turned on isn't redrawn, even after it's brought to the front, because the redraw only looks at error messages on screen (`isShown()`). Reopening the base fixes it.
   - Notes put back with `git checkout -- test-vault/`; Obsidian switched back to English.
 - [x] Android emulator (Medium Phone, API 37, 411 px wide), the build from `main` at 87649fd: the batch's sections above. **Quick pass:** ticking Fix gate wrote `[x]` and `✅ 2026-12-08`, and **Undo last change** restored the line; **New task** added `- [ ] Android 1.8.2 check` after Beta's last task; the board shows 14 cards in To do with it. Afterwards the notes were pulled back and diffed (only that line and Obsidian's re-saved `Project tasks.base` differed), both were pushed back from the repo, and the emulator vault matched `test-vault/`.
-- [ ] iPhone: the Done calendar's **⋯** menu and agenda.
+- [x] iPhone: the Done calendar's agenda, **⋯** menu and ticking (section above).
 - [x] Windows: not needed (nothing in the batch reads or writes files differently).
 - [x] Release notes: `docs/release-notes-1.8.2.md`, to paste into the GitHub release.
 - [ ] Chinese: the calendar's new words (`date.done`, `calendar.nothingDone`, `calendar.earlier`) and the Language setting's draft, waiting on jeanys (discussion #61).

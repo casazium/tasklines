@@ -13,4 +13,4 @@
 
 The README now names every task column you can turn on, including the **Done** date.
 
-Tested on macOS (also in Arabic) and on Android. Details are in [VERIFY.md](https://github.com/casazium/tasklines/blob/1.8.2/VERIFY.md#182-pass).
+Tested on macOS (also in Arabic), Android and iPhone. Details are in [VERIFY.md](https://github.com/casazium/tasklines/blob/1.8.2/VERIFY.md#182-pass).
