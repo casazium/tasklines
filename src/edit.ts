@@ -174,7 +174,8 @@ const PROBE = 'Tasklinesprobe';
 
 /** Everything a text edit must leave as it was: all parsed fields except the text and what is read from it. */
 function metadataOf(t: ParsedTask): string {
-	const { raw: _raw, text: _text, tags: _tags, links: _links, ...rest } = t;
+	// A key's spelling is only for labels: removing a field takes its spelling with it.
+	const { raw: _raw, text: _text, tags: _tags, links: _links, fieldNames: _names, ...rest } = t;
 	// Sorted by key so the order fields were found in doesn't matter (a replacer list would also
 	// filter the keys inside `fields`, so sort the entries instead).
 	return JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));

@@ -38,6 +38,8 @@ export interface ParsedTask {
 	fields: Record<string, string>;
 	/** Every value of each key that appears more than once, in line order (Dataview reads them as a list). Absent when none repeats. */
 	fieldLists?: Record<string, string[]>;
+	/** A key's spelling on the line (first one seen), when it isn't all lower case, e.g. `dependson` → `dependsOn`. For labels only. */
+	fieldNames?: Record<string, string>;
 	/** Which syntax the line's metadata uses; write-back must keep it. */
 	format: TaskFormat;
 }
@@ -257,7 +259,9 @@ export function parseTaskLine(line: string): ParsedTask | null {
 
 	rest = rest.replace(LINK_PLACEHOLDER, (_s, i: string) => linkSpans[Number(i)] ?? '');
 	rest = rest.replace(INLINE_FIELD, (_all, k1?: string, v1?: string, k2?: string, v2?: string) => {
-		const key = (k1 ?? k2 ?? '').trim().toLowerCase();
+		const spelled = (k1 ?? k2 ?? '').trim();
+		const key = spelled.toLowerCase();
+		if (spelled !== key && !task.fieldNames?.[key]) (task.fieldNames ??= {})[key] = spelled;
 		// Inline code in a value comes back as written (it was hidden so nothing in it is read as metadata).
 		const value = (v1 ?? v2 ?? '').replace(CODE_PLACEHOLDER, (_s, i: string) => codeSpans[Number(i)] ?? '').trim();
 		if (Object.prototype.hasOwnProperty.call(task.fields, key)) {

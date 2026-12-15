@@ -193,14 +193,21 @@ test('a filter not filled in yet lets every task through', () => {
 test('field choices: each field\'s most common items, in value order', () => {
 	const tasks = ROWS.map((r) => r.task);
 	assert.deepEqual(fieldChoices(tasks, ['joy', 'link', 'estimate', 'hype']), [
-		{ key: 'joy', values: ['1', '2', '3'] },
-		{ key: 'link', values: ['Budget', 'https://e.com', 'Plan'] },
-		{ key: 'estimate', values: ['0.5', '2', '10', '1,000', '2h'] },
-		{ key: 'hype', values: [] },
+		{ key: 'joy', label: 'joy', values: ['1', '2', '3'] },
+		{ key: 'link', label: 'link', values: ['Budget', 'https://e.com', 'Plan'] },
+		{ key: 'estimate', label: 'estimate', values: ['0.5', '2', '10', '1,000', '2h'] },
+		{ key: 'hype', label: 'hype', values: [] },
 	]);
 	const many = Array.from({ length: 40 }, (_, i) => task(`- [ ] t [n:: ${i % 35}]`));
 	const top = fieldChoices(many, ['n'], 3)[0]?.values;
 	assert.deepEqual(top, ['0', '1', '2'], 'the most common (0–4 appear twice), then by value');
+});
+
+test('field labels: the key as most tasks spell it', () => {
+	const tasks = ['- [ ] a [dependsOn:: x]', '- [ ] b [dependsOn:: y]', '- [ ] c [dependson:: z]', '- [ ] d (Time Spent:: 1h)', '- [ ] e [time spent:: 2h]', '- [ ] f [joy:: 1]', '- [ ] g [Owner:: A] [OWNER:: B]'].map(task);
+	const labels = Object.fromEntries(fieldChoices(tasks, ['dependson', 'time spent', 'joy', 'owner', 'cost']).map((c) => [c.key, c.label]));
+	// A tie goes to the first in code-point order; a repeated key on one line counts its first spelling.
+	assert.deepEqual(labels, { dependson: 'dependsOn', 'time spent': 'Time Spent', joy: 'joy', owner: 'Owner', cost: 'cost' });
 });
 
 test('each field filter counts once on the collapsed toolbar', () => {

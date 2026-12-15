@@ -104,7 +104,7 @@ export function fieldKeys(tasks: Iterable<IndexedTask>): string[] {
 /** Option key used in the .base view config for a field column toggle. */
 export const fieldOptionKey = (key: string): string => `taskField_${key}`;
 
-/** A column showing one inline field's value as written. Its key is `field:<key>`, as in sorting. */
-export function fieldColumn(key: string): TaskColumn {
-	return { key: `field:${key}`, label: key, defaultOn: false, editor: 'field', value: (t) => fieldValue(t.fields, key) ?? '' };
+/** A column showing one inline field's value as written, headed with the key as the notes spell it. Its key is `field:<key>`, as in sorting. */
+export function fieldColumn(key: string, label = key): TaskColumn {
+	return { key: `field:${key}`, label, defaultOn: false, editor: 'field', value: (t) => fieldValue(t.fields, key) ?? '' };
 }
