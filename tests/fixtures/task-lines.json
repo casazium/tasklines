@@ -976,5 +976,16 @@
         "links": "[doc](https://e.com)"
       }
     }
+  },
+  {
+    "name": "inline code in a Dataview field value is kept as written",
+    "line": "- [ ] Set up [k:: run `npm ci` first] [joy:: 1]",
+    "expect": {
+      "text": "Set up",
+      "fields": {
+        "k": "run `npm ci` first",
+        "joy": "1"
+      }
+    }
   }
 ]

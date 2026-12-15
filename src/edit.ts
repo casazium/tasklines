@@ -1,6 +1,7 @@
 // Pure single-line task edits: status, dates, priority, the description text, tags and the repeat rule. Each edit keeps the line's
 // existing metadata style (Tasks emoji or Dataview fields) and changes nothing else.
 
+import { fieldValue } from './fields.ts';
 import { FIELD_VALUE_BODY, maskInline, parseTaskLine, statusKind, type ParsedTask, type Priority } from './parser.ts';
 import { t } from './i18n.ts';
 
@@ -20,7 +21,9 @@ export type TaskEdit =
 	/** The repeat rule (`🔁 every week` or `[repeat:: every week]`); null removes it. */
 	| { kind: 'recurrence'; value: string | null }
 	/** Several dates set in one write (moving a whole timeline bar): all land, or nothing is written. */
-	| { kind: 'dates'; changes: Array<{ field: DateField; value: string }> };
+	| { kind: 'dates'; changes: Array<{ field: DateField; value: string }> }
+	/** A Dataview inline field's value (key lower case, as the parser reads it). '' keeps the field, empty. */
+	| { kind: 'field'; key: string; value: string };
 
 export interface EditOptions {
 	/** YYYY-MM-DD used for completion dates. */
@@ -452,6 +455,7 @@ export function applyEdit(line: string, task: ParsedTask, edit: TaskEdit, opts: 
 	// A text edit checks itself: everything but the description must read back unchanged.
 	if (edit.kind === 'text') return setText(line, task, edit.value);
 	if (edit.kind === 'tags') return setTags(line, task, edit.add, edit.remove);
+	if (edit.kind === 'field') return setField(line, task, edit.key, edit.value);
 	if (edit.kind === 'recurrence') {
 		const out = setRecurrence(line, task, edit.value, opts);
 		const after = parseTaskLine(out);
@@ -500,7 +504,7 @@ function setDates(line: string, changes: Array<{ field: DateField; value: string
 }
 
 /** The edits applyEdit checks with its general read-back (text, tags and the rule check themselves first). */
-function editLine(line: string, task: ParsedTask, edit: Exclude<TaskEdit, { kind: 'text' | 'tags' | 'recurrence' }>, opts: EditOptions): string {
+function editLine(line: string, task: ParsedTask, edit: Exclude<TaskEdit, { kind: 'text' | 'tags' | 'recurrence' | 'field' }>, opts: EditOptions): string {
 	switch (edit.kind) {
 		case 'status':
 			return setStatus(line, task, edit.value, opts);
@@ -511,4 +515,87 @@ function editLine(line: string, task: ParsedTask, edit: Exclude<TaskEdit, { kind
 		case 'priority':
 			return setPriority(line, task, edit.value, opts);
 	}
+}
+
+// ---- Dataview inline fields ----
+
+/**
+ * Keys Tasklines reads into its own columns and features; their edits are the date, priority and
+ * repeat edits, never this one. (columns.ts leaves them out of field columns for the same reason.)
+ */
+export const FIELD_KEYS_WITH_OWN_EDITS = new Set(['due', 'scheduled', 'start', 'created', 'completion', 'cancelled', 'priority', 'repeat', 'id', 'dependson', 'blockedby']);
+
+/**
+ * Why a value can't be written into a field, or null when it can. A value must read back as
+ * itself: one line, no `::`, and brackets, parentheses or backticks only inside a wikilink or a
+ * Markdown link (anything else could end the field early or hide what follows).
+ */
+export function fieldValueProblem(value: string): string | null {
+	if (/[\r\n]/u.test(value)) return t('fieldEdit.oneLine');
+	if (value.includes('::') || value.includes('`') || value.includes('%%') || /[\uE000\uE001]/u.test(value) || !new RegExp(`^${FIELD_VALUE_BODY}$`, 'u').test(value)) return t('fieldEdit.badValue');
+	return null;
+}
+
+/** Every `[key:: …]` / `(key:: …)` on the line outside inline code, read as the parser reads keys (trimmed, without case). */
+function findFields(line: string, key: string): Array<{ index: number; text: string; value: { start: number; end: number }; hasCode: boolean }> {
+	const masked = maskInline(line);
+	const bodyStart = masked.indexOf(']') + 1;
+	const re = new RegExp(`\\[([\\p{L}\\p{N}_ -]+?)::(\\s*)(${FIELD_VALUE_BODY})\\]|\\(([\\p{L}\\p{N}_ -]+?)::(\\s*)(${FIELD_VALUE_BODY})\\)`, 'gu');
+	re.lastIndex = bodyStart;
+	const hits: Array<{ index: number; text: string; value: { start: number; end: number }; hasCode: boolean }> = [];
+	for (let m = re.exec(masked); m; m = re.exec(masked)) {
+		const k = (m[1] ?? m[4] ?? '').trim().toLowerCase();
+		if (k !== key) continue;
+		const keyPart = m[1] ?? m[4] ?? '';
+		const space = m[2] ?? m[5] ?? '';
+		const raw = m[3] ?? m[6] ?? '';
+		const start = m.index + 1 + keyPart.length + 2 + space.length;
+		// The value keeps no trailing spaces of its own (the parser trims them): replace up to the last non-space.
+		const end = start + raw.replace(/\s+$/u, '').length;
+		hits.push({ index: m.index, text: line.slice(m.index, m.index + m[0].length), value: { start, end }, hasCode: masked.slice(start, end).includes('\uE000') });
+	}
+	return hits;
+}
+
+/**
+ * Set a Dataview field's value: change it where it is (keeping the key's spelling and the bracket
+ * style), or add `[key:: value]` when the task has none. Refuses rather than guesses: a key written
+ * twice, a value that wouldn't read back, or adding to a line with Tasks emoji (the Tasks plugin
+ * reads its emoji only at the end of the line, so a field after them would hide its dates).
+ */
+function setField(line: string, task: ParsedTask, key: string, value: string): string {
+	if (FIELD_KEYS_WITH_OWN_EDITS.has(key)) throw new Error(`${key} has its own edit`);
+	const v = value.trim();
+	const hits = findFields(line, key);
+	if (hits.length > 1) throw new EditRefusal(t('fieldEdit.repeated', { field: key }));
+	const hit = hits[0];
+	// Inline code in the value is never touched, so a value holding some is changed in the note.
+	if (hit?.hasCode) throw new EditRefusal(t('fieldEdit.hasCode', { field: key }));
+	const problem = fieldValueProblem(v);
+	if (problem) throw new EditRefusal(problem);
+	let out: string;
+	if (hit) {
+		// An empty `[key::]` gets one space before a new value; otherwise the spacing stays as written.
+		const before = line.slice(0, hit.value.start);
+		const glue = v && hit.value.start === hit.value.end && !/\s$/u.test(before) ? ' ' : '';
+		out = before + glue + v + line.slice(hit.value.end);
+	} else {
+		if (!v) return line;
+		if (task.format === 'tasks-emoji' || task.format === 'mixed') throw new EditRefusal(t('fieldEdit.emojiLine', { field: key }));
+		out = insertToken(line, `[${key}:: ${v}]`);
+	}
+	// Read back: this field holds the value once, and nothing else on the line reads differently.
+	const after = parseTaskLine(out);
+	if (!after || fieldValue(after.fields, key) !== v || after.fieldLists?.[key] || metadataBesidesField(after, key) !== metadataBesidesField(task, key) || after.text.replace(/\s+/g, ' ').trim() !== task.text.replace(/\s+/g, ' ').trim()) {
+		throw new EditRefusal(t('fieldEdit.wouldNotRead', { field: key }));
+	}
+	return out;
+}
+
+function metadataBesidesField(task: ParsedTask, key: string): string {
+	const fields = Object.fromEntries(Object.entries(task.fields).filter(([k]) => k !== key));
+	const lists = Object.fromEntries(Object.entries(task.fieldLists ?? {}).filter(([k]) => k !== key));
+	// Adding the first field turns a plain line into a Dataview one; that's the only format change allowed.
+	const format = task.format === 'plain' ? 'dataview' : task.format;
+	return metadataOf({ ...task, fields, fieldLists: Object.keys(lists).length ? lists : undefined, format });
 }

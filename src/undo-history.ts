@@ -152,7 +152,9 @@ export function editLabel(edit: TaskEdit, raw: string): string {
 							? t('undo.label.tags')
 							: edit.kind === 'recurrence'
 								? t('undo.label.recurrence')
-								: t('undo.label.text');
+								: edit.kind === 'field'
+									? t('undo.label.field', { field: edit.key })
+									: t('undo.label.text');
 	return onTask(what, raw);
 }
 

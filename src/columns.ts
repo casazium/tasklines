@@ -5,7 +5,7 @@ import { statusKind, statusName } from './parser.ts';
 import { daysBetween, fieldValue, PRIORITY_LABELS } from './query.ts';
 import { t as tr } from './i18n.ts';
 
-export type CellEditor = 'status' | 'date' | 'priority' | 'tags' | 'recurrence';
+export type CellEditor = 'status' | 'date' | 'priority' | 'tags' | 'recurrence' | 'field';
 
 export interface ColumnContext {
 	today: string;
@@ -111,5 +111,5 @@ export const fieldOptionKey = (key: string): string => `taskField_${key}`;
 
 /** A column showing one inline field's value as written. Its key is `field:<key>`, as in sorting. */
 export function fieldColumn(key: string): TaskColumn {
-	return { key: `field:${key}`, label: key, defaultOn: false, value: (t) => fieldValue(t.fields, key) ?? '' };
+	return { key: `field:${key}`, label: key, defaultOn: false, editor: 'field', value: (t) => fieldValue(t.fields, key) ?? '' };
 }
