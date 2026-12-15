@@ -1225,15 +1225,19 @@ A view option, **Hide tags in task text**, in the table, board, calendar and tim
 - `tests/hide-tags.test.ts`: tags at the start, end and middle; what stays (code, wikilinks, link addresses, comments, `#123`, `#x#y`); a task that is only tags; and every fixture and sample-note line reads back with no tags.
 - [x] **Desktop** (2026-12-15, macOS, on the PR branch and again on `main` at 3cde8d9), with a temporary note of tagged tasks in `Projects/` and `Timeline samples/` (removed afterwards): the option is in all four views' config menus. With it on, every view shows `#work Call Sam #urgent` as "Call Sam", `Plan #home trip #travel-2026` as "Plan home trip", ``Fix #bug `#notatag` in parser`` as ``Fix bug `#notatag` in parser``, and leaves `#idea #later` as written. Tooltips keep the full line, and the table's Tags column still lists `#work #urgent` and `#home #travel-2026`. With it off, the text is unchanged.
 - [x] **Android** (2026-12-15, emulator, Medium Phone, API 37): the same note and settings give the same text in the table, the board, the calendar (the phone agenda) and the timeline.
+- **Search and sort** (found while reviewing the first 1.9.0 draft, which was withdrawn unpublished): with the option on, sorting by text went by the line as written, so "#work Call Sam" sorted under `#`, and searching "plan home" didn't find `Plan #home trip`. Now, with the option on, text sorts by the words as shown, and search matches either the words as shown or the line as written (so `#shop` still finds its tasks).
+  - `tests/query.test.ts`: sorting up and down with the option on, off and not given; search for shown words, a tag, and nothing.
+  - `tests/fuzz.test.ts`: on every random line, hiding tags never leaves empty text, never adds text, changes nothing more when done twice, and leaves no tag that wasn't one already (about 10% of lines have tags hidden; the run asserts at least 5%).
+  - [x] **Desktop** (2026-12-15, macOS): a temporary base and note (removed afterwards) sorted by text with the option on show Answer email, Buy milk, Call Sam, Plan home trip; with it off, `#work Call Sam #urgent` comes first as before. Searching "plan home" with the option on finds Plan home trip.
 
 ## Release 1.9.0
 
 ### 1.9.0 pass
 
-Batch: Hide tags in task text (#138) and the fuzz test's parser warm-up (#137, tests only). Steps run on 2026-12-15 on `main` at 3cde8d9:
+Batch: Hide tags in task text (#138, with its search and sort in #141) and the fuzz test's parser warm-up (#137, tests only). Steps run on 2026-12-15 on `main` at 3cde8d9, then again for #141 where it applies:
 
-- [x] Automated: build, lint (no warnings) and 4,101 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
-- [x] Desktop (macOS, Obsidian 1.15.1): Hide tags (section above). `Project tasks.base` (14 rows: "14 open · 9 overdue · 2 filtered out · 3 notes") and `Task board.base` (To do 13, In progress 1) render with no console errors.
+- [x] Automated: build, lint (no warnings) and 4,101 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes. With #141: 4,103 tests, and the large fuzz run, now covering Hide tags, passes.
+- [x] Desktop (macOS, Obsidian 1.15.1): Hide tags, and its search and sort (sections above). `Project tasks.base` (14 rows: "14 open · 9 overdue · 2 filtered out · 3 notes") and `Task board.base` (To do 13, In progress 1) render with no console errors.
   - **Turned off and on:** with Tasklines off, reopening `Project tasks.base` showed "Unknown view type: tasklines". `Task board.base` and `Manual tests/Other languages.md` were open in background tabs. Turning Tasklines on redrew the base in front (14 rows), the board when its tab was brought forward (14 cards) and the embedded base (7 rows).
   - Arabic not run: the batch changes only which words of a task are drawn, not dates, write-back, the Tasks plugin, or layout and styles.
   - Notes put back with `git checkout -- test-vault/`.
@@ -1241,6 +1245,7 @@ Batch: Hide tags in task text (#138) and the fuzz test's parser warm-up (#137, t
   - Ticking Fix gate with a real tap wrote `[x]` and `✅ 2026-12-15`, and **Undo last change** restored the line.
   - **New task** added `- [ ] Androidg` after Beta's last task (a missed tap on Add task, under the keyboard, typed the "g"; Enter submitted the dialog). The board then showed 15 cards, To do 14.
   - Afterwards the notes were pulled back and diffed. Only that line and Obsidian's re-saved `Project tasks.base` differed; both were pushed back from the repo, the emulator vault matched `test-vault/`, and the emulator was switched back to its usual vault.
+- [x] Android after #141: not rerun. The change is in the pure search and sort (`src/query.ts`) and the option passed to it, the same code on every platform, and is covered by the tests and the desktop check above.
 - [x] iPhone: not needed (no change to touch, pickers, menus or the keyboard).
 - [x] Windows: not needed (nothing in the batch reads or writes files differently).
 - [x] Release notes: `docs/release-notes-1.9.0.md`, to paste into the GitHub release.

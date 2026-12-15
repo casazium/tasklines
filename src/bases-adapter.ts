@@ -39,7 +39,7 @@ import { describeUndo, type UndoEntry, type UndoOutcome } from './undo-history.t
 import { parseTaskLine } from './parser.ts';
 import type { TaskWriter } from './writer.ts';
 import { COLOR_BY, COLOR_BY_LABELS, normalizeColorBy, tintFor, type Tint } from './tint.ts';
-import { addDays, applyQuery, normalizeQuery, summarize, type TaskQuery } from './query.ts';
+import { addDays, applyQuery, normalizeQuery, summarize, type ShownText, type TaskQuery } from './query.ts';
 import { TaskToolbar, type PropChoice } from './toolbar.ts';
 import { isEditTextKey, localDate, renderRows, type RowSource, type ViewRow } from './view.ts';
 import { ROW_HEIGHT, TOUCH_ROW_HEIGHT, VirtualList } from './virtual-list.ts';
@@ -323,6 +323,11 @@ abstract class TaskViewBase extends BasesView {
 	private colorProperty(): BasesPropertyId | null {
 		if (normalizeColorBy(this.config.get(COLOR_BY_KEY)) !== 'property') return null;
 		return this.config.getAsPropertyId(COLOR_PROPERTY_KEY);
+	}
+
+	/** The view's Hide tags option, for searching and sorting the text as shown. */
+	protected shownText(): ShownText {
+		return { hideTags: this.config.get(HIDE_TAGS_KEY) === true };
 	}
 
 	/** The view's Color option as a function of a row, or undefined when it is off. */
@@ -778,7 +783,7 @@ class TasklinesView extends TaskViewBase {
 
 	protected draw(rows: ViewRow[], tasksByPath: Map<string, IndexedTask[]>, today: string): void {
 		const columns = this.config.getOrder().filter((p) => p !== 'file.name');
-		const groups = applyQuery(rows, this.query, today);
+		const groups = applyQuery(rows, this.query, today, this.shownText());
 		// A task can appear in several tag groups; select it once.
 		this.shownRows = [...new Map(groups.flatMap((g) => g.rows).map((r) => [taskKey(r.task), r])).values()];
 		// Subgroups reorder rows inside their group; ranges follow what is on screen.
@@ -847,7 +852,7 @@ class TaskBoardView extends TaskViewBase {
 
 	protected draw(rows: ViewRow[], tasksByPath: Map<string, IndexedTask[]>, today: string): void {
 		const field = normalizeBoardField(this.config.get(BOARD_FIELD_KEY));
-		const sorted = applyQuery(rows, this.effectiveQuery(), today).flatMap((g) => g.rows);
+		const sorted = applyQuery(rows, this.effectiveQuery(), today, this.shownText()).flatMap((g) => g.rows);
 		this.shownRows = sorted;
 		const columns = boardColumns(sorted, field, today);
 		this.screenRows = [...new Map(columns.flatMap((c) => c.rows).map((r) => [taskKey(r.task), r])).values()];
@@ -928,7 +933,7 @@ class TaskTimelineView extends TaskViewBase {
 	}
 
 	protected draw(rows: ViewRow[], _tasksByPath: Map<string, IndexedTask[]>, today: string): void {
-		const groups = applyQuery(rows, this.query, today);
+		const groups = applyQuery(rows, this.query, today, this.shownText());
 		const flat = groups.flatMap((g) => (g.subgroups ? g.subgroups.flatMap((sg) => sg.rows) : g.rows));
 		this.shownRows = [...new Map(flat.map((r) => [taskKey(r.task), r])).values()];
 		const drawn = groups.flatMap((g) => (g.subgroups ? g.subgroups.map((sg) => ({ ...sg, label: `${g.label} › ${sg.label}` })) : [g]));
@@ -993,7 +998,7 @@ class TaskCalendarView extends TaskViewBase {
 
 	protected draw(rows: ViewRow[], tasksByPath: Map<string, IndexedTask[]>, today: string): void {
 		const field = normalizeCalendarDate(this.config.get(CALENDAR_FIELD_KEY));
-		this.shownRows = applyQuery(rows, this.effectiveQuery(), today).flatMap((g) => g.rows);
+		this.shownRows = applyQuery(rows, this.effectiveQuery(), today, this.shownText()).flatMap((g) => g.rows);
 		// Day by day, as the month and the agenda show them; tasks with no real date last.
 		const day = (r: ViewRow) => {
 			const d = r.task[field];

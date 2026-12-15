@@ -3,7 +3,13 @@
 
 import type { IndexedTask } from './extract.ts';
 import { labels, t } from './i18n.ts';
-import { statusKind, type Priority, type StatusKind } from './parser.ts';
+import { statusKind, textWithoutTags, type Priority, type StatusKind } from './parser.ts';
+
+/** View options that change what a task looks like, and so how its text is searched and sorted. */
+export interface ShownText {
+	/** The Hide tags in task text option: search and sort the text as shown. */
+	hideTags?: boolean;
+}
 
 export const STATUS_KINDS: StatusKind[] = ['todo', 'in-progress', 'done', 'cancelled', 'other'];
 export const STATUS_LABELS = labels<StatusKind>({ todo: 'status.todo', 'in-progress': 'status.inProgress', done: 'status.done', cancelled: 'status.cancelled', other: 'status.other' });
@@ -137,7 +143,7 @@ export function daysBetween(a: string, b: string): number {
 	return Math.round((t(b) - t(a)) / 86_400_000);
 }
 
-export function matches(row: QueryRow, q: TaskQuery, today: string): boolean {
+export function matches(row: QueryRow, q: TaskQuery, today: string, shown: ShownText = {}): boolean {
 	const t = row.task;
 	if (q.statuses.length && !q.statuses.includes(statusKind(t.status))) return false;
 	if (q.priorities.length && !q.priorities.includes(t.priority)) return false;
@@ -154,7 +160,8 @@ export function matches(row: QueryRow, q: TaskQuery, today: string): boolean {
 		}
 	}
 	const needle = q.text.trim().toLowerCase();
-	if (needle && !t.text.toLowerCase().includes(needle)) return false;
+	// With tags hidden, the words as shown match too (`plan home` finds `Plan #home trip`), and so does the line as written (`#shop`).
+	if (needle && !t.text.toLowerCase().includes(needle) && !(shown.hideTags && textWithoutTags(t.text).toLowerCase().includes(needle))) return false;
 	const due = t.due;
 	switch (q.due) {
 		case 'any':
@@ -197,7 +204,7 @@ function compareText(a: string | undefined, b: string | undefined, desc: boolean
 	return desc ? -c : c;
 }
 
-function compareBy(a: QueryRow, b: QueryRow, s: SortKey): number {
+function compareBy(a: QueryRow, b: QueryRow, s: SortKey, text: (row: QueryRow) => string): number {
 	const dir = s.desc ? -1 : 1;
 	switch (s.key) {
 		case 'due':
@@ -211,7 +218,7 @@ function compareBy(a: QueryRow, b: QueryRow, s: SortKey): number {
 		case 'status':
 			return dir * (STATUS_KINDS.indexOf(statusKind(a.task.status)) - STATUS_KINDS.indexOf(statusKind(b.task.status)));
 		case 'text':
-			return compareText(a.task.text, b.task.text, s.desc);
+			return compareText(text(a), text(b), s.desc);
 		case 'note':
 			return compareText(a.noteName, b.noteName, s.desc);
 		case 'position':
@@ -223,10 +230,18 @@ function compareBy(a: QueryRow, b: QueryRow, s: SortKey): number {
 	}
 }
 
-export function sortRows<R extends QueryRow>(rows: R[], keys: SortKey[]): R[] {
+export function sortRows<R extends QueryRow>(rows: R[], keys: SortKey[], shown: ShownText = {}): R[] {
+	// Sorting by text uses the text as shown, worked out once per task.
+	const cache = new Map<QueryRow, string>();
+	const text = (row: QueryRow): string => {
+		if (!shown.hideTags) return row.task.text;
+		let v = cache.get(row);
+		if (v === undefined) cache.set(row, (v = textWithoutTags(row.task.text)));
+		return v;
+	};
 	return [...rows].sort((a, b) => {
 		for (const k of keys) {
-			const c = compareBy(a, b, k);
+			const c = compareBy(a, b, k, text);
 			if (c) return c;
 		}
 		return a.noteIndex - b.noteIndex || a.task.line - b.task.line;
@@ -283,10 +298,11 @@ function groupOrder(key: string, groups: Map<string, { first: QueryRow }>): stri
 }
 
 /** Filter, sort and group rows. Rows keep their sorted order inside each group. */
-export function applyQuery<R extends QueryRow>(rows: R[], q: TaskQuery, today: string): RowGroup<R>[] {
+export function applyQuery<R extends QueryRow>(rows: R[], q: TaskQuery, today: string, shown: ShownText = {}): RowGroup<R>[] {
 	const sorted = sortRows(
-		rows.filter((r) => matches(r, q, today)),
+		rows.filter((r) => matches(r, q, today, shown)),
 		q.sort,
+		shown,
 	);
 	const top = groupRows(sorted, q.group, today);
 	// "No grouping" means none at all: its toolbar has no second-level control to explain one.
