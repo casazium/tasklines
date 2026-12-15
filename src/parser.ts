@@ -258,7 +258,8 @@ export function parseTaskLine(line: string): ParsedTask | null {
 	rest = rest.replace(LINK_PLACEHOLDER, (_s, i: string) => linkSpans[Number(i)] ?? '');
 	rest = rest.replace(INLINE_FIELD, (_all, k1?: string, v1?: string, k2?: string, v2?: string) => {
 		const key = (k1 ?? k2 ?? '').trim().toLowerCase();
-		const value = (v1 ?? v2 ?? '').trim();
+		// Inline code in a value comes back as written (it was hidden so nothing in it is read as metadata).
+		const value = (v1 ?? v2 ?? '').replace(CODE_PLACEHOLDER, (_s, i: string) => codeSpans[Number(i)] ?? '').trim();
 		if (Object.prototype.hasOwnProperty.call(task.fields, key)) {
 			const lists = (task.fieldLists ??= {});
 			(lists[key] ??= [task.fields[key] ?? '']).push(value);

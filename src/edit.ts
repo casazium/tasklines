@@ -532,17 +532,17 @@ export const FIELD_KEYS_WITH_OWN_EDITS = new Set(['due', 'scheduled', 'start', '
  */
 export function fieldValueProblem(value: string): string | null {
 	if (/[\r\n]/u.test(value)) return t('fieldEdit.oneLine');
-	if (value.includes('::') || value.includes('`') || value.includes('%%') || !new RegExp(`^${FIELD_VALUE_BODY}$`, 'u').test(value)) return t('fieldEdit.badValue');
+	if (value.includes('::') || value.includes('`') || value.includes('%%') || /[\uE000\uE001]/u.test(value) || !new RegExp(`^${FIELD_VALUE_BODY}$`, 'u').test(value)) return t('fieldEdit.badValue');
 	return null;
 }
 
 /** Every `[key:: …]` / `(key:: …)` on the line outside inline code, read as the parser reads keys (trimmed, without case). */
-function findFields(line: string, key: string): Array<{ index: number; text: string; value: { start: number; end: number } }> {
+function findFields(line: string, key: string): Array<{ index: number; text: string; value: { start: number; end: number }; hasCode: boolean }> {
 	const masked = maskInline(line);
 	const bodyStart = masked.indexOf(']') + 1;
 	const re = new RegExp(`\\[([\\p{L}\\p{N}_ -]+?)::(\\s*)(${FIELD_VALUE_BODY})\\]|\\(([\\p{L}\\p{N}_ -]+?)::(\\s*)(${FIELD_VALUE_BODY})\\)`, 'gu');
 	re.lastIndex = bodyStart;
-	const hits: Array<{ index: number; text: string; value: { start: number; end: number } }> = [];
+	const hits: Array<{ index: number; text: string; value: { start: number; end: number }; hasCode: boolean }> = [];
 	for (let m = re.exec(masked); m; m = re.exec(masked)) {
 		const k = (m[1] ?? m[4] ?? '').trim().toLowerCase();
 		if (k !== key) continue;
@@ -552,7 +552,7 @@ function findFields(line: string, key: string): Array<{ index: number; text: str
 		const start = m.index + 1 + keyPart.length + 2 + space.length;
 		// The value keeps no trailing spaces of its own (the parser trims them): replace up to the last non-space.
 		const end = start + raw.replace(/\s+$/u, '').length;
-		hits.push({ index: m.index, text: line.slice(m.index, m.index + m[0].length), value: { start, end } });
+		hits.push({ index: m.index, text: line.slice(m.index, m.index + m[0].length), value: { start, end }, hasCode: masked.slice(start, end).includes('\uE000') });
 	}
 	return hits;
 }
@@ -566,16 +566,18 @@ function findFields(line: string, key: string): Array<{ index: number; text: str
 function setField(line: string, task: ParsedTask, key: string, value: string): string {
 	if (FIELD_KEYS_WITH_OWN_EDITS.has(key)) throw new Error(`${key} has its own edit`);
 	const v = value.trim();
-	const problem = fieldValueProblem(v);
-	if (problem) throw new EditRefusal(problem);
 	const hits = findFields(line, key);
 	if (hits.length > 1) throw new EditRefusal(t('fieldEdit.repeated', { field: key }));
-	let out: string;
 	const hit = hits[0];
+	// Inline code in the value is never touched, so a value holding some is changed in the note.
+	if (hit?.hasCode) throw new EditRefusal(t('fieldEdit.hasCode', { field: key }));
+	const problem = fieldValueProblem(v);
+	if (problem) throw new EditRefusal(problem);
+	let out: string;
 	if (hit) {
-		// `[key::]` gets one space before a new value; an existing space before the value is kept.
+		// An empty `[key::]` gets one space before a new value; otherwise the spacing stays as written.
 		const before = line.slice(0, hit.value.start);
-		const glue = v && !/\s$/u.test(before) ? ' ' : '';
+		const glue = v && hit.value.start === hit.value.end && !/\s$/u.test(before) ? ' ' : '';
 		out = before + glue + v + line.slice(hit.value.end);
 	} else {
 		if (!v) return line;

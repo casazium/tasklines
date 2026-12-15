@@ -441,9 +441,9 @@ test(`fuzz: ${CASES} Dataview lines with timed dates (seed ${SEED})`, () => {
 const CUSTOM_FIELDS = [
 	'[estimate:: 2]', '[estimate :: 10]', '(Estimate:: 1,000)', '[cost:: $5]', '(context:: 🏠)', '[context:: 💻️ desk]', '[hype:: ]', '[hype::]',
 	'[link:: [[A]]]', '[link:: [[A|a]], [[B#h]]]', '[link:: [doc](https://e.com/x_y)]', '(link:: [[A]] [b](https://e.com))', '[joy:: 1]', '[joy:: 3]',
-	'[time spent:: 1h]', '`[joy:: 9]`', '[owner:: Bob]',
+	'[time spent:: 1h]', '`[joy:: 9]`', '[owner:: Bob]', '[k:: a `x` b]', '[context::💻]', '%% [joy:: 2] %%',
 ];
-const FIELD_KEYS = ['estimate', 'cost', 'context', 'hype', 'link', 'joy', 'time spent', 'owner', 'fresh'];
+const FIELD_KEYS = ['estimate', 'cost', 'context', 'hype', 'link', 'joy', 'time spent', 'owner', 'k', 'fresh'];
 const FIELD_VALUES = ['3', '', '  7  ', '💻', '[[C]]', '[[C|c]], [d](https://e.com)', 'two words', '$1,200', 'x]y', 'a::b', '(p)', '`c`', '%%n%%', '📅 2026-01-01', '#tag', '^blk', '[[open'];
 
 function genFieldLine(r: R): string {
@@ -463,7 +463,9 @@ test(`fuzz: ${CASES} inline field edits (seed ${SEED})`, () => {
 		const raw = genFieldLine(r);
 		const task = parseTaskLine(raw);
 		const key = pick(r, FIELD_KEYS);
-		const value = pick(r, FIELD_VALUES);
+		// Often the cell's own path: the value as shown, changed a little.
+		const shownValue = task?.fields[key];
+		const value = shownValue !== undefined && chance(r, 0.4) ? `${shownValue} ${pick(r, ['x', '2', '[[D]]'])}` : pick(r, FIELD_VALUES);
 		const { doc, line } = genDoc(r, raw);
 		if (!task) continue;
 		stats.parsed++;

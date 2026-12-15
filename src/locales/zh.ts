@@ -492,6 +492,7 @@ export const zh: Table = {
 	'textEdit.readAsField': '这段文本的一部分会被读作任务字段（日期、优先级、重复规则、行内字段或块 ID）。请用对应的列修改字段，或编辑笔记。',
 	'fieldEdit.oneLine': '字段值只能是一行。',
 	'fieldEdit.badValue': '该值不能放入字段：方括号、圆括号和反引号只能出现在链接中，且不能包含 :: 或 %%。',
+	'fieldEdit.hasCode': '此任务的 {field} 中包含行内代码，Tasklines 不会修改它，请在笔记中编辑。',
 	'fieldEdit.repeated': '此任务中 {field} 出现了不止一次，请在笔记中修改。',
 	'fieldEdit.emojiLine': '此任务使用 Tasks 表情符号，在其后添加新的 {field} 字段会让 Tasks 插件读不到它的日期。请在笔记中把它加在表情符号之前。',
 	'fieldEdit.wouldNotRead': '按此设置 {field} 后，该行无法正确读回。请改为编辑笔记。',

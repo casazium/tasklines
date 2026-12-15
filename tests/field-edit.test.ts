@@ -22,6 +22,7 @@ test('a field changes in place, keeping its key spelling, brackets and spacing',
 		['- [ ] a [hype:: ] [joy:: 1]', 'hype', '2', '- [ ] a [hype:: 2] [joy:: 1]'],
 		['- [ ] a [hype::] [joy:: 1]', 'hype', '2', '- [ ] a [hype:: 2] [joy:: 1]'],
 		['- [ ] a [time spent::   1h  ] x', 'time spent', '2h', '- [ ] a [time spent::   2h  ] x'],
+		['- [ ] a [k::old] x', 'k', 'new', '- [ ] a [k::new] x'],
 		['- [ ] a [link:: [[A]]]', 'link', '[[B|b]], [doc](https://e.com)', '- [ ] a [link:: [[B|b]], [doc](https://e.com)]'],
 		['- [ ] a [joy:: 1]', 'joy', '  5  ', '- [ ] a [joy:: 5]'],
 		['- [ ] a `[joy:: 1]` [joy:: 2]', 'joy', '3', '- [ ] a `[joy:: 1]` [joy:: 3]'],
@@ -49,6 +50,11 @@ test('refused: adding to a line with Tasks emoji, a repeated key, a value that w
 	refused('- [ ] a [joy:: 1] [joy:: 2]', 'joy', '3');
 	refused('- [ ] a [joy:: 1] (Joy :: 2)', 'joy', '3');
 	for (const bad of ['x]y', 'a::b', '(p)', '`c`', '%%n%%', '[[open', 'two\nlines']) refused('- [ ] a [joy:: 1]', 'joy', bad);
+	// Inline code in the value is never touched: changing it, or keeping it, is refused.
+	refused('- [ ] t [k:: a `x` b] c', 'k', 'z');
+	refused('- [ ] t [k:: run `npm ci` first] c', 'k', 'run `npm ci` first today');
+	refused('- [ ] t [k:: ok]', 'k', 'a \uE0000\uE000 b');
+	assert.equal(set('- [ ] t `[k:: in code]` [k:: out]', 'k', 'new'), '- [ ] t `[k:: in code]` [k:: new]');
 	// Read as a Tasks date once inside the field: the line would read differently.
 	refused('- [ ] a [joy:: 1]', 'joy', '📅 2026-01-01');
 });

@@ -503,6 +503,7 @@ export const en = {
 	'textEdit.readAsField': 'Part of that text would be read as a task field (a date, priority, repeat rule, inline field or block id). Change fields with their own columns, or edit the note.',
 	'fieldEdit.oneLine': 'A field value must be one line.',
 	'fieldEdit.badValue': 'That value can’t go in a field: brackets, parentheses and backticks only work inside a link, and it can’t hold :: or %%.',
+	'fieldEdit.hasCode': 'This task’s {field} holds inline code, which Tasklines never changes, so edit it in the note.',
 	'fieldEdit.repeated': 'This task has {field} more than once, so change it in the note.',
 	'fieldEdit.emojiLine': 'This task uses Tasks emoji, and a new {field} field after them would hide its dates from the Tasks plugin. Add it in the note, before the emoji.',
 	'fieldEdit.wouldNotRead': 'The line would not read back with {field} as set. Edit the note instead.',

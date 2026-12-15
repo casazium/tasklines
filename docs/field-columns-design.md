@@ -83,18 +83,22 @@ Filters on different fields combine with AND; the values inside one filter with 
 
 ### 7. Edit
 
-A new edit, `{ kind: 'field'; key: string; value: string | null }`, in `edit.ts` (pure), through the checked write like the others.
+*As built in PR 3; this replaces the earlier draft.*
 
-- **Change:** finds the one `[key:: …]` or `(key:: …)` on the line (key compared without case, outside inline code), and replaces only the value. The key's spelling and the bracket style stay as written.
-- **Remove** (`null`, empty input): removes the field and the space before it.
-- **Add** to a task without the field: appends `[key:: value]` with the key as the column shows it, before a trailing `^block-id`, using the existing `insertToken`. This uses the Dataview format even on an emoji-style line, which is fine because it's the only format a custom field has, and it's the same format the line already has for its other custom fields.
-- **Refuse** rather than guess:
-  - the key appears more than once on the line (edit the note instead);
-  - the new value contains `]`, `)`, `::`, a line break, or an unbalanced `[[`;
-  - the result doesn't read back with this field equal to the new value and **every other** field, date, priority, the text and the repeat rule unchanged.
-- Built-in keys never reach this edit; they have their own editors.
-- The cell editor is a text box (one line, Enter saves, Esc cancels), the same as Edit text. A link value is edited as its raw text.
-- Undo history: "Set {field}" / "Remove {field}" (new strings). Bulk "set field" in select mode is **not** in the first version.
+A new edit, `{ kind: 'field'; key: string; value: string }`, in `edit.ts` (pure), through the checked write like the others.
+
+- **Change:** finds the one `[key:: …]` or `(key:: …)` on the line the way the parser does (key trimmed and compared without case, both bracket styles, outside inline code), and replaces only the value. The key's spelling, the bracket style and the spacing stay as written; an empty `[key::]` gets one space before a new value.
+- **Clear** (empty input): keeps the field as a placeholder, `[key:: ]`. There's no Remove in this version.
+- **Add** to a task without the field: appends `[key:: value]` (key in lower case) before a trailing `^block-id`, on plain and Dataview lines. **Refused on lines with Tasks emoji** (see the review section).
+- **Refused** rather than guessed:
+  - the key appears more than once on the line;
+  - the current value holds inline code (never touched; the parser now puts code back into field values, so the cell shows it as written);
+  - the new value has a line break, `::`, `%%`, a backtick, or brackets or parentheses outside a wikilink or Markdown link;
+  - the result doesn't read back with this field equal to the new value, exactly one copy of the key, and every other field, date, priority, status, block id and the description unchanged.
+- Keys with their own edits (dates, priority, repeat, ids) never reach this edit.
+- The cell editor is a text box: Enter or leaving the box saves, Esc cancels.
+- Undo history: "{field} change". Bulk "set field" in select mode isn't in this version.
+- Known and left as the parser reads them: a field inside a `%%comment%%` or inside a link's alias or address is read, and so edited, like any other field.
 
 ### 8. `done::`
 
