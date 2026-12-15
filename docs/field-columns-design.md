@@ -122,7 +122,7 @@ An independent review of this design and one of PR 1's code found the following.
 
 1. **Columns and sort** (branch `field-columns`): route A checked; field columns in the table; `field:<key>` sort keys with number sorting; `test-vault/Field columns.base` with `Field samples/`. Tests in `tests/field-columns.test.ts`.
 2. **Group and filter** (branch `field-group-filter`, built as below except: repeated values are `fieldLists`, present only when a key repeats; empty groups reuse "(none)"; a filter not filled in yet is kept and lets every task through): parser `fieldValues` with fixtures (duplicate keys, link lists, emoji values, parentheses form); group keys, multi-link grouping, `TaskQuery.fields` with `normalizeQuery`, toolbar Field menu and chips, `activeQueryCount`. Check on Android (narrow toolbar).
-3. **Edit:** the `field` edit with fixtures for every refusal; extend the fuzz test with random field edits (field edit leaves every other byte alone); cell editor; undo labels.
+3. **Edit** (branch `field-edit`; the `field` edit in `edit.ts`, refusals in `tests/field-edit.test.ts`, a field-edit fuzz stream in `tests/fuzz.test.ts`): the `field` edit with fixtures for every refusal; extend the fuzz test with random field edits (field edit leaves every other byte alone); cell editor; undo labels.
 4. **Release pass:** `FUZZ_CASES=200000`, macOS + Android + iPhone, the pre-release self-review against search, sort and filters, docs (README section, release notes). zh strings marked for review.
 
 ## Waiting on

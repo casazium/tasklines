@@ -30,7 +30,7 @@ test('a field column shows the value as written, empty when the task has none', 
 	const col = fieldColumn('cost');
 	assert.equal(col.key, 'field:cost');
 	assert.equal(col.label, 'cost');
-	assert.equal(col.editor, undefined, 'not editable yet');
+	assert.equal(col.editor, 'field');
 	const ctx = { today: '2026-12-15', taskAt: () => undefined, noteProgress: () => ({ done: 0, total: 0 }) };
 	assert.equal(col.value(row('- [ ] a [cost:: $1,200.50]').task, ctx), '$1,200.50');
 	assert.equal(col.value(row('- [ ] a (cost:: [[Budget]])').task, ctx), '[[Budget]]');

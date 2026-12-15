@@ -4,6 +4,7 @@
 import type { BasesPropertyId, TFile, Value } from 'obsidian';
 import type { ColumnContext, TaskColumn } from './columns.ts';
 import { tagsEdit, type TaskEdit } from './edit.ts';
+import { fieldValue } from './fields.ts';
 import type { IndexStats } from './indexer.ts';
 import { shownStatusName, statusDefs, statusKind, statusName, textWithoutTags } from './parser.ts';
 import { t } from './i18n.ts';
@@ -261,6 +262,14 @@ function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['tas
 			inputEl.value = task[field] ?? '';
 			control = inputEl;
 			toEdit = () => (inputEl.value === (task[field] ?? '') ? null : { kind: 'date', field, value: inputEl.value || null });
+		} else if (column.editor === 'field') {
+			const key = column.key.slice('field:'.length);
+			const current = fieldValue(task.fields, key) ?? '';
+			const inputEl = cell.createEl('input', { type: 'text', cls: 'tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }), spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' } });
+			inputEl.value = current;
+			control = inputEl;
+			// Clearing keeps the field, empty; a task without it gets nothing for an empty value.
+			toEdit = () => (inputEl.value.trim() === current ? null : { kind: 'field', key, value: inputEl.value.trim() });
 		} else if (column.editor === 'tags' || column.editor === 'recurrence') {
 			const inputEl = cell.createEl('input', { type: 'text', cls: 'tasklines-cell-input', attr: { 'aria-label': t('cell.for', { column: column.label, task: task.text }), spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' } });
 			inputEl.value = column.editor === 'tags' ? task.tags.join(' ') : (task.recurrence ?? '');
@@ -307,7 +316,7 @@ function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['tas
 				})();
 			}
 		};
-		if (column.editor === 'tags' || column.editor === 'recurrence') {
+		if (column.editor === 'tags' || column.editor === 'recurrence' || column.editor === 'field') {
 			// Typed text: save on Enter or when focus leaves the field.
 			control.addEventListener('blur', () => close(true));
 		} else if (column.editor === 'date') {

@@ -433,3 +433,78 @@ test(`fuzz: ${CASES} Dataview lines with timed dates (seed ${SEED})`, () => {
 	assert.ok(stats.lines > CASES * 0.9 && stats.changed > stats.lines * 0.9 && stats.timesKept > CASES * 0.2, JSON.stringify(stats));
 	if (process.env.FUZZ_CASES) console.log('timed fuzz stats', stats);
 });
+
+// Dataview inline field edits (a field column's cell), on lines that mix custom fields with
+// everything above. Their own stream and test, so the lines above stay the same for every seed.
+// A field edit either refuses or changes only that field's value (or adds the field on a line
+// without Tasks emoji), leaving every other byte, field, date and the description as they were.
+const CUSTOM_FIELDS = [
+	'[estimate:: 2]', '[estimate :: 10]', '(Estimate:: 1,000)', '[cost:: $5]', '(context:: 🏠)', '[context:: 💻️ desk]', '[hype:: ]', '[hype::]',
+	'[link:: [[A]]]', '[link:: [[A|a]], [[B#h]]]', '[link:: [doc](https://e.com/x_y)]', '(link:: [[A]] [b](https://e.com))', '[joy:: 1]', '[joy:: 3]',
+	'[time spent:: 1h]', '`[joy:: 9]`', '[owner:: Bob]',
+];
+const FIELD_KEYS = ['estimate', 'cost', 'context', 'hype', 'link', 'joy', 'time spent', 'owner', 'fresh'];
+const FIELD_VALUES = ['3', '', '  7  ', '💻', '[[C]]', '[[C|c]], [d](https://e.com)', 'two words', '$1,200', 'x]y', 'a::b', '(p)', '`c`', '%%n%%', '📅 2026-01-01', '#tag', '^blk', '[[open'];
+
+function genFieldLine(r: R): string {
+	const base = genLine(r);
+	const extra = Array.from({ length: Math.floor(r() * 4) }, () => pick(r, CUSTOM_FIELDS));
+	if (!extra.length) return base;
+	// Fields go before a trailing block id, as they would in a note.
+	const m = /(\s+\^[\w-]+\s*)$/u.exec(base);
+	const head = m ? base.slice(0, m.index) : base;
+	return `${head} ${extra.join(pick(r, [' ', '  ']))}${m ? m[1] : ''}`;
+}
+
+test(`fuzz: ${CASES} inline field edits (seed ${SEED})`, () => {
+	const r = rng(SEED ^ 0xf1e1d);
+	const stats = { parsed: 0, edited: 0, added: 0, refused: 0 };
+	for (let n = 0; n < CASES; n++) {
+		const raw = genFieldLine(r);
+		const task = parseTaskLine(raw);
+		const key = pick(r, FIELD_KEYS);
+		const value = pick(r, FIELD_VALUES);
+		const { doc, line } = genDoc(r, raw);
+		if (!task) continue;
+		stats.parsed++;
+		const label = `case ${n}: ${JSON.stringify(raw)} ${key}=${JSON.stringify(value)}`;
+		const res = editInContent(doc, { line, raw }, { kind: 'field', key, value }, BASE);
+		if (!res.ok) {
+			stats.refused++;
+			assert.ok(res.reason === 'edit-refused', `${label}: unexpected refusal ${res.reason} ${res.detail}`);
+			continue;
+		}
+		sameOutside(doc, res.content, line, label);
+		const out = splitLines(res.content)[line]?.text ?? '';
+		const p = parseTaskLine(out);
+		assert.ok(p, `${label}: still a task → ${JSON.stringify(out)}`);
+		const had = Object.prototype.hasOwnProperty.call(task.fields, key);
+		if (out === raw) continue;
+		if (had) stats.edited++;
+		else stats.added++;
+		assert.equal(p.fields[key], value.trim(), `${label}: value → ${JSON.stringify(out)}`);
+		assert.equal(p.fieldLists?.[key], undefined, `${label}: one copy → ${JSON.stringify(out)}`);
+		// Every other field, and everything else the parser reads, is as it was.
+		const others = (t: typeof task) => Object.fromEntries(Object.entries(t.fields).filter(([k]) => k !== key));
+		assert.deepEqual(others(p), others(task), `${label}: other fields → ${JSON.stringify(out)}`);
+		const { raw: _r1, fields: _f1, fieldLists: _fl1, format: fmt1, text: t1, ...restAfter } = p;
+		const { raw: _r2, fields: _f2, fieldLists: _fl2, format: fmt2, text: t2, ...restBefore } = task;
+		assert.deepEqual(restAfter, restBefore, `${label}: dates, status, tags and links kept → ${JSON.stringify(out)}`);
+		assert.equal(t1.replace(/\s+/g, ' ').trim(), t2.replace(/\s+/g, ' ').trim(), `${label}: description kept → ${JSON.stringify(out)}`);
+		assert.ok(fmt1 === fmt2 || (fmt2 === 'plain' && fmt1 === 'dataview'), `${label}: format ${fmt2} → ${fmt1}`);
+		if (!had) assert.ok(fmt2 === 'plain' || fmt2 === 'dataview', `${label}: field added to a ${fmt2} line → ${JSON.stringify(out)}`);
+		assert.deepEqual(codeSpans(out), codeSpans(raw), `${label}: inline code untouched`);
+		// Only one stretch of the line changed, no longer than the old value.
+		let pre = 0;
+		while (pre < raw.length && raw[pre] === out[pre]) pre++;
+		let suf = 0;
+		while (suf < raw.length - pre && raw[raw.length - 1 - suf] === out[out.length - 1 - suf]) suf++;
+		const removed = raw.slice(pre, raw.length - suf);
+		// Adding trims trailing spaces before the new field, as adding a date does.
+		assert.ok(had ? removed.length <= (task.fields[key] ?? '').length : /^\s*$/u.test(removed), `${label}: removed ${JSON.stringify(removed)} → ${JSON.stringify(out)}`);
+	}
+	assert.ok(stats.parsed > CASES * 0.8, JSON.stringify(stats));
+	// Most cases must actually write: refusing everything would pass the checks above.
+	assert.ok(stats.edited > CASES * 0.05 && stats.added > CASES * 0.05, JSON.stringify(stats));
+	if (process.env.FUZZ_CASES) console.log('field fuzz stats', stats);
+});
