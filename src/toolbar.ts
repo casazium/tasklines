@@ -46,6 +46,8 @@ export class TaskToolbar {
 	private el: HTMLElement;
 	private query: TaskQuery;
 	private props: PropChoice[] = [];
+	/** Inline field keys on the view's tasks, offered as sort keys. */
+	private fields: string[] = [];
 	private textTimer: number | undefined;
 	/** On phones the controls fold behind one button so the tasks keep the screen. */
 	private collapsible: boolean;
@@ -74,13 +76,15 @@ export class TaskToolbar {
 	}
 
 	/** Sync from the saved config. Skipped while the user is typing in the toolbar. */
-	update(query: TaskQuery, props: PropChoice[]): void {
-		const propsChanged = props.map((p) => p.id + p.label).join() !== this.props.map((p) => p.id + p.label).join();
+	update(query: TaskQuery, props: PropChoice[], fields: string[]): void {
+		const propsChanged =
+			props.map((p) => p.id + p.label).join() !== this.props.map((p) => p.id + p.label).join() || fields.join('\n') !== this.fields.join('\n');
 		const queryChanged = JSON.stringify(query) !== JSON.stringify(this.query);
 		if (!propsChanged && !queryChanged) return;
 		// The toolbar's own document: in a separate window, `document` is the main window's.
 		if (this.el.contains(this.el.doc.activeElement) && !propsChanged) return;
 		this.props = props;
+		this.fields = fields;
 		this.query = query;
 		this.build();
 	}
@@ -158,6 +162,10 @@ export class TaskToolbar {
 		const sortChoices: Array<[string, string]> = [
 			...TASK_SORT_KEYS.map((k): [string, string] => [k, SORT_LABELS[k] ?? k]),
 			...this.props.map((p): [string, string] => [`prop:${p.id}`, p.label]),
+			// Fields on the view's tasks, and any field already sorted by that no task has now.
+			...[...new Set([...this.fields.map((f) => `field:${f}`), ...q.sort.map((s) => s.key).filter((k) => k.startsWith('field:'))])].map(
+				(k): [string, string] => [k, t('toolbar.sort.field', { field: k.slice('field:'.length) })],
+			),
 		];
 		q.sort.forEach((s, i) => {
 			const wrap = order.createSpan({ cls: 'tasklines-sort-key' });

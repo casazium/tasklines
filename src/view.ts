@@ -233,7 +233,8 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 		});
 	}
 	for (const c of input.taskColumns) {
-		const cell = el.createDiv({ cls: `tasklines-col-${c.key}`, text: c.value(task, input.context), attr: { role: 'cell' } });
+		// A field key may hold spaces, so field columns share one class.
+		const cell = el.createDiv({ cls: c.key.startsWith('field:') ? 'tasklines-col-field' : `tasklines-col-${c.key}`, text: c.value(task, input.context), attr: { role: 'cell' } });
 		if (c.editor && !selecting) makeEditable(cell, c, task, input);
 	}
 	for (const prop of input.columns) input.renderValue(el.createDiv({ cls: 'tasklines-prop', attr: { role: 'cell' } }), row.entry, prop);

@@ -1,0 +1,17 @@
+filters:
+  and:
+    - file.inFolder("Field samples")
+views:
+  - type: tasklines
+    name: Fields
+    order:
+      - file.name
+    taskCol_note: false
+    taskField_estimate: true
+    taskField_cost: true
+    taskField_context: true
+    taskQuery:
+      sort:
+        - key: field:estimate
+          desc: false
+      group: none

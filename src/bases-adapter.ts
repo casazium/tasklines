@@ -6,6 +6,7 @@ import {
 	BasesEntry,
 	BasesPropertyId,
 	BasesView,
+	BasesViewConfig,
 	debounce,
 	Menu,
 	Modal,
@@ -30,7 +31,7 @@ import { TaskTimeline } from './timeline-view.ts';
 import { currentLanguage, t, tn } from './i18n.ts';
 import { confirmVerb, copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
-import { columnOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
+import { columnOptionKey, fieldColumn, fieldKeys, fieldOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
 import { idIndex, taskDeps, taskId, unresolvedIds, waitingLabel, waitingOn, type DepTask } from './blocked.ts';
 import { keepGlobalFilter, normalizeTag, textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
@@ -77,7 +78,7 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		name: t('viewName.list'),
 		icon: 'lucide-list-checks',
 		factory: (controller, containerEl) => new TasklinesView(controller, containerEl, index, writer),
-		options: () => viewOptions(),
+		options: (config) => viewOptions(viewFields.get(config)?.foundFields ?? []),
 	});
 	if (!list) return false;
 	plugin.registerBasesView(BOARD_VIEW_TYPE, {
@@ -164,7 +165,14 @@ function boardOptions(): BasesAllOptions[] {
 /** The table view's option to let long tasks wrap onto more lines. */
 const WRAP_ROWS_KEY = 'wrapRows';
 
-function viewOptions(): BasesAllOptions[] {
+/**
+ * Each open view by its config. Bases builds a view's options each time its Configure view menu
+ * opens, passing the same config object the view holds, so the menu can list the fields found on
+ * that view's tasks.
+ */
+const viewFields = new WeakMap<BasesViewConfig, { readonly foundFields: string[] }>();
+
+function viewOptions(fields: string[]): BasesAllOptions[] {
 	return [
 		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
 		{ type: 'toggle', key: WRAP_ROWS_KEY, displayName: t('option.wrapRows'), default: false },
@@ -179,6 +187,16 @@ function viewOptions(): BasesAllOptions[] {
 				default: c.defaultOn,
 			})),
 		},
+		// Only fields some task in the view has; a field's choice is kept while it isn't found.
+		...(fields.length
+			? [
+					{
+						type: 'group' as const,
+						displayName: t('option.fieldColumns'),
+						items: fields.map((key) => ({ type: 'toggle' as const, key: fieldOptionKey(key), displayName: key, default: false })),
+					},
+				]
+			: []),
 		...colorOptions(),
 	];
 }
@@ -303,9 +321,10 @@ abstract class TaskViewBase extends BasesView {
 	}
 
 	onDataUpdated(): void {
+		viewFields.set(this.config, this);
 		this.query = normalizeQuery(this.config.get(QUERY_KEY));
 		this.rootEl.toggleClass('tasklines-no-toolbar', this.config.get('showToolbar') === false);
-		this.toolbar.update(this.query, this.propChoices());
+		this.toolbar.update(this.query, this.propChoices(), this.foundFields);
 		this.snapshot();
 		this.render();
 	}
@@ -402,6 +421,11 @@ abstract class TaskViewBase extends BasesView {
 		}
 		this.lastToday = localDate(new Date());
 		this.allRows = rows;
+		const fields = fieldKeys(rows.map((r) => r.task));
+		if (fields.join('\n') !== this.foundFields.join('\n')) {
+			this.foundFields = fields;
+			this.toolbar.update(this.query, this.propChoices(), fields);
+		}
 		// Keep only selections that still point at the same line: a key is a line number, and a
 		// line inserted above would otherwise make it point at a different task.
 		if (this.selected.size) {
@@ -411,6 +435,9 @@ abstract class TaskViewBase extends BasesView {
 		this.draw(rows, tasksByPath, this.lastToday);
 		this.updateBar();
 	}
+
+	/** Inline field keys on the view's tasks, for field columns and sort keys. */
+	foundFields: string[] = [];
 
 	/** Notes outside the base holding tasks that tasks in the base wait on. */
 	private depPaths = new Set<string>();
@@ -800,10 +827,13 @@ class TasklinesView extends TaskViewBase {
 			total: rows.length,
 			columns,
 			columnNames: columns.map((p) => this.config.getDisplayName(p)),
-			taskColumns: TASK_COLUMNS.filter((c) => {
-				const v = this.config.get(columnOptionKey(c.key));
-				return typeof v === 'boolean' ? v : c.defaultOn;
-			}),
+			taskColumns: [
+				...TASK_COLUMNS.filter((c) => {
+					const v = this.config.get(columnOptionKey(c.key));
+					return typeof v === 'boolean' ? v : c.defaultOn;
+				}),
+				...this.foundFields.filter((key) => this.config.get(fieldOptionKey(key)) === true).map(fieldColumn),
+			],
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),

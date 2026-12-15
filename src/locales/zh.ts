@@ -54,6 +54,7 @@ export const zh: Table = {
 	'toolbar.sort.text': '任务文本',
 	'toolbar.sort.note': '笔记名称',
 	'toolbar.sort.position': 'Base 顺序',
+	'toolbar.sort.field': '{field}（字段）',
 	'toolbar.group.bases': 'Base 分组',
 	'toolbar.group.none': '不分组',
 	'toolbar.group.note': '笔记',
@@ -206,6 +207,7 @@ export const zh: Table = {
 	'option.layout': '布局',
 	'option.columns': '列',
 	'option.taskColumns': '任务列',
+	'option.fieldColumns': '字段列',
 
 	// ---- Notices ----
 	'notice.copied.other': '已复制 {n} 个任务。',
