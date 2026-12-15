@@ -178,24 +178,36 @@ export function compareFieldValues(a: string | undefined, b: string | undefined,
 	return text(a, b, desc);
 }
 
+type FieldTask = { fields: Record<string, string>; fieldLists?: Record<string, string[]>; fieldNames?: Record<string, string> };
+
 /** A field the toolbar offers, with the values found for it (for "is any of"). */
 export interface FieldChoice {
 	key: string;
+	/** The key as most tasks spell it (`dependsOn`), for labels. */
+	label: string;
 	/** The most common items, at most `limit`, in value order (numbers first). */
 	values: string[];
 }
 
 /** Choices for these field keys from the tasks' values: each field's most common items. */
-export function fieldChoices(tasks: Iterable<{ fields: Record<string, string>; fieldLists?: Record<string, string[]> }>, keys: string[], limit = 30): FieldChoice[] {
+export function fieldChoices(tasks: Iterable<FieldTask>, keys: string[], limit = 30): FieldChoice[] {
 	const counts = new Map<string, Map<string, number>>(keys.map((k) => [k, new Map()]));
+	const spellings = new Map<string, Map<string, number>>(keys.map((k) => [k, new Map()]));
 	for (const t of tasks) {
 		for (const [key, seen] of counts) for (const item of fieldItems(t, key)) seen.set(item, (seen.get(item) ?? 0) + 1);
+		for (const [key, seen] of spellings) {
+			if (!Object.prototype.hasOwnProperty.call(t.fields, key)) continue;
+			const name = (t.fieldNames && Object.prototype.hasOwnProperty.call(t.fieldNames, key) ? t.fieldNames[key] : undefined) ?? key;
+			seen.set(name, (seen.get(name) ?? 0) + 1);
+		}
 	}
 	const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 	const text = (a: string | undefined, b: string | undefined) => collator.compare(a ?? '', b ?? '');
 	return keys.map((key) => {
 		const seen = counts.get(key) ?? new Map<string, number>();
 		const common = [...seen].sort((a, b) => b[1] - a[1] || text(a[0], b[0])).slice(0, limit).map(([v]) => v);
-		return { key, values: common.sort((a, b) => compareFieldValues(a, b, false, text)) };
+		// The most common spelling; a tie goes to the first in code-point order, so it doesn't depend on note order.
+		const label = [...(spellings.get(key) ?? [])].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))[0]?.[0] ?? key;
+		return { key, label, values: common.sort((a, b) => compareFieldValues(a, b, false, text)) };
 	});
 }

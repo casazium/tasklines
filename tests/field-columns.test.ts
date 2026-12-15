@@ -28,6 +28,7 @@ test('field keys: every inline field found, except the ones with their own colum
 });
 
 test('a field column shows the value as written, empty when the task has none', () => {
+	assert.equal(fieldColumn('dependson', 'dependsOn').label, 'dependsOn', 'headed with the spelling from the notes');
 	const col = fieldColumn('cost');
 	assert.equal(col.key, 'field:cost');
 	assert.equal(col.label, 'cost');

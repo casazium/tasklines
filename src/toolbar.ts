@@ -105,7 +105,7 @@ export class TaskToolbar {
 	update(query: TaskQuery, props: PropChoice[], fields: FieldChoice[]): void {
 		const propsChanged =
 			props.map((p) => p.id + p.label).join() !== this.props.map((p) => p.id + p.label).join() ||
-			fields.map((f) => f.key).join('\n') !== this.fields.map((f) => f.key).join('\n');
+			fields.map((f) => `${f.key}:${f.label}`).join('\n') !== this.fields.map((f) => `${f.key}:${f.label}`).join('\n');
 		// New values for a field only matter to its value list: like a query change, they wait while you type.
 		const queryChanged = JSON.stringify(query) !== JSON.stringify(this.query) || JSON.stringify(fields) !== JSON.stringify(this.fields);
 		if (!propsChanged && !queryChanged) return;
@@ -258,7 +258,12 @@ export class TaskToolbar {
 	/** `field:<key>` choices: the fields on the view's tasks, and any saved key whose field no task has now. */
 	private fieldKeyChoices(saved: string[]): Array<[string, string]> {
 		const keys = new Set([...this.fields.map((f) => `field:${f.key}`), ...saved.filter((k) => k.startsWith('field:'))]);
-		return [...keys].map((k): [string, string] => [k, t('toolbar.sort.field', { field: k.slice('field:'.length) })]);
+		return [...keys].map((k): [string, string] => [k, t('toolbar.sort.field', { field: this.fieldLabel(k.slice('field:'.length)) })]);
+	}
+
+	/** A field key as the notes spell it, or the key itself when no task has it now. */
+	private fieldLabel(key: string): string {
+		return this.fields.find((c) => c.key === key)?.label ?? key;
 	}
 
 	/** One control per field filter, then a menu to add one. */
@@ -275,10 +280,11 @@ export class TaskToolbar {
 			this.set({ fields: next ? now.map((x, j) => (j === i ? next : x)) : now.filter((_, j) => j !== i) }, rebuild);
 		};
 		q.fields.forEach((f, i) => {
-			const box = row.createSpan({ cls: 'tasklines-field-filter', attr: { role: 'group', 'aria-label': t('toolbar.fieldFilterLabel', { field: f.key }) } });
-			box.createSpan({ cls: 'tasklines-label', text: f.key });
+			const name = this.fieldLabel(f.key);
+			const box = row.createSpan({ cls: 'tasklines-field-filter', attr: { role: 'group', 'aria-label': t('toolbar.fieldFilterLabel', { field: name }) } });
+			box.createSpan({ cls: 'tasklines-label', text: name });
 			const opChoices = FIELD_FILTER_OPS.map((op): [string, string] => [op, FIELD_OP_LABELS[op] ?? op]);
-			const op = this.select(box, t('toolbar.fieldOpLabel', { field: f.key }), opChoices, f.op);
+			const op = this.select(box, t('toolbar.fieldOpLabel', { field: name }), opChoices, f.op);
 			op.addEventListener('change', () => replace(i, () => emptyFilter(f.key, op.value as FieldFilter['op'])));
 			if (f.op === 'any') {
 				for (const v of f.values) {
@@ -288,8 +294,8 @@ export class TaskToolbar {
 				const known = this.fields.find((c) => c.key === f.key)?.values ?? [];
 				const left = known.filter((v) => !f.values.includes(v));
 				if (left.length) {
-					const add = box.createEl('select', { cls: 'dropdown tasklines-select', attr: { 'aria-label': t('toolbar.fieldAddValue', { field: f.key }) } });
-					add.createEl('option', { value: '', text: t('toolbar.fieldAddValue', { field: f.key }) });
+					const add = box.createEl('select', { cls: 'dropdown tasklines-select', attr: { 'aria-label': t('toolbar.fieldAddValue', { field: name }) } });
+					add.createEl('option', { value: '', text: t('toolbar.fieldAddValue', { field: name }) });
 					for (const v of left) add.createEl('option', { value: v, text: v });
 					add.addEventListener('change', () => {
 						const v = add.value;
@@ -297,7 +303,7 @@ export class TaskToolbar {
 					});
 				}
 			} else if (f.op === 'contains') {
-				const input = box.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: t('toolbar.fieldContainsPlaceholder'), 'aria-label': t('toolbar.fieldContainsLabel', { field: f.key }) } });
+				const input = box.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: t('toolbar.fieldContainsPlaceholder'), 'aria-label': t('toolbar.fieldContainsLabel', { field: name }) } });
 				input.value = f.text;
 				input.addEventListener('input', () => {
 					// Text waiting in another box is saved now rather than dropped.
@@ -317,7 +323,7 @@ export class TaskToolbar {
 					const input = box.createEl('input', {
 						type: 'number',
 						cls: 'tasklines-input tasklines-number',
-						attr: { 'aria-label': t(end === 'min' ? 'toolbar.fieldMin' : 'toolbar.fieldMax', { field: f.key }), placeholder: t(end === 'min' ? 'toolbar.fieldMinShort' : 'toolbar.fieldMaxShort'), step: 'any' },
+						attr: { 'aria-label': t(end === 'min' ? 'toolbar.fieldMin' : 'toolbar.fieldMax', { field: name }), placeholder: t(end === 'min' ? 'toolbar.fieldMinShort' : 'toolbar.fieldMaxShort'), step: 'any' },
 					});
 					input.value = f[end] === null ? '' : String(f[end]);
 					input.addEventListener('change', () => {
@@ -326,13 +332,13 @@ export class TaskToolbar {
 					});
 				}
 			}
-			const rm = box.createEl('button', { cls: 'tasklines-btn', text: '×', attr: { 'aria-label': t('toolbar.removeFieldFilter', { field: f.key }) } });
+			const rm = box.createEl('button', { cls: 'tasklines-btn', text: '×', attr: { 'aria-label': t('toolbar.removeFieldFilter', { field: name }) } });
 			rm.addEventListener('click', () => replace(i, () => null));
 		});
 		if (this.fields.length && q.fields.length < 10) {
 			const add = row.createEl('select', { cls: 'dropdown tasklines-select tasklines-add-field-filter', attr: { 'aria-label': t('toolbar.fieldFilter') } });
 			add.createEl('option', { value: '', text: t('toolbar.fieldFilter') });
-			for (const f of this.fields) add.createEl('option', { value: f.key, text: f.key });
+			for (const f of this.fields) add.createEl('option', { value: f.key, text: f.label });
 			add.addEventListener('change', () => {
 				if (!add.value) return;
 				if (this.pendingFieldText) this.flushFieldText();

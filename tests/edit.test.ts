@@ -16,11 +16,11 @@ function edit(line: string, e: TaskEdit, opts: Partial<EditOptions> = {}): strin
 
 // Fields an edit of `kind` may change; everything else must parse identically afterwards.
 const ALLOWED: Record<string, Array<keyof ParsedTask>> = {
-	due: ['due', 'fields', 'format'],
-	scheduled: ['scheduled', 'fields', 'format'],
-	priority: ['priority', 'fields', 'format'],
-	status: ['status', 'done', 'cancelled', 'fields', 'format'],
-	dates: ['start', 'due', 'fields', 'format'],
+	due: ['due', 'fields', 'fieldNames', 'format'],
+	scheduled: ['scheduled', 'fields', 'fieldNames', 'format'],
+	priority: ['priority', 'fields', 'fieldNames', 'format'],
+	status: ['status', 'done', 'cancelled', 'fields', 'fieldNames', 'format'],
+	dates: ['start', 'due', 'fields', 'fieldNames', 'format'],
 };
 // The Dataview fields each edit may touch. Every other field keeps its value exactly, and a date field
 // that is set (not cleared) keeps whatever follows its date, such as a time (`2026-12-09T10:30`).
@@ -70,6 +70,8 @@ for (const f of fixtures) {
 			assert.ok(after);
 			check(after);
 			fieldsKept(kind, before, after);
+			// A removed field takes its spelling with it; every key still there keeps its spelling.
+			for (const [key, name] of Object.entries(after.fieldNames ?? {})) assert.equal(name, before.fieldNames?.[key], `${key} keeps its spelling`);
 			for (const key of Object.keys(before) as Array<keyof ParsedTask>) {
 				if (key === 'raw' || ALLOWED[kind]?.includes(key)) continue;
 				assert.deepEqual(after[key], before[key], `${key} must not change`);

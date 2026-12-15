@@ -79,7 +79,7 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		name: t('viewName.list'),
 		icon: 'lucide-list-checks',
 		factory: (controller, containerEl) => new TasklinesView(controller, containerEl, index, writer),
-		options: (config) => viewOptions(viewFields.get(config)?.foundFields ?? []),
+		options: (config) => viewOptions(viewFields.get(config)?.fieldChoices ?? []),
 	});
 	if (!list) return false;
 	plugin.registerBasesView(BOARD_VIEW_TYPE, {
@@ -171,9 +171,9 @@ const WRAP_ROWS_KEY = 'wrapRows';
  * opens, passing the same config object the view holds, so the menu can list the fields found on
  * that view's tasks.
  */
-const viewFields = new WeakMap<BasesViewConfig, { readonly foundFields: string[] }>();
+const viewFields = new WeakMap<BasesViewConfig, { readonly fieldChoices: FieldChoice[] }>();
 
-function viewOptions(fields: string[]): BasesAllOptions[] {
+function viewOptions(fields: FieldChoice[]): BasesAllOptions[] {
 	return [
 		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
 		{ type: 'toggle', key: WRAP_ROWS_KEY, displayName: t('option.wrapRows'), default: false },
@@ -194,7 +194,7 @@ function viewOptions(fields: string[]): BasesAllOptions[] {
 					{
 						type: 'group' as const,
 						displayName: t('option.fieldColumns'),
-						items: fields.map((key) => ({ type: 'toggle' as const, key: fieldOptionKey(key), displayName: key, default: false })),
+						items: fields.map((f) => ({ type: 'toggle' as const, key: fieldOptionKey(f.key), displayName: f.label, default: false })),
 					},
 				]
 			: []),
@@ -439,7 +439,8 @@ abstract class TaskViewBase extends BasesView {
 	/** Inline field keys on the view's tasks, for field columns and sort keys. */
 	foundFields: string[] = [];
 	/** The found fields with their common values, for the toolbar. */
-	private fieldChoices: FieldChoice[] = [];
+	/** The fields on the view's tasks, with their labels and common values (field columns, toggles, toolbar). */
+	fieldChoices: FieldChoice[] = [];
 
 	/** Notes outside the base holding tasks that tasks in the base wait on. */
 	private depPaths = new Set<string>();
@@ -834,7 +835,7 @@ class TasklinesView extends TaskViewBase {
 					const v = this.config.get(columnOptionKey(c.key));
 					return typeof v === 'boolean' ? v : c.defaultOn;
 				}),
-				...this.foundFields.filter((key) => this.config.get(fieldOptionKey(key)) === true).map(fieldColumn),
+				...this.fieldChoices.filter((f) => this.config.get(fieldOptionKey(f.key)) === true).map((f) => fieldColumn(f.key, f.label)),
 			],
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),

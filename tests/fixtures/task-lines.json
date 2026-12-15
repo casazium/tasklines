@@ -997,6 +997,10 @@
         "dependson": "'YYWW𐖶000'",
         "blockedby": "x2",
         "joy": "1"
+      },
+      "fieldNames": {
+        "dependson": "dependsOn",
+        "blockedby": "blockedBy"
       }
     }
   }
