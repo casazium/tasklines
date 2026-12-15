@@ -1,6 +1,14 @@
 // Dataview inline fields as values to sort, group and filter by. Pure: no DOM, no Obsidian runtime.
 
 /**
+ * Dataview keys Tasklines reads into its own columns (dates, priority, the repeat rule), with their
+ * own editors. They never get a field column or a field edit. Every other key does, including
+ * `id`, `dependsOn` and `blockedBy`: ids the Tasks rules can't use, and `blockedBy`, are read by
+ * nothing else, so a column is the only place they show.
+ */
+export const FIELDS_WITH_OWN_COLUMNS: ReadonlySet<string> = new Set(['due', 'scheduled', 'start', 'created', 'completion', 'cancelled', 'priority', 'repeat']);
+
+/**
  * A field filter in the toolbar. Filters on different fields all apply; values inside one are any-of.
  * One not filled in yet (no values, no text, no bounds) lets every task through, so the toolbar
  * can keep it while you finish it.
