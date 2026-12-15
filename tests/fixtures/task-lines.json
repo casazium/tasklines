@@ -886,5 +886,95 @@
       "done": "2026-04-02",
       "priority": "high"
     }
+  },
+  {
+    "name": "Dataview field holding a Markdown link (#61)",
+    "line": "- [ ] Read the spec [links:: [spec](https://example.com/a_b)] [cost:: 5]",
+    "expect": {
+      "text": "Read the spec",
+      "fields": {
+        "links": "[spec](https://example.com/a_b)",
+        "cost": "5"
+      }
+    }
+  },
+  {
+    "name": "Markdown link and wikilink in one field, parentheses form (#61)",
+    "line": "- [ ] Compare (links:: [[Plan|the plan]], [doc](https://e.com/x))",
+    "expect": {
+      "text": "Compare",
+      "fields": {
+        "links": "[[Plan|the plan]], [doc](https://e.com/x)"
+      }
+    }
+  },
+  {
+    "name": "Markdown link in the task text stays text beside a field",
+    "line": "- [ ] See [the doc](https://e.com) [estimate:: 2]",
+    "expect": {
+      "text": "See [the doc](https://e.com)",
+      "fields": {
+        "estimate": "2"
+      }
+    }
+  },
+  {
+    "name": "repeated Dataview field keeps every value (#61)",
+    "line": "- [ ] Link both [link:: [[A]]] [Link:: [[B]]] [joy:: 1]",
+    "expect": {
+      "text": "Link both",
+      "fields": {
+        "link": "[[B]]",
+        "joy": "1"
+      },
+      "fieldLists": {
+        "link": [
+          "[[A]]",
+          "[[B]]"
+        ]
+      }
+    }
+  },
+  {
+    "name": "empty Dataview field value (#61)",
+    "line": "- [ ] Placeholder [hype:: ] [joy:: 2]",
+    "expect": {
+      "text": "Placeholder",
+      "fields": {
+        "hype": "",
+        "joy": "2"
+      }
+    }
+  },
+  {
+    "name": "Markdown link field after a comment holding a link",
+    "line": "- [ ] Plan %%[x](y)%% [links:: [doc](https://e.com)]",
+    "expect": {
+      "text": "Plan %%[x](y)%%",
+      "fields": {
+        "links": "[doc](https://e.com)"
+      }
+    }
+  },
+  {
+    "name": "Markdown link field after a free-text repeat rule",
+    "line": "- [ ] Water 🔁 every week [links:: [doc](https://e.com/a)]",
+    "expect": {
+      "text": "Water",
+      "recurrence": "every week",
+      "fields": {
+        "links": "[doc](https://e.com/a)"
+      }
+    }
+  },
+  {
+    "name": "field with a Markdown link inside inline code stays text",
+    "line": "- [ ] Code `[k:: [x](y)]` [links:: [doc](https://e.com)]",
+    "expect": {
+      "text": "Code `[k:: [x](y)]`",
+      "fields": {
+        "links": "[doc](https://e.com)"
+      }
+    }
   }
 ]

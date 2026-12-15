@@ -134,5 +134,7 @@ test('normalizeQuery keeps field sort keys and drops malformed ones', () => {
 	const key = Object.keys(dotted)[0] ?? '';
 	assert.deepEqual(sort([`field:${key}`]), [`field:${key}`], 'a key lower-casing gave a combining mark');
 	assert.deepEqual(sort(['field:', 'field:Estimate', 'field: cost', 'field:cost ', 'field:a]b', 'fields:cost']), []);
-	assert.equal(normalizeQuery({ group: 'field:estimate' }).group, DEFAULT_QUERY.group, 'grouping by field comes later');
+	assert.equal(normalizeQuery({ group: 'field:estimate' }).group, 'field:estimate');
+	assert.equal(normalizeQuery({ subgroup: 'field:joy' }).subgroup, 'field:joy');
+	assert.equal(normalizeQuery({ group: 'field:Estimate' }).group, DEFAULT_QUERY.group);
 });

@@ -2,6 +2,7 @@
 // in the .base view config by the adapter, so each view keeps its own preset.
 
 import { labels, t } from './i18n.ts';
+import { FIELD_FILTER_OPS, type FieldChoice, type FieldFilter } from './fields.ts';
 import { activeQueryCount, DEFAULT_QUERY, normalizeTag, PRIORITY_LABELS, PRIORITY_ORDER, STATUS_KINDS, STATUS_LABELS, TASK_GROUP_KEYS, TASK_SORT_KEYS, type DuePreset, type TaskQuery } from './query.ts';
 
 export interface PropChoice {
@@ -42,13 +43,38 @@ const GROUP_LABELS: Record<string, string> = labels({
 	tag: 'toolbar.group.tag',
 });
 
+const FIELD_OP_LABELS = labels<FieldFilter['op']>({
+	any: 'toolbar.fieldOp.any',
+	has: 'toolbar.fieldOp.has',
+	missing: 'toolbar.fieldOp.missing',
+	contains: 'toolbar.fieldOp.contains',
+	range: 'toolbar.fieldOp.range',
+});
+
+/** A new filter on a field, not filled in yet. */
+function emptyFilter(key: string, op: FieldFilter['op']): FieldFilter {
+	switch (op) {
+		case 'any':
+			return { key, op, values: [] };
+		case 'contains':
+			return { key, op, text: '' };
+		case 'range':
+			return { key, op, min: null, max: null };
+		default:
+			return { key, op };
+	}
+}
+
 export class TaskToolbar {
 	private el: HTMLElement;
 	private query: TaskQuery;
 	private props: PropChoice[] = [];
-	/** Inline field keys on the view's tasks, offered as sort keys. */
-	private fields: string[] = [];
+	/** Inline fields on the view's tasks and their common values, for sorting, grouping and filtering. */
+	private fields: FieldChoice[] = [];
 	private textTimer: number | undefined;
+	private fieldTextTimer: number | undefined;
+	/** A field filter's "contains" text typed but not saved yet, by the filter's place in the list. */
+	private pendingFieldText: { index: number; save: () => void } | null = null;
 	/** On phones the controls fold behind one button so the tasks keep the screen. */
 	private collapsible: boolean;
 	private expanded: boolean;
@@ -76,10 +102,12 @@ export class TaskToolbar {
 	}
 
 	/** Sync from the saved config. Skipped while the user is typing in the toolbar. */
-	update(query: TaskQuery, props: PropChoice[], fields: string[]): void {
+	update(query: TaskQuery, props: PropChoice[], fields: FieldChoice[]): void {
 		const propsChanged =
-			props.map((p) => p.id + p.label).join() !== this.props.map((p) => p.id + p.label).join() || fields.join('\n') !== this.fields.join('\n');
-		const queryChanged = JSON.stringify(query) !== JSON.stringify(this.query);
+			props.map((p) => p.id + p.label).join() !== this.props.map((p) => p.id + p.label).join() ||
+			fields.map((f) => f.key).join('\n') !== this.fields.map((f) => f.key).join('\n');
+		// New values for a field only matter to its value list: like a query change, they wait while you type.
+		const queryChanged = JSON.stringify(query) !== JSON.stringify(this.query) || JSON.stringify(fields) !== JSON.stringify(this.fields);
 		if (!propsChanged && !queryChanged) return;
 		// The toolbar's own document: in a separate window, `document` is the main window's.
 		if (this.el.contains(this.el.doc.activeElement) && !propsChanged) return;
@@ -89,7 +117,20 @@ export class TaskToolbar {
 		this.build();
 	}
 
+	/** Save "contains" text still waiting on its timer, before anything else changes the list. */
+	private flushFieldText(): void {
+		window.clearTimeout(this.fieldTextTimer);
+		const pending = this.pendingFieldText;
+		this.pendingFieldText = null;
+		pending?.save();
+	}
+
 	private set(patch: Partial<TaskQuery>, rebuild = true): void {
+		// A new field list replaces any text still waiting (filter actions save it first: see fieldFilters).
+		if (patch.fields) {
+			window.clearTimeout(this.fieldTextTimer);
+			this.pendingFieldText = null;
+		}
 		this.query = { ...this.query, ...patch };
 		if (rebuild) this.build();
 		this.onChange(this.query);
@@ -156,16 +197,16 @@ export class TaskToolbar {
 		text.value = q.text;
 		text.addEventListener('input', () => this.setLater({ text: text.value }));
 
+		// Row 2b: inline field filters, when the tasks have fields (or a filter is saved).
+		if (this.fields.length || q.fields.length) this.fieldFilters(q);
+
 		// Row 3: sort keys and group.
 		const order = this.el.createDiv({ cls: 'tasklines-toolbar-row' });
 		order.createSpan({ cls: 'tasklines-label', text: t('toolbar.sort') });
 		const sortChoices: Array<[string, string]> = [
 			...TASK_SORT_KEYS.map((k): [string, string] => [k, SORT_LABELS[k] ?? k]),
 			...this.props.map((p): [string, string] => [`prop:${p.id}`, p.label]),
-			// Fields on the view's tasks, and any field already sorted by that no task has now.
-			...[...new Set([...this.fields.map((f) => `field:${f}`), ...q.sort.map((s) => s.key).filter((k) => k.startsWith('field:'))])].map(
-				(k): [string, string] => [k, t('toolbar.sort.field', { field: k.slice('field:'.length) })],
-			),
+			...this.fieldKeyChoices(q.sort.map((s) => s.key)),
 		];
 		q.sort.forEach((s, i) => {
 			const wrap = order.createSpan({ cls: 'tasklines-sort-key' });
@@ -188,6 +229,7 @@ export class TaskToolbar {
 			const groupChoices: Array<[string, string]> = [
 				...TASK_GROUP_KEYS.map((k): [string, string] => [k, GROUP_LABELS[k] ?? k]),
 				...this.props.map((p): [string, string] => [`prop:${p.id}`, p.label]),
+				...this.fieldKeyChoices([q.group, q.subgroup]),
 			];
 			const group = this.select(groupWrap, t('toolbar.groupBy'), groupChoices, q.group);
 			// A second level that the new group makes meaningless ("No grouping", or the same key) is cleared, so it can't come back unseen.
@@ -209,8 +251,94 @@ export class TaskToolbar {
 		}
 		const reset = order.createEl('button', { cls: 'tasklines-btn tasklines-reset', text: t('toolbar.reset') });
 		reset.addEventListener('click', () =>
-			this.set({ statuses: [], priorities: [], due: 'any', dueFrom: '', dueTo: '', tags: [], text: '', doneWithinDays: null, sort: [], group: 'bases', subgroup: 'none' }),
+			this.set({ statuses: [], priorities: [], due: 'any', dueFrom: '', dueTo: '', tags: [], text: '', fields: [], doneWithinDays: null, sort: [], group: 'bases', subgroup: 'none' }),
 		);
+	}
+
+	/** `field:<key>` choices: the fields on the view's tasks, and any saved key whose field no task has now. */
+	private fieldKeyChoices(saved: string[]): Array<[string, string]> {
+		const keys = new Set([...this.fields.map((f) => `field:${f.key}`), ...saved.filter((k) => k.startsWith('field:'))]);
+		return [...keys].map((k): [string, string] => [k, t('toolbar.sort.field', { field: k.slice('field:'.length) })]);
+	}
+
+	/** One control per field filter, then a menu to add one. */
+	private fieldFilters(q: TaskQuery): void {
+		const row = this.el.createDiv({ cls: 'tasklines-toolbar-row tasklines-field-filters' });
+		// Text and number boxes save without redrawing, so each change starts from the query as it is now.
+		const replace = (i: number, change: (f: FieldFilter) => FieldFilter | null, rebuild = true) => {
+			// Text typed in a contains box and not saved yet lands first, while the list still has its place.
+			if (this.pendingFieldText) this.flushFieldText();
+			const now = this.query.fields;
+			const old = now[i];
+			if (!old) return;
+			const next = change(old);
+			this.set({ fields: next ? now.map((x, j) => (j === i ? next : x)) : now.filter((_, j) => j !== i) }, rebuild);
+		};
+		q.fields.forEach((f, i) => {
+			const box = row.createSpan({ cls: 'tasklines-field-filter', attr: { role: 'group', 'aria-label': t('toolbar.fieldFilterLabel', { field: f.key }) } });
+			box.createSpan({ cls: 'tasklines-label', text: f.key });
+			const opChoices = FIELD_FILTER_OPS.map((op): [string, string] => [op, FIELD_OP_LABELS[op] ?? op]);
+			const op = this.select(box, t('toolbar.fieldOpLabel', { field: f.key }), opChoices, f.op);
+			op.addEventListener('change', () => replace(i, () => emptyFilter(f.key, op.value as FieldFilter['op'])));
+			if (f.op === 'any') {
+				for (const v of f.values) {
+					const chip = box.createEl('button', { cls: 'tasklines-chip is-active', text: v, attr: { 'aria-label': t('toolbar.fieldRemoveValue', { value: v }) } });
+					chip.addEventListener('click', () => replace(i, (cur) => (cur.op === 'any' ? { ...cur, values: cur.values.filter((x) => x !== v) } : cur)));
+				}
+				const known = this.fields.find((c) => c.key === f.key)?.values ?? [];
+				const left = known.filter((v) => !f.values.includes(v));
+				if (left.length) {
+					const add = box.createEl('select', { cls: 'dropdown tasklines-select', attr: { 'aria-label': t('toolbar.fieldAddValue', { field: f.key }) } });
+					add.createEl('option', { value: '', text: t('toolbar.fieldAddValue', { field: f.key }) });
+					for (const v of left) add.createEl('option', { value: v, text: v });
+					add.addEventListener('change', () => {
+						const v = add.value;
+						if (v) replace(i, (cur) => (cur.op === 'any' ? { ...cur, values: [...cur.values, v] } : cur));
+					});
+				}
+			} else if (f.op === 'contains') {
+				const input = box.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: t('toolbar.fieldContainsPlaceholder'), 'aria-label': t('toolbar.fieldContainsLabel', { field: f.key }) } });
+				input.value = f.text;
+				input.addEventListener('input', () => {
+					// Text waiting in another box is saved now rather than dropped.
+					if (this.pendingFieldText && this.pendingFieldText.index !== i) this.flushFieldText();
+					window.clearTimeout(this.fieldTextTimer);
+					const value = input.value;
+					const save = () => {
+						const now = this.query.fields;
+						const cur = now[i];
+						if (cur?.op === 'contains') this.set({ fields: now.map((x, j) => (j === i ? { ...cur, text: value } : x)) }, false);
+					};
+					this.pendingFieldText = { index: i, save };
+					this.fieldTextTimer = window.setTimeout(() => this.flushFieldText(), 300);
+				});
+			} else if (f.op === 'range') {
+				for (const end of ['min', 'max'] as const) {
+					const input = box.createEl('input', {
+						type: 'number',
+						cls: 'tasklines-input tasklines-number',
+						attr: { 'aria-label': t(end === 'min' ? 'toolbar.fieldMin' : 'toolbar.fieldMax', { field: f.key }), placeholder: t(end === 'min' ? 'toolbar.fieldMinShort' : 'toolbar.fieldMaxShort'), step: 'any' },
+					});
+					input.value = f[end] === null ? '' : String(f[end]);
+					input.addEventListener('change', () => {
+						const n = input.value.trim() === '' ? null : Number(input.value);
+						replace(i, (cur) => (cur.op === 'range' ? { ...cur, [end]: n !== null && Number.isFinite(n) ? n : null } : cur), false);
+					});
+				}
+			}
+			const rm = box.createEl('button', { cls: 'tasklines-btn', text: '×', attr: { 'aria-label': t('toolbar.removeFieldFilter', { field: f.key }) } });
+			rm.addEventListener('click', () => replace(i, () => null));
+		});
+		if (this.fields.length && q.fields.length < 10) {
+			const add = row.createEl('select', { cls: 'dropdown tasklines-select tasklines-add-field-filter', attr: { 'aria-label': t('toolbar.fieldFilter') } });
+			add.createEl('option', { value: '', text: t('toolbar.fieldFilter') });
+			for (const f of this.fields) add.createEl('option', { value: f.key, text: f.key });
+			add.addEventListener('change', () => {
+				if (!add.value) return;
+				if (this.pendingFieldText) this.flushFieldText();
+				this.set({ fields: [...this.query.fields, emptyFilter(add.value, 'any')] });
+			});
+		}
 	}
 
 	private selectButton(parent: HTMLElement): void {

@@ -1,7 +1,7 @@
 // Pure single-line task edits: status, dates, priority, the description text, tags and the repeat rule. Each edit keeps the line's
 // existing metadata style (Tasks emoji or Dataview fields) and changes nothing else.
 
-import { maskInline, parseTaskLine, statusKind, type ParsedTask, type Priority } from './parser.ts';
+import { FIELD_VALUE_BODY, maskInline, parseTaskLine, statusKind, type ParsedTask, type Priority } from './parser.ts';
 import { t } from './i18n.ts';
 
 export type FieldFormat = 'tasks-emoji' | 'dataview';
@@ -45,7 +45,8 @@ const DONE_EMOJI_RE = /\s*✅️?\s*\d{4}-\d{2}-\d{2}/u;
 const CANCELLED_EMOJI_RE = /\s*❌️?\s*\d{4}-\d{2}-\d{2}/u;
 const BLOCK_ID_TAIL = /\s+\^[\w-]+\s*$/u;
 
-const fieldRe = (key: string): RegExp => new RegExp(`\\s*[[(]${key}::\\s*(?:\\[\\[[^\\]]*\\]\\]|[^\\[\\]()])*[\\])]`, 'iu');
+// The value as the parser reads it (wikilinks and Markdown links may hold brackets).
+const fieldRe = (key: string): RegExp => new RegExp(`\\s*[[(]${key}::\\s*${FIELD_VALUE_BODY}[\\])]`, 'iu');
 
 /**
  * First match of `re` outside inline code and outside the `- [ ]` prefix. Tasks emoji (`emoji`)
@@ -385,7 +386,9 @@ function setRecurrence(line: string, task: ParsedTask, value: string | null, opt
 /** Everything but the repeat rule (and the Dataview field that can hold it). */
 function metadataBesidesRecurrence(task: ParsedTask): string {
 	const { repeat: _repeat, ...fields } = task.fields;
-	return metadataOf({ ...task, recurrence: undefined, fields, format: 'plain' });
+	// A repeated `repeat::` key lists every copy too; only the first copy is edited.
+	const { repeat: _repeats, ...lists } = task.fieldLists ?? {};
+	return metadataOf({ ...task, recurrence: undefined, fields, fieldLists: Object.keys(lists).length ? lists : undefined, format: 'plain' });
 }
 
 /**

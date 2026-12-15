@@ -1,0 +1,193 @@
+// Dataview inline fields as values to sort, group and filter by. Pure: no DOM, no Obsidian runtime.
+
+/**
+ * A field filter in the toolbar. Filters on different fields all apply; values inside one are any-of.
+ * One not filled in yet (no values, no text, no bounds) lets every task through, so the toolbar
+ * can keep it while you finish it.
+ */
+export type FieldFilter =
+	/** The value is one of these (each link counts on its own when the value is a list of links). */
+	| { key: string; op: 'any'; values: string[] }
+	/** The task has a non-empty value, or has none. */
+	| { key: string; op: 'has' | 'missing' }
+	/** Some value contains this text, ignoring case and emoji variation selectors. */
+	| { key: string; op: 'contains'; text: string }
+	/** Some value is a number between these bounds (inclusive); a missing bound is open. */
+	| { key: string; op: 'range'; min: number | null; max: number | null };
+
+export const FIELD_FILTER_OPS = ['any', 'has', 'missing', 'contains', 'range'] as const;
+
+/** At most this many field filters, and values in one, are read from a .base file. */
+const MAX_FIELD_FILTERS = 10;
+const MAX_FILTER_VALUES = 50;
+
+/**
+ * A task's own value for an inline field. `fields` is a plain object, so a key such as
+ * `constructor` would otherwise find Object's.
+ */
+export function fieldValue(fields: Record<string, string>, key: string): string | undefined {
+	return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : undefined;
+}
+
+/** Every value a task has for a field, in line order: several when the key repeats. Empty values included. */
+export function fieldValues(task: { fields: Record<string, string>; fieldLists?: Record<string, string[]> }, key: string): string[] {
+	const lists = task.fieldLists;
+	if (lists && Object.prototype.hasOwnProperty.call(lists, key)) return lists[key] ?? [];
+	const v = fieldValue(task.fields, key);
+	return v === undefined ? [] : [v];
+}
+
+// A plain number, optionally signed, with one currency symbol and `,` thousands separators:
+// `12`, `-3.5`, `$1,200`, `€ 5`. A decimal comma (`1,5`) stays text: it can't be told from thousands.
+const NUMBER_VALUE = /^([-+]?)\s*[$€£¥]?\s*([-+]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?$/u;
+
+/** A field value as a number, or null when it isn't one. */
+export function fieldNumber(value: string): number | null {
+	const m = NUMBER_VALUE.exec(value.trim());
+	if (!m || (m[1] && m[2])) return null;
+	const n = Number(`${m[3]?.replace(/,/g, '') ?? ''}${m[4] ?? ''}`);
+	return (m[1] || m[2]) === '-' ? -n : n;
+}
+
+const WIKILINK = '\\[\\[[^\\]]*\\]\\]';
+const MD_LINK = '\\[[^\\[\\]]*\\]\\([^()]*\\)';
+const ONE_LINK = new RegExp(`${WIKILINK}|${MD_LINK}`, 'gu');
+
+/**
+ * Where a link points: a wikilink's note (`[[A#Heading|alias]]` → `A`), or a Markdown link's
+ * address. Two links to the same place group and filter as one.
+ */
+export function linkTarget(link: string): string {
+	if (link.startsWith('[[')) return link.slice(2, -2).split('|')[0]?.split('#')[0]?.trim() ?? '';
+	const m = /\]\(([^()]*)\)$/u.exec(link);
+	return (m?.[1] ?? '').trim();
+}
+
+/**
+ * The items a field value stands for, for grouping and any-of filters: each link's target when the
+ * value is only a list of links, otherwise the value itself. Commas never split other values
+ * (`1,000`, free text).
+ */
+export function valueItems(value: string): string[] {
+	const v = value.trim();
+	if (!v) return [];
+	// Only links when nothing but spaces and commas is left between them. (A single pattern for
+	// "links separated by optional commas" backtracks exponentially on a long list ending in text.)
+	const links = v.match(ONE_LINK) ?? [];
+	if (!links.length || !/^[\s,]*$/u.test(v.replace(ONE_LINK, ''))) return [v];
+	return links.map(linkTarget).filter(Boolean);
+}
+
+/** All items of a task's values for a field, without repeats, in line order. Empty when it has none. */
+export function fieldItems(task: { fields: Record<string, string>; fieldLists?: Record<string, string[]> }, key: string): string[] {
+	return [...new Set(fieldValues(task, key).flatMap(valueItems))];
+}
+
+/** Text compared without case and without emoji variation selectors (U+FE0E, U+FE0F). */
+export function foldText(text: string): string {
+	return text.replace(/[︎️]/gu, '').toLowerCase();
+}
+
+/** Whether a task passes one field filter. */
+export function matchesFieldFilter(task: { fields: Record<string, string>; fieldLists?: Record<string, string[]> }, f: FieldFilter): boolean {
+	const values = fieldValues(task, f.key).filter((v) => v.trim() !== '');
+	switch (f.op) {
+		case 'has':
+			return values.length > 0;
+		case 'missing':
+			return values.length === 0;
+		case 'contains': {
+			const needle = foldText(f.text.trim());
+			return !needle || values.some((v) => foldText(v).includes(needle));
+		}
+		case 'any': {
+			if (!f.values.length) return true;
+			const want = new Set(f.values.map(foldText));
+			return values.flatMap(valueItems).some((item) => want.has(foldText(item)));
+		}
+		case 'range':
+			if (f.min === null && f.max === null) return true;
+			return values.some((v) => {
+				const n = fieldNumber(v);
+				return n !== null && (f.min === null || n >= f.min) && (f.max === null || n <= f.max);
+			});
+	}
+}
+
+/** `field:<key>`, with a key as the parser reads one (trimmed, lower case). */
+export function isFieldKey(key: string): boolean {
+	if (!key.startsWith('field:')) return false;
+	return isFieldName(key.slice('field:'.length));
+}
+
+function isFieldName(field: string): boolean {
+	// Marks too: lower-casing can add one (`İ` becomes `i̇`).
+	return /^[\p{L}\p{M}\p{N}_ -]+$/u.test(field) && field.trim() === field && field === field.toLowerCase();
+}
+
+/** Field filters read from a .base file; anything malformed is dropped. */
+export function normalizeFieldFilters(raw: unknown): FieldFilter[] {
+	if (!Array.isArray(raw)) return [];
+	const out: FieldFilter[] = [];
+	for (const item of raw) {
+		if (out.length >= MAX_FIELD_FILTERS) break;
+		if (!item || typeof item !== 'object') continue;
+		const r = item as Record<string, unknown>;
+		if (typeof r.key !== 'string' || !isFieldName(r.key)) continue;
+		const key = r.key;
+		switch (r.op) {
+			case 'has':
+			case 'missing':
+				out.push({ key, op: r.op });
+				break;
+			case 'contains':
+				out.push({ key, op: 'contains', text: typeof r.text === 'string' ? r.text : '' });
+				break;
+			case 'any': {
+				const values = Array.isArray(r.values) ? [...new Set(r.values.filter((v): v is string => typeof v === 'string' && v.trim() !== ''))].slice(0, MAX_FILTER_VALUES) : [];
+				out.push({ key, op: 'any', values });
+				break;
+			}
+			case 'range': {
+				const bound = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+				out.push({ key, op: 'range', min: bound(r.min), max: bound(r.max) });
+				break;
+			}
+		}
+	}
+	return out;
+}
+
+/** Field values: numbers before text, numbers by value, text by `text`; empty values last in both directions. */
+export function compareFieldValues(a: string | undefined, b: string | undefined, desc: boolean, text: (a: string | undefined, b: string | undefined, desc: boolean) => number): number {
+	// Ranking first keeps the order consistent: the collator alone reads `1,000` as 1 then 000,
+	// which would disagree with the numbers and make the result depend on input order.
+	if (!a || !b) return text(a, b, desc);
+	const na = fieldNumber(a);
+	const nb = fieldNumber(b);
+	if (na !== null && nb !== null) return desc ? nb - na : na - nb;
+	if (na !== null || nb !== null) return (na !== null ? -1 : 1) * (desc ? -1 : 1);
+	return text(a, b, desc);
+}
+
+/** A field the toolbar offers, with the values found for it (for "is any of"). */
+export interface FieldChoice {
+	key: string;
+	/** The most common items, at most `limit`, in value order (numbers first). */
+	values: string[];
+}
+
+/** Choices for these field keys from the tasks' values: each field's most common items. */
+export function fieldChoices(tasks: Iterable<{ fields: Record<string, string>; fieldLists?: Record<string, string[]> }>, keys: string[], limit = 30): FieldChoice[] {
+	const counts = new Map<string, Map<string, number>>(keys.map((k) => [k, new Map()]));
+	for (const t of tasks) {
+		for (const [key, seen] of counts) for (const item of fieldItems(t, key)) seen.set(item, (seen.get(item) ?? 0) + 1);
+	}
+	const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+	const text = (a: string | undefined, b: string | undefined) => collator.compare(a ?? '', b ?? '');
+	return keys.map((key) => {
+		const seen = counts.get(key) ?? new Map<string, number>();
+		const common = [...seen].sort((a, b) => b[1] - a[1] || text(a[0], b[0])).slice(0, limit).map(([v]) => v);
+		return { key, values: common.sort((a, b) => compareFieldValues(a, b, false, text)) };
+	});
+}

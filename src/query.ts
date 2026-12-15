@@ -1,6 +1,7 @@
 // Task-level filter, multi-key sort and grouping. Pure: no DOM, no Obsidian runtime.
 // Note-level filtering is done by the base's own filters before rows reach here.
 
+import { compareFieldValues, fieldItems, fieldValue, isFieldKey, matchesFieldFilter, normalizeFieldFilters, type FieldFilter } from './fields.ts';
 import type { IndexedTask } from './extract.ts';
 import { labels, t } from './i18n.ts';
 import { statusKind, textWithoutTags, type Priority, type StatusKind } from './parser.ts';
@@ -18,7 +19,7 @@ export const PRIORITY_LABELS = labels<Priority>({ highest: 'priority.highest', h
 export const DUE_PRESETS = ['any', 'overdue', 'today', 'next7', 'next30', 'has', 'none', 'range'] as const;
 export type DuePreset = (typeof DUE_PRESETS)[number];
 
-/** Task fields that can be sort or group keys. Note properties use `prop:<BasesPropertyId>`, and inline fields `field:<key>` (sort only). */
+/** Task fields that can be sort or group keys. Note properties use `prop:<BasesPropertyId>`, and inline fields `field:<key>`. */
 export const TASK_SORT_KEYS = ['due', 'scheduled', 'start', 'created', 'done', 'priority', 'status', 'text', 'note', 'position'] as const;
 export const TASK_GROUP_KEYS = ['bases', 'none', 'note', 'section', 'status', 'due', 'priority', 'tag'] as const;
 
@@ -39,6 +40,8 @@ export interface TaskQuery {
 	/** Any-of match; `#area` also matches `#area/home`. Empty means no tag filter. */
 	tags: string[];
 	text: string;
+	/** Inline field filters, all of which must pass. */
+	fields: FieldFilter[];
 	/** Show completed or cancelled tasks only if they finished within this many days; null shows all. */
 	doneWithinDays: number | null;
 	/** Applied in order; ties fall back to the base's note order, then position in the note. */
@@ -56,6 +59,7 @@ export const DEFAULT_QUERY: TaskQuery = {
 	priorities: [],
 	tags: [],
 	text: '',
+	fields: [],
 	doneWithinDays: null,
 	sort: [],
 	group: 'bases',
@@ -83,6 +87,8 @@ export interface RowGroup<R extends QueryRow = QueryRow> {
 	subgroups?: RowGroup<R>[];
 }
 
+export { fieldNumber, fieldValue } from './fields.ts';
+
 const SORT_KEY_SET = new Set<string>(TASK_SORT_KEYS);
 const GROUP_KEY_SET = new Set<string>(TASK_GROUP_KEYS);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -100,6 +106,7 @@ export function normalizeQuery(raw: unknown): TaskQuery {
 	if (typeof r.dueTo === 'string' && ISO_DATE.test(r.dueTo)) q.dueTo = r.dueTo;
 	q.tags = strings(r.tags).map(normalizeTag).filter(Boolean);
 	if (typeof r.text === 'string') q.text = r.text;
+	q.fields = normalizeFieldFilters(r.fields);
 	if (typeof r.doneWithinDays === 'number' && Number.isInteger(r.doneWithinDays) && r.doneWithinDays >= 0 && r.doneWithinDays <= 3650) q.doneWithinDays = r.doneWithinDays;
 	if (Array.isArray(r.sort)) {
 		q.sort = r.sort
@@ -108,16 +115,9 @@ export function normalizeQuery(raw: unknown): TaskQuery {
 			.map((s) => ({ key: s.key, desc: s.desc === true }))
 			.slice(0, 3);
 	}
-	if (typeof r.group === 'string' && isValidKey(r.group, GROUP_KEY_SET)) q.group = r.group;
-	if (typeof r.subgroup === 'string' && isValidKey(r.subgroup, GROUP_KEY_SET)) q.subgroup = r.subgroup;
+	if (typeof r.group === 'string' && (isValidKey(r.group, GROUP_KEY_SET) || isFieldKey(r.group))) q.group = r.group;
+	if (typeof r.subgroup === 'string' && (isValidKey(r.subgroup, GROUP_KEY_SET) || isFieldKey(r.subgroup))) q.subgroup = r.subgroup;
 	return q;
-}
-
-/** `field:<key>`, with a key as the parser reads one (lower case). */
-function isFieldKey(key: string): boolean {
-	const field = key.slice('field:'.length);
-	// Marks too: lower-casing can add one (`İ` becomes `i̇`).
-	return key.startsWith('field:') && /^[\p{L}\p{M}\p{N}_ -]+$/u.test(field) && field.trim() === field && field === field.toLowerCase();
 }
 
 function isValidKey(key: string, taskKeys: Set<string>): boolean {
@@ -166,6 +166,7 @@ export function matches(row: QueryRow, q: TaskQuery, today: string, shown: Shown
 			if (!finished || daysBetween(finished, today) > q.doneWithinDays) return false;
 		}
 	}
+	if (!q.fields.every((f) => matchesFieldFilter(t, f))) return false;
 	const needle = q.text.trim().toLowerCase();
 	// With tags hidden, the words as shown match too (`plan home` finds `Plan #home trip`), and so does the line as written (`#shop`).
 	if (needle && !t.text.toLowerCase().includes(needle) && !(shown.hideTags && textWithoutTags(t.text).toLowerCase().includes(needle))) return false;
@@ -211,40 +212,6 @@ function compareText(a: string | undefined, b: string | undefined, desc: boolean
 	return desc ? -c : c;
 }
 
-// A plain number, optionally signed, with one currency symbol and `,` thousands separators:
-// `12`, `-3.5`, `$1,200`, `€ 5`. A decimal comma (`1,5`) stays text: it can't be told from thousands.
-const NUMBER_VALUE = /^([-+]?)\s*[$€£¥]?\s*([-+]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?$/u;
-
-/** A field value as a number, or null when it isn't one. */
-export function fieldNumber(value: string): number | null {
-	const m = NUMBER_VALUE.exec(value.trim());
-	if (!m || (m[1] && m[2])) return null;
-	const n = Number(`${m[3]?.replace(/,/g, '') ?? ''}${m[4] ?? ''}`);
-	return (m[1] || m[2]) === '-' ? -n : n;
-}
-
-/**
- * A task's own value for an inline field. `fields` is a plain object, so a key such as
- * `constructor` would otherwise find Object's.
- */
-export function fieldValue(fields: Record<string, string>, key: string): string | undefined {
-	return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : undefined;
-}
-
-/**
- * Field values: numbers before text, numbers by value, text by the collator; empty values last
- * in both directions. Ranking first keeps the order consistent: the collator alone reads `1,000`
- * as 1 then 000, which would disagree with the numbers and make the result depend on input order.
- */
-function compareFieldValues(a: string | undefined, b: string | undefined, desc: boolean): number {
-	if (!a || !b) return compareText(a, b, desc);
-	const na = fieldNumber(a);
-	const nb = fieldNumber(b);
-	if (na !== null && nb !== null) return desc ? nb - na : na - nb;
-	if (na !== null || nb !== null) return (na !== null ? -1 : 1) * (desc ? -1 : 1);
-	return compareText(a, b, desc);
-}
-
 function compareBy(a: QueryRow, b: QueryRow, s: SortKey, text: (row: QueryRow) => string): number {
 	const dir = s.desc ? -1 : 1;
 	switch (s.key) {
@@ -267,7 +234,7 @@ function compareBy(a: QueryRow, b: QueryRow, s: SortKey, text: (row: QueryRow) =
 		default: {
 			if (s.key.startsWith('field:')) {
 				const field = s.key.slice('field:'.length);
-				return compareFieldValues(fieldValue(a.task.fields, field), fieldValue(b.task.fields, field), s.desc);
+				return compareFieldValues(fieldValue(a.task.fields, field), fieldValue(b.task.fields, field), s.desc, compareText);
 			}
 			const prop = s.key.slice('prop:'.length);
 			return compareText(a.props.get(prop), b.props.get(prop), s.desc);
@@ -317,8 +284,14 @@ function groupLabels(row: QueryRow, key: string, today: string): string[] {
 			return [t.due <= addDays(today, 7) ? DUE_BUCKET.next7 : DUE_BUCKET.later];
 		case 'bases':
 			return [row.baseGroup];
-		default:
+		default: {
+			// A task with several values, or a list of links, appears under each of them.
+			if (key.startsWith('field:')) {
+				const items = fieldItems(t, key.slice('field:'.length));
+				return items.length ? items : [''];
+			}
 			return [row.props.get(key.slice('prop:'.length)) ?? ''];
+		}
 	}
 }
 
@@ -337,7 +310,8 @@ function groupOrder(key: string, groups: Map<string, { first: QueryRow }>): stri
 		case 'note':
 			return labels.sort((a, b) => (groups.get(a)?.first.noteIndex ?? 0) - (groups.get(b)?.first.noteIndex ?? 0));
 		default:
-			// Alphabetical, empty last.
+			// Fields: numbers first and by value. Otherwise alphabetical. Empty last either way.
+			if (key.startsWith('field:')) return labels.sort((a, b) => compareFieldValues(a, b, false, compareText));
 			return labels.sort((a, b) => compareText(a, b, false));
 	}
 }
@@ -424,5 +398,5 @@ export function activeQueryCount(q: TaskQuery): number {
 		q.sort.length > 0,
 		q.group !== DEFAULT_QUERY.group,
 		q.group !== 'none' && q.subgroup !== DEFAULT_QUERY.subgroup && q.subgroup !== q.group,
-	].filter(Boolean).length;
+	].filter(Boolean).length + q.fields.length;
 }
