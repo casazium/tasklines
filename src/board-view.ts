@@ -4,7 +4,7 @@
 import { boardLayout, type BoardColumn, type BoardField, type BoardLayout, type BoardMove } from './board.ts';
 import type { IndexedTask } from './extract.ts';
 import type { IndexStats } from './indexer.ts';
-import { statusKind } from './parser.ts';
+import { statusKind, textWithoutTags } from './parser.ts';
 import { t, tn } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
@@ -27,6 +27,8 @@ export interface BoardInput {
 	columns: BoardColumn<ViewRow>[];
 	/** The view's Color option: a tint for each task, or null. */
 	tint?: (row: ViewRow) => Tint | null;
+	/** The view's Hide tags option: show each task's text without its tags. */
+	hideTags?: boolean;
 	/** Tasks before task-level filters, for the "N filtered out" count. */
 	total: number;
 	today: string;
@@ -293,7 +295,7 @@ export class TaskBoard {
 				box.setAttr('aria-disabled', 'true');
 				void input.toggleTask(task).finally(() => box.removeAttribute('aria-disabled'));
 			});
-			const link = top.createEl('a', { text: task.text || t('common.empty'), href: '#', cls: 'tasklines-open tasklines-card-text', attr: { title: task.text, draggable: 'false' } });
+			const link = top.createEl('a', { text: (input.hideTags ? textWithoutTags(task.text) : task.text) || t('common.empty'), href: '#', cls: 'tasklines-open tasklines-card-text', attr: { title: task.text, draggable: 'false' } });
 			link.setAttr('aria-label', t('task.openAt', { task: task.text, path: task.path, line: task.line + 1 }));
 			link.dataset.focusKey = 'open';
 			link.addEventListener('click', (ev) => {

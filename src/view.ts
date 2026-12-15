@@ -5,7 +5,7 @@ import type { BasesPropertyId, TFile, Value } from 'obsidian';
 import type { ColumnContext, TaskColumn } from './columns.ts';
 import { tagsEdit, type TaskEdit } from './edit.ts';
 import type { IndexStats } from './indexer.ts';
-import { shownStatusName, statusDefs, statusKind, statusName } from './parser.ts';
+import { shownStatusName, statusDefs, statusKind, statusName, textWithoutTags } from './parser.ts';
 import { t } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, PRIORITY_ORDER, summarize, type QueryRow, type RowGroup } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
@@ -48,6 +48,8 @@ export interface RenderInput {
 	selection?: SelectionHooks;
 	/** The view's Color option: a tint for each task, or null. */
 	tint?: (row: ViewRow) => Tint | null;
+	/** The view's Hide tags option: show each task's text without its tags. */
+	hideTags?: boolean;
 	/** Words for a task waiting on others ("waiting on …"), or null. */
 	waiting?: (task: QueryRow['task']) => string | null;
 }
@@ -208,7 +210,7 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 			box.setAttr('aria-disabled', 'true');
 			void input.toggleTask(task).finally(() => box.removeAttribute('aria-disabled'));
 		});
-		const link = textCell.createEl('a', { text: task.text || t('common.empty'), href: '#', cls: 'tasklines-open', attr: { title: task.text } });
+		const link = textCell.createEl('a', { text: (input.hideTags ? textWithoutTags(task.text) : task.text) || t('common.empty'), href: '#', cls: 'tasklines-open', attr: { title: task.text } });
 		link.setAttr('aria-label', t('task.openAt', { task: task.text, path: task.path, line: task.line + 1 }));
 		link.dataset.focusKey = 'open';
 		if (task.recurrence) {
