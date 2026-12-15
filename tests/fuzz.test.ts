@@ -121,6 +121,10 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	// Text edits draw from their own stream, so the other checks see the same lines as before.
 	const rt = rng(SEED ^ 0x7e57);
 	const rg = rng(SEED ^ 0x7a65);
+	// The parser's first calls compile its Unicode patterns, which can take over 50 ms while the
+	// other test files run at the same time. Warm it up so the time limit measures parsing only.
+	// These lines draw nothing from the random streams, so the cases stay the same.
+	for (let i = 0; i < 3; i++) parseTaskLine('- [ ] Warm up `code` [[Note#H]] #tag ⏫ 🔁 every week 📅 2026-01-01 [owner:: Bob] (priority:: high) ^id');
 	for (let n = 0; n < CASES; n++) {
 		const raw = genLine(r);
 		const label = `case ${n}: ${JSON.stringify(raw)}`;
