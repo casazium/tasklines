@@ -31,6 +31,7 @@ import { TaskTimeline } from './timeline-view.ts';
 import { currentLanguage, t, tn } from './i18n.ts';
 import { confirmVerb, copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
+import { fieldChoices, type FieldChoice } from './fields.ts';
 import { columnOptionKey, fieldColumn, fieldKeys, fieldOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
 import { idIndex, taskDeps, taskId, unresolvedIds, waitingLabel, waitingOn, type DepTask } from './blocked.ts';
 import { keepGlobalFilter, normalizeTag, textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
@@ -324,7 +325,7 @@ abstract class TaskViewBase extends BasesView {
 		viewFields.set(this.config, this);
 		this.query = normalizeQuery(this.config.get(QUERY_KEY));
 		this.rootEl.toggleClass('tasklines-no-toolbar', this.config.get('showToolbar') === false);
-		this.toolbar.update(this.query, this.propChoices(), this.foundFields);
+		this.toolbar.update(this.query, this.propChoices(), this.fieldChoices);
 		this.snapshot();
 		this.render();
 	}
@@ -421,11 +422,10 @@ abstract class TaskViewBase extends BasesView {
 		}
 		this.lastToday = localDate(new Date());
 		this.allRows = rows;
-		const fields = fieldKeys(rows.map((r) => r.task));
-		if (fields.join('\n') !== this.foundFields.join('\n')) {
-			this.foundFields = fields;
-			this.toolbar.update(this.query, this.propChoices(), fields);
-		}
+		const tasks = rows.map((r) => r.task);
+		this.foundFields = fieldKeys(tasks);
+		this.fieldChoices = fieldChoices(tasks, this.foundFields);
+		this.toolbar.update(this.query, this.propChoices(), this.fieldChoices);
 		// Keep only selections that still point at the same line: a key is a line number, and a
 		// line inserted above would otherwise make it point at a different task.
 		if (this.selected.size) {
@@ -438,6 +438,8 @@ abstract class TaskViewBase extends BasesView {
 
 	/** Inline field keys on the view's tasks, for field columns and sort keys. */
 	foundFields: string[] = [];
+	/** The found fields with their common values, for the toolbar. */
+	private fieldChoices: FieldChoice[] = [];
 
 	/** Notes outside the base holding tasks that tasks in the base wait on. */
 	private depPaths = new Set<string>();

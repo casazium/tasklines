@@ -141,6 +141,9 @@
 .tasklines-toolbar-header .tasklines-add { flex: none; }
 /* A label and its control never wrap apart. */
 .tasklines-control { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* One field filter: its name, how it matches, its values and ×, kept together when the row wraps. */
+.tasklines-field-filter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tasklines-input.tasklines-number, .tasklines-touch .tasklines-input.tasklines-number { width: 6em; }
 
 /* Task board */
 .tasklines-board {

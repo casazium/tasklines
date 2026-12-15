@@ -9,3 +9,6 @@ Tasks with Dataview inline fields, for the field columns in `Field columns.base`
 - [ ] Ask about parking [time spent:: 30m] [Joy:: 3]
 - [ ] Plan with no fields
 - [x] Send invites [estimate:: 3] [cost:: -$15] [completion:: 2026-12-10]
+- [ ] Review the plan [link:: [[Field samples|samples]], [[Plan]]] [joy:: 2]
+- [ ] Read the spec [link:: [spec](https://example.com/spec)] [hype:: ]
+- [ ] Two links in two fields [link:: [[Plan]]] [link:: [[Budget]]]

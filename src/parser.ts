@@ -34,8 +34,10 @@ export interface ParsedTask {
 	tags: string[];
 	/** Wikilink targets in the task text (without alias or heading). */
 	links: string[];
-	/** Dataview inline fields, e.g. [due:: 2026-01-01] or (owner:: Bob). Keys lower-cased. */
+	/** Dataview inline fields, e.g. [due:: 2026-01-01] or (owner:: Bob). Keys lower-cased; a repeated key keeps its last value. */
 	fields: Record<string, string>;
+	/** Every value of each key that appears more than once, in line order (Dataview reads them as a list). Absent when none repeats. */
+	fieldLists?: Record<string, string[]>;
 	/** Which syntax the line's metadata uses; write-back must keep it. */
 	format: TaskFormat;
 }
@@ -75,8 +77,9 @@ const TASK_ID = new RegExp(`🆔${VS}\\s*([\\w-]+)`, 'u');
 const DEPENDS_ON = new RegExp(`⛔${VS}\\s*([\\w-]+(?:\\s*,\\s*[\\w-]+)*)`, 'u');
 const BLOCK_ID = /(?:^|\s)\^([\w-]+)\s*$/u;
 
-// A field value may contain wikilinks, which themselves contain brackets.
-const FIELD_VALUE = '((?:\\[\\[[^\\]]*\\]\\]|[^\\[\\]()])*)';
+// A field value may contain wikilinks and Markdown links, which themselves contain brackets.
+export const FIELD_VALUE_BODY = '(?:\\[\\[[^\\]]*\\]\\]|\\[[^\\[\\]]*\\]\\([^()]*\\)|[^\\[\\]()])*';
+const FIELD_VALUE = `(${FIELD_VALUE_BODY})`;
 const INLINE_FIELD = new RegExp(
 	`\\[([\\p{L}\\p{N}_ -]+?)::\\s*${FIELD_VALUE}\\]|\\(([\\p{L}\\p{N}_ -]+?)::\\s*${FIELD_VALUE}\\)`,
 	'gu',
@@ -256,6 +259,10 @@ export function parseTaskLine(line: string): ParsedTask | null {
 	rest = rest.replace(INLINE_FIELD, (_all, k1?: string, v1?: string, k2?: string, v2?: string) => {
 		const key = (k1 ?? k2 ?? '').trim().toLowerCase();
 		const value = (v1 ?? v2 ?? '').trim();
+		if (Object.prototype.hasOwnProperty.call(task.fields, key)) {
+			const lists = (task.fieldLists ??= {});
+			(lists[key] ??= [task.fields[key] ?? '']).push(value);
+		}
 		task.fields[key] = value;
 		sawDataview = true;
 		const mapped = DATAVIEW_DATE_KEYS[key];
