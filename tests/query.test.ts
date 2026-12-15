@@ -125,3 +125,31 @@ test('activeQueryCount counts each setting that differs from the default', async
 	assert.equal(activeQueryCount(q({ priorities: ['high'], doneWithinDays: 7, tags: ['#a'], text: 'x', sort: [{ key: 'due', desc: false }], group: 'note', statuses: ['done'], due: 'today' })), 8);
 	assert.equal(activeQueryCount(normalizeQuery({ group: 'bases' })), 0);
 });
+
+// The view's Hide tags option: search and sort the text as shown.
+const TAGGED = [
+	row('- [ ] #work Call Sam #urgent', 'A', 0),
+	row('- [ ] Buy milk #shop', 'A', 0),
+	row('- [ ] Plan #home trip', 'A', 0),
+	row('- [ ] Answer email', 'A', 0),
+];
+const texts = (groups: Array<{ rows: QueryRow[] }>) => groups.flatMap((g) => g.rows.map((r) => r.task.text));
+
+test('Hide tags: sorting by text uses the text as shown', () => {
+	const byText = q({ sort: [{ key: 'text', desc: false }], group: 'none' });
+	assert.deepEqual(texts(applyQuery(TAGGED, byText, TODAY, { hideTags: true })), ['Answer email', 'Buy milk #shop', '#work Call Sam #urgent', 'Plan #home trip']);
+	assert.deepEqual(texts(applyQuery(TAGGED, { ...byText, sort: [{ key: 'text', desc: true }] }, TODAY, { hideTags: true })), ['Plan #home trip', '#work Call Sam #urgent', 'Buy milk #shop', 'Answer email']);
+	// Off, or not given: the line as written, as before.
+	assert.deepEqual(texts(applyQuery(TAGGED, byText, TODAY, { hideTags: false }))[0], '#work Call Sam #urgent');
+	assert.deepEqual(texts(applyQuery(TAGGED, byText, TODAY))[0], '#work Call Sam #urgent');
+	assert.deepEqual(sortRows(TAGGED, byText.sort, { hideTags: true }).map((r) => r.task.text)[0], 'Answer email');
+});
+
+test('Hide tags: search finds the words as shown and the line as written', () => {
+	const find = (text: string, hideTags?: boolean) => texts(applyQuery(TAGGED, q({ text, group: 'none' }), TODAY, { hideTags }));
+	assert.deepEqual(find('plan home', true), ['Plan #home trip']);
+	assert.deepEqual(find('plan home', false), []);
+	assert.deepEqual(find('#shop', true), ['Buy milk #shop']);
+	assert.deepEqual(find('call sam', true), ['#work Call Sam #urgent']);
+	assert.deepEqual(find('nothing', true), []);
+});

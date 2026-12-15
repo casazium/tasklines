@@ -4,7 +4,7 @@
 // Every failure found here becomes a fixture in tests/fixtures/task-lines.json.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { maskInline, parseTaskLine, statusKind, type Priority } from '../src/parser.ts';
+import { maskInline, parseTaskLine, statusKind, textWithoutTags, type Priority } from '../src/parser.ts';
 import { editInContent, insertTaskInContent, splitLines, toggleInContent, type ToggleOptions } from '../src/writeback.ts';
 import { textSpan, type TaskEdit } from '../src/edit.ts';
 import { addDays } from '../src/query.ts';
@@ -115,7 +115,7 @@ const PRIORITY_VALUES: Priority[] = ['highest', 'high', 'medium', 'none', 'low',
 
 test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	const r = rng(SEED);
-	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0, textTailEdited: 0, datesMoved: 0, datesRefused: 0, tagsEdited: 0, tagsRefused: 0, repeatEdited: 0, repeatRefused: 0 };
+	const stats = { parsed: 0, toggled: 0, refused: 0, toggleRefused: 0, edited: 0, editRefused: 0, inserted: 0, roundTrips: 0, textEdited: 0, textRefused: 0, textUnsplit: 0, textTailEdited: 0, datesMoved: 0, datesRefused: 0, tagsEdited: 0, tagsRefused: 0, repeatEdited: 0, repeatRefused: 0, tagsHidden: 0 };
 	// Two-date moves (a whole timeline bar) draw from their own stream too.
 	const rd = rng(SEED ^ 0xba5e);
 	// Text edits draw from their own stream, so the other checks see the same lines as before.
@@ -136,6 +136,18 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 		if (!task) continue;
 		stats.parsed++;
 		assert.equal(task.raw, raw, `${label}: raw kept`);
+
+		// 1b. Hide tags (display only): never empties the text, never adds to it, and showing it twice changes nothing more.
+		const shown = textWithoutTags(task.text);
+		if (task.text.trim()) assert.ok(shown.trim(), `${label}: hiding tags left no text`);
+		assert.ok(shown.length <= task.text.length, `${label}: hiding tags added text`);
+		assert.equal(textWithoutTags(shown), shown, `${label}: hiding tags twice changed more`);
+		if (shown !== task.text) {
+			stats.tagsHidden++;
+			// Whatever the text as shown still reads as a tag was already one, in a place where tags stay.
+			const left = parseTaskLine(`- [ ] ${shown}`)?.tags ?? [];
+			assert.ok(left.every((x) => task.tags.includes(x)), `${label}: hiding tags made a new tag: ${JSON.stringify(left)}`);
+		}
 
 		const opts: ToggleOptions = { ...BASE, plainGetsEmojiDate: chance(r, 0.5), completionDate: chance(r, 0.85) ? 'auto' : 'off', newFieldFormat: chance(r, 0.5) ? 'tasks-emoji' : 'dataview' };
 		const { doc, line } = genDoc(r, raw);
@@ -337,6 +349,7 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	}
 	// Enough of the generated lines must exercise each path for the run to mean anything.
 	assert.ok(stats.parsed > CASES * 0.8, `parsed ${stats.parsed}`);
+	assert.ok(stats.tagsHidden > CASES * 0.05, `tags hidden on only ${stats.tagsHidden} lines`);
 	assert.ok(stats.toggled > CASES * 0.5 && stats.edited > CASES * 0.5 && stats.inserted > CASES * 0.5 && stats.roundTrips > CASES * 0.05, JSON.stringify(stats));
 	// Refusing is safe but should stay rare: these are only the oddest generated lines.
 	assert.ok(stats.toggleRefused < stats.parsed * 0.02 && stats.editRefused < stats.parsed * 0.05, JSON.stringify(stats));

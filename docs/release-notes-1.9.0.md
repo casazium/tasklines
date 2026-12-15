@@ -4,6 +4,7 @@
 
 - Tags at the start or end of a task are hidden: `#work Call Sam #urgent` shows as "Call Sam".
 - A tag in the middle keeps its word without the `#`, so the sentence still reads: `Plan #home trip` shows as "Plan home trip".
+- Searching and sorting by text go by the words you see. A search for a tag, like `#shop`, still finds its tasks.
 - Only the view changes. Your notes keep their tags, the tooltip shows the full line, and **Edit text…** edits it as written.
 
 The board, calendar and timeline have no Tags column, so there the hidden tags aren't shown at all. Thanks to noellecdv0 for the idea.
