@@ -945,5 +945,36 @@
         "joy": "2"
       }
     }
+  },
+  {
+    "name": "Markdown link field after a comment holding a link",
+    "line": "- [ ] Plan %%[x](y)%% [links:: [doc](https://e.com)]",
+    "expect": {
+      "text": "Plan %%[x](y)%%",
+      "fields": {
+        "links": "[doc](https://e.com)"
+      }
+    }
+  },
+  {
+    "name": "Markdown link field after a free-text repeat rule",
+    "line": "- [ ] Water 🔁 every week [links:: [doc](https://e.com/a)]",
+    "expect": {
+      "text": "Water",
+      "recurrence": "every week",
+      "fields": {
+        "links": "[doc](https://e.com/a)"
+      }
+    }
+  },
+  {
+    "name": "field with a Markdown link inside inline code stays text",
+    "line": "- [ ] Code `[k:: [x](y)]` [links:: [doc](https://e.com)]",
+    "expect": {
+      "text": "Code `[k:: [x](y)]`",
+      "fields": {
+        "links": "[doc](https://e.com)"
+      }
+    }
   }
 ]

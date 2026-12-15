@@ -35,6 +35,16 @@ test('value items: a list of links splits into targets; nothing else splits', ()
 	assert.deepEqual(valueItems('  '), []);
 });
 
+test('value items stay fast on a long list of links that ends in text', () => {
+	for (const sep of [' ', '  ', ', ', ' , ']) {
+		const value = `${'[[a]]'.concat(sep).repeat(60)}see notes`;
+		const start = performance.now();
+		assert.deepEqual(valueItems(value), [value.trim()]);
+		assert.ok(performance.now() - start < 50, `separator ${JSON.stringify(sep)} took ${performance.now() - start} ms`);
+	}
+	assert.equal(valueItems(`${'[[a]] '.repeat(60)}`).length, 60);
+});
+
 test('field items: repeated keys and link lists, without repeats; empty values count as none', () => {
 	assert.deepEqual(fieldItems(task('- [ ] a [link:: [[A]]] [link:: [[B]], [[A|again]]]'), 'link'), ['A', 'B']);
 	assert.deepEqual(fieldItems(task('- [ ] a [hype:: ]'), 'hype'), []);

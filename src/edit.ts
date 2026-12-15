@@ -386,7 +386,9 @@ function setRecurrence(line: string, task: ParsedTask, value: string | null, opt
 /** Everything but the repeat rule (and the Dataview field that can hold it). */
 function metadataBesidesRecurrence(task: ParsedTask): string {
 	const { repeat: _repeat, ...fields } = task.fields;
-	return metadataOf({ ...task, recurrence: undefined, fields, format: 'plain' });
+	// A repeated `repeat::` key lists every copy too; only the first copy is edited.
+	const { repeat: _repeats, ...lists } = task.fieldLists ?? {};
+	return metadataOf({ ...task, recurrence: undefined, fields, fieldLists: Object.keys(lists).length ? lists : undefined, format: 'plain' });
 }
 
 /**

@@ -149,3 +149,17 @@ test('a status that is one emoji is replaced whole', () => {
 	assert.equal(edit('- [🔥] Hot', { kind: 'status', value: '/' }), '- [/] Hot');
 	assert.equal(edit('- [/] Hot', { kind: 'status', value: '🔥' }), '- [🔥] Hot');
 });
+
+test('a due, priority or repeat value holding a link is refused, not overwritten; a repeated repeat:: rule edits its first copy', () => {
+	const opts = { today: '2026-12-15', completionDate: 'auto', plainGetsEmojiDate: false, newFieldFormat: 'dataview' } as const;
+	const run = (line: string, edit: Parameters<typeof applyEdit>[2]) => {
+		const task = parseTaskLine(line);
+		assert.ok(task);
+		return applyEdit(line, task, edit, opts);
+	};
+	// A link may be a daily note or a page the value stands for: the line is left as it is.
+	assert.throws(() => run('- [ ] a [due:: [x](https://e.com)] b', { kind: 'date', field: 'due', value: '2026-12-25' }));
+	assert.throws(() => run('- [ ] a [priority:: [[High]]]', { kind: 'priority', value: 'low' }));
+	assert.throws(() => run('- [ ] a (repeat:: [x](y)) [cost:: 5]', { kind: 'recurrence', value: 'every day' }));
+	assert.equal(run('- [ ] a [repeat:: every day] [repeat:: every week]', { kind: 'recurrence', value: 'every month' }), '- [ ] a [repeat:: every month] [repeat:: every week]');
+});

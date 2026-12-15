@@ -73,6 +73,8 @@ export class TaskToolbar {
 	private fields: FieldChoice[] = [];
 	private textTimer: number | undefined;
 	private fieldTextTimer: number | undefined;
+	/** A field filter's "contains" text typed but not saved yet, by the filter's place in the list. */
+	private pendingFieldText: { index: number; save: () => void } | null = null;
 	/** On phones the controls fold behind one button so the tasks keep the screen. */
 	private collapsible: boolean;
 	private expanded: boolean;
@@ -115,7 +117,20 @@ export class TaskToolbar {
 		this.build();
 	}
 
+	/** Save "contains" text still waiting on its timer, before anything else changes the list. */
+	private flushFieldText(): void {
+		window.clearTimeout(this.fieldTextTimer);
+		const pending = this.pendingFieldText;
+		this.pendingFieldText = null;
+		pending?.save();
+	}
+
 	private set(patch: Partial<TaskQuery>, rebuild = true): void {
+		// A new field list replaces any text still waiting (filter actions save it first: see fieldFilters).
+		if (patch.fields) {
+			window.clearTimeout(this.fieldTextTimer);
+			this.pendingFieldText = null;
+		}
 		this.query = { ...this.query, ...patch };
 		if (rebuild) this.build();
 		this.onChange(this.query);
@@ -251,6 +266,8 @@ export class TaskToolbar {
 		const row = this.el.createDiv({ cls: 'tasklines-toolbar-row tasklines-field-filters' });
 		// Text and number boxes save without redrawing, so each change starts from the query as it is now.
 		const replace = (i: number, change: (f: FieldFilter) => FieldFilter | null, rebuild = true) => {
+			// Text typed in a contains box and not saved yet lands first, while the list still has its place.
+			if (this.pendingFieldText) this.flushFieldText();
 			const now = this.query.fields;
 			const old = now[i];
 			if (!old) return;
@@ -283,8 +300,17 @@ export class TaskToolbar {
 				const input = box.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: t('toolbar.fieldContainsPlaceholder'), 'aria-label': t('toolbar.fieldContainsLabel', { field: f.key }) } });
 				input.value = f.text;
 				input.addEventListener('input', () => {
+					// Text waiting in another box is saved now rather than dropped.
+					if (this.pendingFieldText && this.pendingFieldText.index !== i) this.flushFieldText();
 					window.clearTimeout(this.fieldTextTimer);
-					this.fieldTextTimer = window.setTimeout(() => replace(i, (cur) => (cur.op === 'contains' ? { ...cur, text: input.value } : cur), false), 300);
+					const value = input.value;
+					const save = () => {
+						const now = this.query.fields;
+						const cur = now[i];
+						if (cur?.op === 'contains') this.set({ fields: now.map((x, j) => (j === i ? { ...cur, text: value } : x)) }, false);
+					};
+					this.pendingFieldText = { index: i, save };
+					this.fieldTextTimer = window.setTimeout(() => this.flushFieldText(), 300);
 				});
 			} else if (f.op === 'range') {
 				for (const end of ['min', 'max'] as const) {
@@ -308,7 +334,9 @@ export class TaskToolbar {
 			add.createEl('option', { value: '', text: t('toolbar.fieldFilter') });
 			for (const f of this.fields) add.createEl('option', { value: f.key, text: f.key });
 			add.addEventListener('change', () => {
-				if (add.value) this.set({ fields: [...this.query.fields, emptyFilter(add.value, 'any')] });
+				if (!add.value) return;
+				if (this.pendingFieldText) this.flushFieldText();
+				this.set({ fields: [...this.query.fields, emptyFilter(add.value, 'any')] });
 			});
 		}
 	}

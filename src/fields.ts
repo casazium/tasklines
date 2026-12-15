@@ -52,7 +52,6 @@ export function fieldNumber(value: string): number | null {
 const WIKILINK = '\\[\\[[^\\]]*\\]\\]';
 const MD_LINK = '\\[[^\\[\\]]*\\]\\([^()]*\\)';
 const ONE_LINK = new RegExp(`${WIKILINK}|${MD_LINK}`, 'gu');
-const ONLY_LINKS = new RegExp(`^\\s*(?:${WIKILINK}|${MD_LINK})(?:\\s*,?\\s*(?:${WIKILINK}|${MD_LINK}))*\\s*,?\\s*$`, 'u');
 
 /**
  * Where a link points: a wikilink's note (`[[A#Heading|alias]]` → `A`), or a Markdown link's
@@ -72,8 +71,11 @@ export function linkTarget(link: string): string {
 export function valueItems(value: string): string[] {
 	const v = value.trim();
 	if (!v) return [];
-	if (!ONLY_LINKS.test(v)) return [v];
-	return (v.match(ONE_LINK) ?? []).map(linkTarget).filter(Boolean);
+	// Only links when nothing but spaces and commas is left between them. (A single pattern for
+	// "links separated by optional commas" backtracks exponentially on a long list ending in text.)
+	const links = v.match(ONE_LINK) ?? [];
+	if (!links.length || !/^[\s,]*$/u.test(v.replace(ONE_LINK, ''))) return [v];
+	return links.map(linkTarget).filter(Boolean);
 }
 
 /** All items of a task's values for a field, without repeats, in line order. Empty when it has none. */
