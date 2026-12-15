@@ -280,7 +280,47 @@ export function parseTaskLine(line: string): ParsedTask | null {
 	return task;
 }
 
-export type StatusKind = 'todo' | 'done' | 'cancelled' | 'in-progress' | 'other';
+// A tag in a task's text, with the spaces before it. It ends at the first character a tag can't
+// hold, so in `Buy #shop, milk` the tag is `#shop`. Not when another # follows straight on
+// (`#x#y`): changing it would leave the rest stuck to the word before, so it stays as written.
+const TAG_WITH_SPACE = /(^|[ \t]+)#(?![\d/]+(?:[ \t]|$))[\p{L}\p{N}_/-]+(?![\p{L}\p{N}_/#-])/gu;
+
+/**
+ * A task's text as shown with the view's Hide tags option. Tags at the start and end are taken
+ * out with their spaces (`#work Call Sam #urgent` is "Call Sam"); a tag in the middle keeps its
+ * word without the # (`Plan #home trip` is "Plan home trip"), so the sentence still reads. Tags in
+ * inline code, a link or a %% comment %% stay. Display only: the note keeps its tags. A task that
+ * is only tags keeps its text, so it never shows empty.
+ */
+export function textWithoutTags(text: string): string {
+	if (!text.includes('#')) return text;
+	const kept: Array<[number, number]> = codeRanges(text);
+	for (const m of text.matchAll(OPAQUE_SPAN)) kept.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+	const inKept = (at: number) => kept.some(([from, to]) => at >= from && at < to);
+	const tags: Array<{ from: number; hash: number; to: number }> = [];
+	for (const m of text.matchAll(TAG_WITH_SPACE)) {
+		const from = m.index ?? 0;
+		const hash = from + m[0].indexOf('#');
+		if (!inKept(hash)) tags.push({ from, hash, to: from + m[0].length });
+	}
+	if (!tags.length) return text;
+	const blank = (from: number, to: number) => text.slice(from, to).trim() === '';
+	// The tags at the start: only spaces before each one.
+	let lead = 0;
+	while (lead < tags.length && blank(tags[lead - 1]?.to ?? 0, tags[lead]?.hash ?? 0)) lead++;
+	// The tags at the end: only spaces after each one.
+	let trail = tags.length;
+	while (trail > lead && blank(tags[trail - 1]?.to ?? 0, tags[trail]?.hash ?? text.length)) trail--;
+	let out = text;
+	// From the right, so earlier positions stay put.
+	for (const [i, tag] of [...tags.entries()].reverse()) {
+		out = i < lead || i >= trail ? out.slice(0, tag.from) + out.slice(tag.to) : out.slice(0, tag.hash) + out.slice(tag.hash + 1);
+	}
+	out = out.replace(/[ \t]{2,}/g, ' ').trim();
+	return out || text;
+}
+
+export type StatusKind ='todo' | 'done' | 'cancelled' | 'in-progress' | 'other';
 
 export interface StatusDef {
 	/** The single character between the brackets. */

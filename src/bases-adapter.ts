@@ -56,6 +56,13 @@ const CALENDAR_LAYOUT_KEY = 'calendarLayout';
 const COLOR_BY_KEY = 'colorBy';
 const COLOR_PROPERTY_KEY = 'colorProperty';
 
+/** Every view's option to show task text without its tags (they can have their own column). */
+const HIDE_TAGS_KEY = 'hideTags';
+
+function hideTagsOption(): BasesAllOptions {
+	return { type: 'toggle', key: HIDE_TAGS_KEY, displayName: t('option.hideTags'), default: false };
+}
+
 /** The Color options, the same in every view. */
 function colorOptions(): BasesAllOptions[] {
 	return [
@@ -123,6 +130,7 @@ function timelineOptions(): BasesAllOptions[] {
 	return [
 		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
 		{ type: 'dropdown', key: TIMELINE_ZOOM_KEY, displayName: t('option.zoom'), default: 'week', options: Object.fromEntries(TIMELINE_ZOOMS.map((z) => [z, TIMELINE_ZOOM_LABELS[z]])) },
+		hideTagsOption(),
 		...colorOptions(),
 	];
 }
@@ -133,6 +141,7 @@ function calendarOptions(): BasesAllOptions[] {
 		{ type: 'dropdown', key: CALENDAR_FIELD_KEY, displayName: t('option.date'), default: 'due', options: Object.fromEntries(CALENDAR_DATES.map((f) => [f, CALENDAR_DATE_LABELS[f]])) },
 		// Automatic by default, so one .base file gives phones the agenda and other devices the month.
 		{ type: 'dropdown', key: CALENDAR_LAYOUT_KEY, displayName: t('option.layout'), default: 'auto', options: Object.fromEntries(CALENDAR_LAYOUT_CHOICES.map((l) => [l, CALENDAR_LAYOUT_LABELS[l]])) },
+		hideTagsOption(),
 		...colorOptions(),
 	];
 }
@@ -147,6 +156,7 @@ function boardOptions(): BasesAllOptions[] {
 			default: 'status',
 			options: Object.fromEntries(BOARD_FIELDS.map((f) => [f, BOARD_FIELD_LABELS[f]])),
 		},
+		hideTagsOption(),
 		...colorOptions(),
 	];
 }
@@ -158,6 +168,7 @@ function viewOptions(): BasesAllOptions[] {
 	return [
 		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
 		{ type: 'toggle', key: WRAP_ROWS_KEY, displayName: t('option.wrapRows'), default: false },
+		hideTagsOption(),
 		{
 			type: 'group',
 			displayName: t('option.taskColumns'),
@@ -777,6 +788,7 @@ class TasklinesView extends TaskViewBase {
 		renderRows(this.statsEl, this.list, {
 			selection: this.selectionHooks(),
 			tint: this.tint(today),
+			hideTags: this.config.get(HIDE_TAGS_KEY) === true,
 			waiting: this.waitingFor,
 			groups,
 			context: columnContext(tasksByPath, today),
@@ -842,6 +854,7 @@ class TaskBoardView extends TaskViewBase {
 		this.board.render({
 			selection: this.selectionHooks(),
 			tint: this.tint(today),
+			hideTags: this.config.get(HIDE_TAGS_KEY) === true,
 			waiting: this.waitingFor,
 			columns,
 			total: rows.length,
@@ -938,6 +951,7 @@ class TaskTimelineView extends TaskViewBase {
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
 			editText: (task) => this.editText(task),
 			tint: this.tint(today),
+			hideTags: this.config.get(HIDE_TAGS_KEY) === true,
 			waiting: this.waitingFor,
 			touch: Platform.isMobile,
 			changeDate: (task, edit, said) => editWithUndo(this.writer, task, edit, said),
@@ -989,6 +1003,7 @@ class TaskCalendarView extends TaskViewBase {
 		this.calendar.render({
 			selection: this.selectionHooks(),
 			tint: this.tint(today),
+			hideTags: this.config.get(HIDE_TAGS_KEY) === true,
 			waiting: this.waitingFor,
 			rows: this.shownRows,
 			total: rows.length,

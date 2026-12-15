@@ -76,6 +76,7 @@ views:
   - **Priority:** highest red, high orange, medium yellow, low blue, lowest cyan.
   - **Note property:** pick the property in **Color property**. Each value always gets the same colour (never red, which stays for overdue), so every task in a note shares its note's colour.
   - Finished tasks aren't tinted by due date or priority. Colour is an extra cue, not the only one: screen readers hear it in words (for example "overdue" or "area: home"), and the same facts can be shown as columns.
+- **Hide tags in task text** (in the view's config menu, in the list, the board, the calendar and the timeline) shows each task's words without its `#tags`, for example with the Tags column on so the tags sit in their own column. Tags at the start and end of the text are hidden; a tag in the middle keeps its word without the `#`, so `Plan #home trip` shows as "Plan home trip". The board, calendar and timeline have no Tags column, so there the hidden tags aren't shown anywhere. Only the view changes: the note keeps its tags, the tooltip still shows the full text, and **Edit text…** edits it as written. Tags inside `inline code`, links and `%% comments %%` stay, and a task that is only tags still shows them.
 - **Open a task:** click its text to open the note at that line; Cmd/Ctrl-click opens a new tab.
 - **Large vaults:** only the rows on screen are drawn, and each note is read once and cached until it changes.
 

@@ -5,6 +5,7 @@
 import type { MenuChoice } from './board-view.ts';
 import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
+import { textWithoutTags } from './parser.ts';
 import { addDays, daysBetween, type RowGroup } from './query.ts';
 import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEdit, editableField, groupSpan, moveBarEdit, nameColumnWidth, pickEdit, placeBar, shortDate, singleDate, spanLabel, squeezedTick, tickSpans, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
@@ -28,6 +29,8 @@ export interface TimelineInput {
 	openTask: (path: string, line: number, newTab: boolean) => void;
 	editText: (task: IndexedTask) => void;
 	tint?: (row: ViewRow) => Tint | null;
+	/** The view's Hide tags option: show each task's text without its tags. */
+	hideTags?: boolean;
 	/** Phones and tablets: a narrower name column. */
 	touch: boolean;
 	/** Words for a task waiting on others, or null. */
@@ -252,7 +255,7 @@ export class TaskTimeline {
 
 	/** The task's text as a link to its line, and its ⋯ menu. */
 	private drawName(name: HTMLElement, r: ViewRow, b: Bar | null, input: TimelineInput): void {
-		const link = name.createEl('a', { text: r.task.text || t('common.empty'), href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
+		const link = name.createEl('a', { text: (input.hideTags ? textWithoutTags(r.task.text) : r.task.text) || t('common.empty'), href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
 		link.dataset.focusKey = 'open';
 		link.addEventListener('click', (ev) => {
 			ev.preventDefault();
