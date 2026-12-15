@@ -1250,3 +1250,34 @@ Batch: Hide tags in task text (#138, with its search and sort in #141) and the f
 - [x] Windows: not needed (nothing in the batch reads or writes files differently).
 - [x] Release notes: `docs/release-notes-1.9.0.md`, to paste into the GitHub release.
 - [ ] Chinese: `option.hideTags` (在任务文本中隐藏标签) is unreviewed, like the strings still waiting on jeanys (discussion #61).
+
+## Field columns (#143–#147, discussion #61)
+
+Dataview inline fields on tasks as columns: shown, sorted (#143), grouped and filtered (#144), edited (#145); `id`, `dependsOn` and `blockedBy` included (#146); labelled with the notes' spelling (#147). Design: `docs/field-columns-design.md`.
+
+- Tests: `tests/field-columns.test.ts`, `tests/field-group-filter.test.ts`, `tests/field-edit.test.ts` (every fixture line through a field edit in a CRLF note), new fixtures, and a field-edit stream in `tests/fuzz.test.ts`.
+- Independent reviews of each PR (data safety first). Found and fixed before merging: a crash on a field named `constructor`, an inconsistent sort of mixed values, exponential backtracking in the link check, the toolbar losing typed filter text, a repeated `repeat::` no longer refused, and inline code in a field value shown as a placeholder and lost on write.
+- Speed: field keys and filter choices for 20,000 tasks with six fields take about 30 ms.
+- [x] **Desktop** (2026-12-15, macOS, Obsidian 1.15.1), `Field columns.base` with a temporary line using #61's id format (`[id:: 'YYWW𐖶001'] [dependsOn:: 'YYWW𐖶000'] [blockedBy:: x2]`):
+  - Headers, the **Field columns** toggles and the sort choices read `blockedBy`, `dependsOn`, `id` (and `joy`, the spelling three of four tasks use).
+  - Editing the `dependsOn` cell wrote `[dependsOn:: 'YYWW𐖶000', x4]`, keeping key, quotes and the rare character. Earlier, on the PR branch: editing context wrote `[context:: 4]`; adding `cost` to a Tasks-emoji line was refused with its notice and the note unchanged.
+  - **Arabic** (right to left): columns run from the right, the field filter row stays inside the toolbar, and editing `estimate` wrote `[estimate:: 5]`.
+- [x] **Android** (2026-12-15, emulator, Medium Phone, API 37): a real tap on Order snacks' cost cell opened its text box ("cost for Order snacks"); typing 40 and Enter wrote `[cost:: 40]`. In the folded toolbar, a cost **is between** filter from 100 fits the 411 px width and leaves Write the brief and Book the venue.
+- [x] **iPhone** (2026-12-15, Obsidian for iOS through iPhone Mirroring, the iCloud `Tasklines Test` vault with the build from `main` at 0ba9a1b, after **Reload app without saving**): the table scrolled sideways to the context column; a tap on Book the venue's 📞 opened its text box with the cursor after the value; typing " call" and Return wrote `(context:: 📞 call)`, keeping the parentheses. **Undo last change** from the command palette showed "Undid the context change on “Book the venue”." and put the line back. The phone was switched back to its usual vault, and the iCloud vault diffed against a copy taken before (unchanged). Typing came from the Mac's keyboard; the iOS on-screen keyboard can't be checked through Mirroring.
+
+## Release 1.10.0
+
+### 1.10.0 pass
+
+Batch: field columns (#143–#147). Steps run on 2026-12-15 on `main` at 0ba9a1b:
+
+- [x] Automated: build, lint (no warnings) and 4,560 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes, with the field stream (17,096 edited, 48,468 added, 124,038 refused).
+- [x] Pre-release review against the rest of the view: search covers task text only, as for note properties (field values have **contains**); Reset, the folded toolbar's count, screen-reader labels and Undo include fields; bulk field changes in select mode aren't in this version. It found lower-cased labels (`dependson`), fixed in #147.
+- [x] Desktop (macOS, Obsidian 1.15.1): field columns (section above). `Project tasks.base` (14 rows: "14 open · 9 overdue") and `Task board.base` (To do, In progress, Done, Cancelled; 14 cards) render with no console errors.
+  - **Turned off and on:** with Tasklines off, reopening `Project tasks.base` showed "Unknown view type: tasklines". With `Manual tests/Other languages.md` open in a background tab, turning Tasklines on redrew the base (14 rows) and the embedded base (7 rows).
+  - Arabic: section above. Obsidian switched back to English; notes put back with `git checkout -- test-vault/`.
+- [x] Android emulator (Medium Phone, API 37, 411 px wide), the build from `main` at 0ba9a1b: field columns (section above). **Quick pass:** ticking Fix gate with a real tap wrote `[x]` and `✅ 2026-12-15`, and **Undo last change** restored the line; **New task** added `- [ ] Android 1.10.0` after Beta's last task; the board then showed 15 cards. Afterwards the notes were pulled back and diffed (only the cost edit, that line, and the filter saved in `Field columns.base` differed), the repo copies pushed back, the emulator vault matched `test-vault/`, and the emulator was switched back to its usual vault.
+- [x] iPhone: the field cell's text box, Return to save, and Undo (section above).
+- [x] Windows: not needed (no change to how files are read or written, line endings or paths).
+- [x] Release notes: `docs/release-notes-1.10.0.md`, to paste into the GitHub release.
+- [ ] Chinese: the field strings (`option.fieldColumns`, `toolbar.field*`, `fieldEdit.*`, `undo.label.field`) are unreviewed, like the strings still waiting on jeanys (discussion #61).

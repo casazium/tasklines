@@ -70,6 +70,11 @@ views:
 - **On phones** the toolbar folds into one **Filter, sort, group** button, which shows how many settings are active, next to **New task**, so the tasks keep the screen. Tap it to open the controls.
 - **Each view is a saved preset:** the toolbar's settings are stored in the `.base` file, so each view keeps its own. **Reset** clears them.
 - **Columns:** note properties come from the base's **Properties** menu. Task columns (Status, Priority, Recurrence, Tags, Section, Line, Note, and the dates Due, Scheduled, Start, Created and Done, the date a task was completed) and computed columns (Overdue, Days until due, Age, Subtasks, Note progress) are switched on in the view's config menu, which also has **Show task toolbar** (turn it off for embedded bases) and **Wrap long tasks** (rows grow to show a long task's whole text instead of cutting it off).
+- **Field columns:** any Dataview inline field on your tasks, such as `[estimate:: 2]`, `(context:: 💻)` or `[link:: [[Plan]]]`, can be a column. Turn fields on under **Field columns** in the view's config menu, which lists the fields found on the view's tasks (dates, priority and repeat rules have their own columns). Then:
+  - **Sort** by a field: numbers sort as numbers, including money such as `$1,200`, and before text. Tasks without the field go last.
+  - **Group** by a field at either level. A field holding several links, such as `[link:: [[Plan]], [[Budget]]]`, puts the task under each link, the way tags do.
+  - **Filter by field** with **is any of** (pick values found on your tasks), **has a value**, **has no value**, **contains** (ignores case and emoji variants), or **is between** for numbers. Several field filters all apply.
+  - Fields aren't part of the task text search: use **contains** instead.
 - **Counts:** group headers and the line above the table show open, overdue and done counts.
 - **Color** (in the view's config menu, in the list, the board, the calendar and the timeline) tints tasks with a bar on their leading edge and a faint wash, in your theme's colours:
   - **Due date:** overdue tasks red, tasks due today orange.
@@ -209,6 +214,10 @@ Every change follows the same safety rule. Tasklines re-reads the note and check
 
 - **Tick a checkbox** to complete or reopen a task. A completion date is added in the line's own style: `✅ 2026-11-20` or `[completion:: 2026-11-20]`. Unticking removes it. Cancelling a task adds a cancelled date the same way (`❌ 2026-11-20` or `[cancelled:: 2026-11-20]`), and reopening it removes that date.
 - **Click a Status, Due, Scheduled, Start or Priority cell** to edit it. Existing fields are changed where they are. New ones go at the end of the line, before any `^block-id`. Text in `inline code` is never touched.
+- **Click a field column's cell** to type a new value. Enter or clicking away saves, Escape cancels. The field changes where it is, keeping its brackets and spacing; clearing the cell leaves an empty `[key:: ]`, as in a template. A task without the field gets `[key:: value]` at the end, before any `^block-id`. Some changes are refused, with the reason, and are left to the note:
+  - adding a field to a line with Tasks emoji, because Tasks only reads its emoji at the end of a line and a field after them would hide its dates;
+  - a field written twice on the line, or a value holding `inline code`;
+  - a value with brackets or parentheses outside a link, `::`, or a line break.
 - **Click a Tags or Recurrence cell** to type into it (turn these columns on in the view's config menu). Press Enter or click away to save, or Escape to cancel.
   - **Tags:** the tags are listed with spaces between them (commas work too). Tags you delete are taken off the line wherever they are, and new ones go at the end, before any `^block-id`. Tags are compared without regard to case, as Obsidian compares them. A tag inside a field value, a link or `inline code` isn't a tag and is never touched. Tasklines won't take off the Tasks plugin's global filter (such as `#task`), because Tasks would stop treating the line as a task, and it won't remove a task's last words.
   - **Repeat:** a rule starts with "every", as in `every week` or `every month on the 1st`. It's written as `🔁 every week` or `[repeat:: every week]`, in the line's own style, and an empty cell removes the rule. A rule that wouldn't read back as typed (one holding a tag, field or emoji) is refused, with the reason.
@@ -294,6 +303,8 @@ Tasklines works entirely inside your vault. It makes no network requests, collec
 - Task text can be edited when it's one piece, or when only tags come after the fields, as in `Buy milk 📅 2026-12-01 #shop`. There the words before the fields change and the tags after them stay. To change those tags, edit the note. On a line such as `Buy 📅 2026-12-01 milk`, where words sit on both sides of a field, the edit is refused and the note is the place to change it.
 - Bases' own "N results" counter, above the view, counts the notes the base returns, not tasks, so two notes holding five tasks read "2 results". The Bases API gives views one entry per note and no way to change that counter. Task counts are in the line above the table.
 - Unless **Wrap long tasks** is on in the view's config menu, rows have a fixed height: long text is cut off with an ellipsis, and the full text is in the tooltip.
+- Field values are text or numbers. Durations such as `2h` and `30m`, and dates in custom fields, sort as text, after the numbers.
+- A custom done field such as `[done:: …]` isn't read as the done date. Tasklines reads Dataview's `[completion:: …]`.
 - Sorting and grouping by a note property use the value's displayed text, with numbers in natural order (`9` before `10`).
 - In files with old Mac line endings (CR only), a change may be refused if Obsidian numbers lines differently. Tasklines never writes to the wrong line.
 - With Obsidian set to a language that doesn't use 0-9, such as Arabic, the Tasks plugin can write dates in that language's digits, which neither plugin reads back as dates. Tasklines won't accept those lines: it completes plain tasks itself with 0-9 dates and refuses recurring ones.
