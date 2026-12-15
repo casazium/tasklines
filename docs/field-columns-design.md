@@ -27,13 +27,13 @@ Rules this has to keep (AGENTS.md): no new task syntax, the Bases API only in `b
 
 A field can be a column when some task in the view has it and Tasklines doesn't already show it in a built-in column. So no `due`, `scheduled`, `start`, `created`, `completion`, `cancelled`, `priority`, `repeat` or `id`; and not `dependsOn` (or `blockedBy`) either, which the blocked-task feature reads.
 
-Field names are shown as written on the first task found (`Estimate`, not `estimate`). Matching stays case-insensitive.
+Field names are shown as the parser stores them: lower case, so `[Estimate:: 2]` is the `estimate` column. Matching is case-insensitive. (Dataview also treats `Time Spent` and `time-spent` as one field; Tasklines keeps them apart for now.)
 
 ### 2. Turning them on: two options
 
 The registration's `options` callback receives the view's `BasesViewConfig` (`options?: (config) => BasesAllOptions[]`). That opens two routes:
 
-**A. A group of toggles for the fields found** (what they asked for). If Bases calls `options(config)` each time the config menu opens, `bases-adapter.ts` can look up the live view for that config and list one toggle per field its tasks have, keyed `taskField_<key>`. A field that is turned on but no longer found still gets its toggle, so it can be turned off.
+**A. A group of toggles for the fields found** (what they asked for). If Bases calls `options(config)` each time the config menu opens, `bases-adapter.ts` can look up the live view for that config and list one toggle per field its tasks have, keyed `taskField_<key>`.
 
 **B. A list option, "Field columns"** (`type: 'multitext'`, saved as a list of names). It works whether or not Bases re-reads the options, but you type the names.
 
@@ -99,6 +99,24 @@ A new edit, `{ kind: 'field'; key: string; value: string | null }`, in `edit.ts`
 ### 8. `done::`
 
 Their lines use `[done:: date]`; Tasklines reads only Dataview's `[completion:: date]`, so their dates don't reach the Done column, the calendar's Done mode or "recently done". *Waiting on their answer.* If they need it, read `done::` as a completion date (one line in `DATAVIEW_DATE_KEYS`), but **never write** `done::`: ticking keeps writing `completion::` on Dataview lines. A line with both keeps `completion::`. That's reading an alias, not new syntax.
+
+## Changes after the independent review (2026-12-15)
+
+An independent review of this design and one of PR 1's code found the following. The decisions below replace anything above that disagrees.
+
+- **Sorting (fixed in PR 1):** values are ranked first, numbers before text, then compared within the rank. Comparing mixed pairs as text made the order depend on the input order (`1,200`, `300`, `1,250 approx`). Lookups use the task's own fields only, so a field named `constructor` can't read Object's.
+- **Saved field keys stay in the menus (fixed in PR 1 for sort):** a sort, group or filter on a field no task has now keeps its label.
+- **Finding a field to edit:** the edit finds fields exactly as the parser does: the same pattern, the key trimmed and lower-cased, and both bracket styles. Otherwise `[estimate :: 2]` would be missed and a second copy appended. The value is replaced using the parser's `FIELD_VALUE` pattern, never `[^\])]*`, which would cut a link value at its first `]`. The read-back also requires exactly one copy of the key afterwards.
+- **Adding a field:** allowed on plain and Dataview-style lines (appended before a block id). **Refused on lines with Tasks emoji:** the Tasks plugin reads its emoji only at the end of the line, so a field after them would hide the dates from Tasks, and inserting it in the middle is a guess. Only changing an existing field works there.
+- **Empty values:** `[hype:: ]` counts as no value everywhere (columns, *No value*, `No <field>` group). Clearing a cell keeps the field as a placeholder (`[hype:: ]`). Removing a field isn't offered in the first version.
+- **Refusals** also cover `[`, `(` or a backtick in the new value outside a wikilink.
+- **Filter matching:**
+  - *any* matches the whole value, or each link when the value is a list of links.
+  - *contains* ignores case and the emoji variation selector (U+FE0F), so `🏠` matches `🏠️`.
+  - Links compare by target, so `[[A|x]]` and `[[A]]` are the same, for filters and groups alike.
+  - *range* is for numbers only; date ranges for fields like `held::` can come later.
+- **Markdown links in values** (`[links:: [x](https://e.com)]`) aren't read as fields at all today; the field stays in the task text. To support them, PR 2 extends `FIELD_VALUE` to allow `[text](url)`, with fixtures and a fuzz run.
+- **`done::` alias:** if it ships, `done` joins the keys that never get a field column.
 
 ## Build order (PRs, released together)
 

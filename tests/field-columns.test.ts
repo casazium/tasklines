@@ -82,9 +82,43 @@ test('sort by a field: text values, and text beside numbers, sort as text', () =
 	const rows = [row('- [ ] a [context:: 🏠 home]'), row('- [ ] b [context:: Errands]'), row('- [ ] c [context:: calls]')];
 	// Without case, and emoji before letters, as the collator orders them.
 	assert.deepEqual(sorted(rows, 'field:context'), ['a', 'c', 'b']);
-	// "2h" isn't a number, so the pair compares as text (numeric-aware): 2h before 10, 10 before 30m.
+	// Numbers come before text, whichever way the sort runs; text sorts among itself.
 	const mixed = [row('- [ ] x [estimate:: 30m]'), row('- [ ] y [estimate:: 10]'), row('- [ ] z [estimate:: 2h]')];
-	assert.deepEqual(sorted(mixed, 'field:estimate'), ['z', 'y', 'x']);
+	assert.deepEqual(sorted(mixed, 'field:estimate'), ['y', 'z', 'x']);
+	assert.deepEqual(sorted(mixed, 'field:estimate', true), ['x', 'z', 'y']);
+});
+
+test('sort by a field: mixed numbers and text give one order, whatever order the rows come in', () => {
+	const sets = [
+		['999', '1,000', '5x'],
+		['2.10', '2.5', '2.7x'],
+		['-10', '-5', '-7x'],
+		['1,200', '300', '1,250 approx', ''],
+	];
+	const permutations = <T>(xs: T[]): T[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])));
+	for (const values of sets) {
+		for (const desc of [false, true]) {
+			const orders = new Set(
+				permutations(values).map((p) =>
+					sortRows(p.map((v, i) => ({ ...row(v ? `- [ ] t [e:: ${v}]` : '- [ ] t'), noteIndex: 0, task: { ...row(v ? `- [ ] t [e:: ${v}]` : '- [ ] t').task, line: i } })), [{ key: 'field:e', desc }])
+						.map((r) => r.task.fields.e ?? '')
+						.join(' | '),
+				),
+			);
+			assert.equal(orders.size, 1, `${values.join(', ')} (${desc ? 'desc' : 'asc'}): ${[...orders].join(' / ')}`);
+		}
+	}
+});
+
+test('a field named like an Object property (constructor) is only the task\'s own', () => {
+	const has = row('- [ ] has [constructor:: 5]');
+	const lacks = row('- [ ] lacks');
+	const ctx = { today: '2026-12-15', taskAt: () => undefined, noteProgress: () => ({ done: 0, total: 0 }) };
+	assert.deepEqual(fieldKeys([has.task, lacks.task]), ['constructor']);
+	assert.equal(fieldColumn('constructor').value(lacks.task, ctx), '');
+	assert.equal(fieldColumn('constructor').value(has.task, ctx), '5');
+	assert.deepEqual(sorted([lacks, has], 'field:constructor'), ['has', 'lacks']);
+	assert.deepEqual(sorted([lacks, has], 'field:tostring'), ['has', 'lacks'], 'no task has it: note order');
 });
 
 test('sort by a field: ties keep note order, and the key is case-blind like the parser', () => {
@@ -95,6 +129,10 @@ test('sort by a field: ties keep note order, and the key is case-blind like the 
 test('normalizeQuery keeps field sort keys and drops malformed ones', () => {
 	const sort = (keys: string[]) => normalizeQuery({ sort: keys.map((key) => ({ key })) }).sort.map((s) => s.key);
 	assert.deepEqual(sort(['field:estimate', 'field:time spent', 'field:情绪']), ['field:estimate', 'field:time spent', 'field:情绪']);
+	const dotted = parseTaskLine('- [ ] a [İd:: 3]')?.fields;
+	assert.ok(dotted);
+	const key = Object.keys(dotted)[0] ?? '';
+	assert.deepEqual(sort([`field:${key}`]), [`field:${key}`], 'a key lower-casing gave a combining mark');
 	assert.deepEqual(sort(['field:', 'field:Estimate', 'field: cost', 'field:cost ', 'field:a]b', 'fields:cost']), []);
 	assert.equal(normalizeQuery({ group: 'field:estimate' }).group, DEFAULT_QUERY.group, 'grouping by field comes later');
 });

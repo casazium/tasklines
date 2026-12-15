@@ -162,7 +162,10 @@ export class TaskToolbar {
 		const sortChoices: Array<[string, string]> = [
 			...TASK_SORT_KEYS.map((k): [string, string] => [k, SORT_LABELS[k] ?? k]),
 			...this.props.map((p): [string, string] => [`prop:${p.id}`, p.label]),
-			...this.fields.map((f): [string, string] => [`field:${f}`, t('toolbar.sort.field', { field: f })]),
+			// Fields on the view's tasks, and any field already sorted by that no task has now.
+			...[...new Set([...this.fields.map((f) => `field:${f}`), ...q.sort.map((s) => s.key).filter((k) => k.startsWith('field:'))])].map(
+				(k): [string, string] => [k, t('toolbar.sort.field', { field: k.slice('field:'.length) })],
+			),
 		];
 		q.sort.forEach((s, i) => {
 			const wrap = order.createSpan({ cls: 'tasklines-sort-key' });

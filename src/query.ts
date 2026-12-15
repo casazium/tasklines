@@ -116,7 +116,8 @@ export function normalizeQuery(raw: unknown): TaskQuery {
 /** `field:<key>`, with a key as the parser reads one (lower case). */
 function isFieldKey(key: string): boolean {
 	const field = key.slice('field:'.length);
-	return key.startsWith('field:') && /^[\p{L}\p{N}_ -]+$/u.test(field) && field.trim() === field && field === field.toLowerCase();
+	// Marks too: lower-casing can add one (`İ` becomes `i̇`).
+	return key.startsWith('field:') && /^[\p{L}\p{M}\p{N}_ -]+$/u.test(field) && field.trim() === field && field === field.toLowerCase();
 }
 
 function isValidKey(key: string, taskKeys: Set<string>): boolean {
@@ -222,12 +223,26 @@ export function fieldNumber(value: string): number | null {
 	return (m[1] || m[2]) === '-' ? -n : n;
 }
 
-/** Field values: as numbers when both are numbers, otherwise as text. Empty values sort last. */
+/**
+ * A task's own value for an inline field. `fields` is a plain object, so a key such as
+ * `constructor` would otherwise find Object's.
+ */
+export function fieldValue(fields: Record<string, string>, key: string): string | undefined {
+	return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : undefined;
+}
+
+/**
+ * Field values: numbers before text, numbers by value, text by the collator; empty values last
+ * in both directions. Ranking first keeps the order consistent: the collator alone reads `1,000`
+ * as 1 then 000, which would disagree with the numbers and make the result depend on input order.
+ */
 function compareFieldValues(a: string | undefined, b: string | undefined, desc: boolean): number {
-	const na = a ? fieldNumber(a) : null;
-	const nb = b ? fieldNumber(b) : null;
-	if (na === null || nb === null) return compareText(a, b, desc);
-	return desc ? nb - na : na - nb;
+	if (!a || !b) return compareText(a, b, desc);
+	const na = fieldNumber(a);
+	const nb = fieldNumber(b);
+	if (na !== null && nb !== null) return desc ? nb - na : na - nb;
+	if (na !== null || nb !== null) return (na !== null ? -1 : 1) * (desc ? -1 : 1);
+	return compareText(a, b, desc);
 }
 
 function compareBy(a: QueryRow, b: QueryRow, s: SortKey, text: (row: QueryRow) => string): number {
@@ -250,7 +265,10 @@ function compareBy(a: QueryRow, b: QueryRow, s: SortKey, text: (row: QueryRow) =
 		case 'position':
 			return dir * (a.noteIndex - b.noteIndex || a.task.line - b.task.line);
 		default: {
-			if (s.key.startsWith('field:')) return compareFieldValues(a.task.fields[s.key.slice('field:'.length)], b.task.fields[s.key.slice('field:'.length)], s.desc);
+			if (s.key.startsWith('field:')) {
+				const field = s.key.slice('field:'.length);
+				return compareFieldValues(fieldValue(a.task.fields, field), fieldValue(b.task.fields, field), s.desc);
+			}
 			const prop = s.key.slice('prop:'.length);
 			return compareText(a.props.get(prop), b.props.get(prop), s.desc);
 		}
