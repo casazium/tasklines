@@ -1,7 +1,7 @@
 // Pure single-line task edits: status, dates, priority, the description text, tags and the repeat rule. Each edit keeps the line's
 // existing metadata style (Tasks emoji or Dataview fields) and changes nothing else.
 
-import { fieldValue } from './fields.ts';
+import { fieldValue, FIELDS_WITH_OWN_COLUMNS } from './fields.ts';
 import { FIELD_VALUE_BODY, maskInline, parseTaskLine, statusKind, type ParsedTask, type Priority } from './parser.ts';
 import { t } from './i18n.ts';
 
@@ -520,12 +520,6 @@ function editLine(line: string, task: ParsedTask, edit: Exclude<TaskEdit, { kind
 // ---- Dataview inline fields ----
 
 /**
- * Keys Tasklines reads into its own columns and features; their edits are the date, priority and
- * repeat edits, never this one. (columns.ts leaves them out of field columns for the same reason.)
- */
-export const FIELD_KEYS_WITH_OWN_EDITS = new Set(['due', 'scheduled', 'start', 'created', 'completion', 'cancelled', 'priority', 'repeat', 'id', 'dependson', 'blockedby']);
-
-/**
  * Why a value can't be written into a field, or null when it can. A value must read back as
  * itself: one line, no `::`, and brackets, parentheses or backticks only inside a wikilink or a
  * Markdown link (anything else could end the field early or hide what follows).
@@ -564,7 +558,7 @@ function findFields(line: string, key: string): Array<{ index: number; text: str
  * reads its emoji only at the end of the line, so a field after them would hide its dates).
  */
 function setField(line: string, task: ParsedTask, key: string, value: string): string {
-	if (FIELD_KEYS_WITH_OWN_EDITS.has(key)) throw new Error(`${key} has its own edit`);
+	if (FIELDS_WITH_OWN_COLUMNS.has(key)) throw new Error(`${key} has its own edit`);
 	const v = value.trim();
 	const hits = findFields(line, key);
 	if (hits.length > 1) throw new EditRefusal(t('fieldEdit.repeated', { field: key }));

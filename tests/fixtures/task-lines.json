@@ -987,5 +987,17 @@
         "joy": "1"
       }
     }
+  },
+  {
+    "name": "Dataview id, dependsOn and blockedBy with non-Tasks ids (#61)",
+    "line": "- [ ] 𐘫'plan'፡ [id:: 'YYWW𐖶001'] [dependsOn:: 'YYWW𐖶000'] [blockedBy:: x2] [joy:: 1]",
+    "expect": {
+      "fields": {
+        "id": "'YYWW𐖶001'",
+        "dependson": "'YYWW𐖶000'",
+        "blockedby": "x2",
+        "joy": "1"
+      }
+    }
   }
 ]

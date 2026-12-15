@@ -5,6 +5,7 @@ import { applyEdit, EditRefusal, fieldValueProblem, type EditOptions } from '../
 import { parseTaskLine } from '../src/parser.ts';
 import { editInContent, splitLines } from '../src/writeback.ts';
 import { editLabel } from '../src/undo-history.ts';
+import { FIELDS_WITH_OWN_COLUMNS } from '../src/fields.ts';
 import { fixtureLines } from './fixture-lines.ts';
 
 const OPTS: EditOptions = { today: '2026-12-15', completionDate: 'auto', plainGetsEmojiDate: false, newFieldFormat: 'tasks-emoji' };
@@ -59,8 +60,11 @@ test('refused: adding to a line with Tasks emoji, a repeated key, a value that w
 	refused('- [ ] a [joy:: 1]', 'joy', '📅 2026-01-01');
 });
 
-test('keys with their own edits never go through the field edit', () => {
-	for (const key of ['due', 'scheduled', 'start', 'created', 'completion', 'cancelled', 'priority', 'repeat', 'id', 'dependson', 'blockedby']) {
+test('ids and dependencies are ordinary fields; keys with their own columns never go through the field edit', () => {
+	assert.equal(set("- [ ] a [id:: 'YYWW𐖶001'] [blockedBy:: x2]", 'id', "'YYWW𐖶002'"), "- [ ] a [id:: 'YYWW𐖶002'] [blockedBy:: x2]");
+	assert.equal(set('- [ ] a [dependsOn:: x0]', 'dependson', 'x0, x1'), '- [ ] a [dependsOn:: x0, x1]');
+	assert.equal(set('- [ ] a [owner:: Bob]', 'blockedby', 'x2'), '- [ ] a [owner:: Bob] [blockedby:: x2]');
+	for (const key of ['due', 'scheduled', 'start', 'created', 'completion', 'cancelled', 'priority', 'repeat']) {
 		assert.throws(() => set('- [ ] a [joy:: 1]', key, '2026-01-01'));
 	}
 });
@@ -81,7 +85,7 @@ test('the undo label names the field', () => {
 for (const f of fixtureLines) {
 	const before = parseTaskLine(f.line);
 	if (!before) continue;
-	const own = Object.keys(before.fields).filter((k) => !['due', 'scheduled', 'start', 'created', 'completion', 'cancelled', 'priority', 'repeat', 'id', 'dependson', 'blockedby'].includes(k));
+	const own = Object.keys(before.fields).filter((k) => !FIELDS_WITH_OWN_COLUMNS.has(k));
 	for (const key of [...own, 'fresh field']) {
 		test(`field ${key}: ${f.name}`, () => {
 			const doc = `# H\r\n${f.line}\r\ntail`;

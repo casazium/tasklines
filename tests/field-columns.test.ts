@@ -14,7 +14,7 @@ function row(line: string): QueryRow & { id: string } {
 }
 const sorted = (rows: Array<QueryRow & { id: string }>, key: string, desc = false) => sortRows(rows, [{ key, desc }]).map((r) => r.id);
 
-test('field keys: every inline field found, except the ones Tasklines already shows', () => {
+test('field keys: every inline field found, except the ones with their own columns', () => {
 	const tasks = [
 		row('- [ ] a [estimate:: 2] [due:: 2026-12-20] (Context:: 🏠)').task,
 		row('- [ ] b [cost:: $5] [priority:: high] [repeat:: every week] [completion:: 2026-12-01]').task,
@@ -22,7 +22,8 @@ test('field keys: every inline field found, except the ones Tasklines already sh
 		row('- [ ] d [Estimate:: 3] [time spent:: 1h]').task,
 		row('- [ ] e 📅 2026-12-20 no fields').task,
 	];
-	assert.deepEqual(fieldKeys(tasks), ['context', 'cost', 'estimate', 'time spent']);
+	// Ids and dependencies are ordinary fields: nothing else shows ids the Tasks rules can't use, or blockedBy.
+	assert.deepEqual(fieldKeys(tasks), ['blockedby', 'context', 'cost', 'dependson', 'estimate', 'id', 'time spent']);
 	assert.deepEqual(fieldKeys([]), []);
 });
 

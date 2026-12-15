@@ -2,6 +2,7 @@
 
 import type { IndexedTask } from './extract.ts';
 import { statusKind, statusName } from './parser.ts';
+import { FIELDS_WITH_OWN_COLUMNS } from './fields.ts';
 import { daysBetween, fieldValue, PRIORITY_LABELS } from './query.ts';
 import { t as tr } from './i18n.ts';
 
@@ -91,18 +92,12 @@ export const columnOptionKey = (key: string): string => `taskCol_${key}`;
 
 // ---- Dataview inline field columns ----
 
-/**
- * Field keys Tasklines already reads into built-in columns or features (dates, priority, the
- * repeat rule, blocked-task ids), so they never get a field column of their own.
- */
-const FIELDS_SHOWN_ELSEWHERE = new Set(['due', 'scheduled', 'start', 'created', 'completion', 'cancelled', 'priority', 'repeat', 'id', 'dependson', 'blockedby']);
-
 const fieldOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /** Inline field keys found on these tasks that can be columns, in alphabetical order. */
 export function fieldKeys(tasks: Iterable<IndexedTask>): string[] {
 	const keys = new Set<string>();
-	for (const t of tasks) for (const k of Object.keys(t.fields)) if (!FIELDS_SHOWN_ELSEWHERE.has(k)) keys.add(k);
+	for (const t of tasks) for (const k of Object.keys(t.fields)) if (!FIELDS_WITH_OWN_COLUMNS.has(k)) keys.add(k);
 	return [...keys].sort((a, b) => fieldOrder.compare(a, b));
 }
 

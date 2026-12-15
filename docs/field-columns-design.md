@@ -25,7 +25,7 @@ Rules this has to keep (AGENTS.md): no new task syntax, the Bases API only in `b
 
 ### 1. Which fields can be columns
 
-A field can be a column when some task in the view has it and Tasklines doesn't already show it in a built-in column. So no `due`, `scheduled`, `start`, `created`, `completion`, `cancelled`, `priority`, `repeat` or `id`; and not `dependsOn` (or `blockedBy`) either, which the blocked-task feature reads.
+A field can be a column when some task in the view has it and Tasklines doesn't already show it in a built-in column. So no `due`, `scheduled`, `start`, `created`, `completion`, `cancelled`, `priority` or `repeat` (`FIELDS_WITH_OWN_COLUMNS` in `fields.ts`). `id`, `dependsOn` and `blockedBy` *are* field columns: the blocked-task feature only uses ids made of letters, digits, `-` and `_`, and never reads `blockedBy`, so for ids like `'YYWW𐖶00n'` (#61) a column is the only place they show. (PR 1 left them out; fixed after PR 3.)
 
 Field names are shown as the parser stores them: lower case, so `[Estimate:: 2]` is the `estimate` column. Matching is case-insensitive. (Dataview also treats `Time Spent` and `time-spent` as one field; Tasklines keeps them apart for now.)
 
