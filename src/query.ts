@@ -18,7 +18,7 @@ export const PRIORITY_LABELS = labels<Priority>({ highest: 'priority.highest', h
 export const DUE_PRESETS = ['any', 'overdue', 'today', 'next7', 'next30', 'has', 'none', 'range'] as const;
 export type DuePreset = (typeof DUE_PRESETS)[number];
 
-/** Task fields that can be sort or group keys. Note properties use `prop:<BasesPropertyId>`. */
+/** Task fields that can be sort or group keys. Note properties use `prop:<BasesPropertyId>`, and inline fields `field:<key>` (sort only). */
 export const TASK_SORT_KEYS = ['due', 'scheduled', 'start', 'created', 'done', 'priority', 'status', 'text', 'note', 'position'] as const;
 export const TASK_GROUP_KEYS = ['bases', 'none', 'note', 'section', 'status', 'due', 'priority', 'tag'] as const;
 
@@ -104,13 +104,19 @@ export function normalizeQuery(raw: unknown): TaskQuery {
 	if (Array.isArray(r.sort)) {
 		q.sort = r.sort
 			.filter((s): s is { key: string; desc?: unknown } => !!s && typeof s === 'object' && typeof (s as SortKey).key === 'string')
-			.filter((s) => isValidKey(s.key, SORT_KEY_SET))
+			.filter((s) => isValidKey(s.key, SORT_KEY_SET) || isFieldKey(s.key))
 			.map((s) => ({ key: s.key, desc: s.desc === true }))
 			.slice(0, 3);
 	}
 	if (typeof r.group === 'string' && isValidKey(r.group, GROUP_KEY_SET)) q.group = r.group;
 	if (typeof r.subgroup === 'string' && isValidKey(r.subgroup, GROUP_KEY_SET)) q.subgroup = r.subgroup;
 	return q;
+}
+
+/** `field:<key>`, with a key as the parser reads one (lower case). */
+function isFieldKey(key: string): boolean {
+	const field = key.slice('field:'.length);
+	return key.startsWith('field:') && /^[\p{L}\p{N}_ -]+$/u.test(field) && field.trim() === field && field === field.toLowerCase();
 }
 
 function isValidKey(key: string, taskKeys: Set<string>): boolean {
@@ -204,6 +210,26 @@ function compareText(a: string | undefined, b: string | undefined, desc: boolean
 	return desc ? -c : c;
 }
 
+// A plain number, optionally signed, with one currency symbol and `,` thousands separators:
+// `12`, `-3.5`, `$1,200`, `€ 5`. A decimal comma (`1,5`) stays text: it can't be told from thousands.
+const NUMBER_VALUE = /^([-+]?)\s*[$€£¥]?\s*([-+]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?$/u;
+
+/** A field value as a number, or null when it isn't one. */
+export function fieldNumber(value: string): number | null {
+	const m = NUMBER_VALUE.exec(value.trim());
+	if (!m || (m[1] && m[2])) return null;
+	const n = Number(`${m[3]?.replace(/,/g, '') ?? ''}${m[4] ?? ''}`);
+	return (m[1] || m[2]) === '-' ? -n : n;
+}
+
+/** Field values: as numbers when both are numbers, otherwise as text. Empty values sort last. */
+function compareFieldValues(a: string | undefined, b: string | undefined, desc: boolean): number {
+	const na = a ? fieldNumber(a) : null;
+	const nb = b ? fieldNumber(b) : null;
+	if (na === null || nb === null) return compareText(a, b, desc);
+	return desc ? nb - na : na - nb;
+}
+
 function compareBy(a: QueryRow, b: QueryRow, s: SortKey, text: (row: QueryRow) => string): number {
 	const dir = s.desc ? -1 : 1;
 	switch (s.key) {
@@ -224,6 +250,7 @@ function compareBy(a: QueryRow, b: QueryRow, s: SortKey, text: (row: QueryRow) =
 		case 'position':
 			return dir * (a.noteIndex - b.noteIndex || a.task.line - b.task.line);
 		default: {
+			if (s.key.startsWith('field:')) return compareFieldValues(a.task.fields[s.key.slice('field:'.length)], b.task.fields[s.key.slice('field:'.length)], s.desc);
 			const prop = s.key.slice('prop:'.length);
 			return compareText(a.props.get(prop), b.props.get(prop), s.desc);
 		}

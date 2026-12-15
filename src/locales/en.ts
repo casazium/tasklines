@@ -49,6 +49,7 @@ export const en = {
 	'toolbar.sort.text': 'Task text',
 	'toolbar.sort.note': 'Note name',
 	'toolbar.sort.position': 'Base order',
+	'toolbar.sort.field': '{field} (field)',
 	'toolbar.group.bases': 'Base grouping',
 	'toolbar.group.none': 'No grouping',
 	'toolbar.group.note': 'Note',
@@ -208,6 +209,7 @@ export const en = {
 	'option.layout': 'Layout',
 	'option.columns': 'Columns',
 	'option.taskColumns': 'Task columns',
+	'option.fieldColumns': 'Field columns',
 
 	// ---- Notices ----
 	'notice.copied.one': 'copied {n} task.',
