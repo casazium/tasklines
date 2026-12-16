@@ -164,6 +164,9 @@ export function toggleInContent(content: string, ref: TaskRef, opts: ToggleOptio
 			// Its dates must stay readable: never accept a line it wrote in another script's digits.
 			if (out.some(hasLocalizedDate) && !hasLocalizedDate(target.text)) localizedDates = true;
 			else if (introducesOtherStyle(task.format, parsed as ParsedTask[])) formatMismatch = true;
+			// Reopening the same way: set to the other format, Tasks flips the box but leaves the
+			// line's own `[completion:: …]` (or ✅), so the open task would keep its done date.
+			else if (!completing && (parsed as ParsedTask[]).some((p) => p.done !== undefined || p.cancelled !== undefined)) formatMismatch = true;
 			else {
 				newLines = out;
 				via = 'tasks-plugin';
