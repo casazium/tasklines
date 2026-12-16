@@ -57,6 +57,51 @@ export function fieldNumber(value: string): number | null {
 	return (m[1] || m[2]) === '-' ? -n : n;
 }
 
+// Seconds in each unit. A month and a year use Dataview's (Luxon's) casual lengths, 30 and 365
+// days: only for ordering, never for date arithmetic.
+const DAY = 86400;
+const UNIT_SECONDS: Readonly<Record<string, number>> = { y: 365 * DAY, mo: 30 * DAY, w: 7 * DAY, d: DAY, h: 3600, m: 60, s: 1 };
+
+// ISO 8601 / RFC 5545: `P2W`, `P1DT6H`, `PT1H30M`, `PT0.5H`. Upper or lower case. Every part is
+// optional, but at least one must be there, and a `T` needs a time part after it.
+const ISO_DURATION = /^P(?:(\d+(?:[.,]\d+)?)Y)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)W)?(?:(\d+(?:[.,]\d+)?)D)?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/iu;
+const ISO_UNITS = ['y', 'mo', 'w', 'd', 'h', 'm', 's'] as const;
+
+// Dataview's short and long forms: `2h`, `30m`, `1h 30m`, `1h30m`, `2 days`, `1 hour, 30 minutes`.
+// `m` is minutes and `mo` months, as in Dataview.
+const SHORT_PART = /(\d+(?:\.\d+)?)\s*(years?|yrs?|y|months?|mos?|weeks?|wks?|w|days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?!\p{L})\s*,?\s*/iuy;
+const SHORT_UNIT: Readonly<Record<string, string>> = { y: 'y', yr: 'y', yrs: 'y', year: 'y', years: 'y', mo: 'mo', mos: 'mo', month: 'mo', months: 'mo', w: 'w', wk: 'w', wks: 'w', week: 'w', weeks: 'w', d: 'd', day: 'd', days: 'd', h: 'h', hr: 'h', hrs: 'h', hour: 'h', hours: 'h', m: 'm', min: 'm', mins: 'm', minute: 'm', minutes: 'm', s: 's', sec: 's', secs: 's', second: 's', seconds: 's' };
+
+/**
+ * A field value as a length of time in seconds, or null when it isn't a duration: ISO 8601 /
+ * RFC 5545 (`PT1H30M`, `P2W`) or Dataview's forms (`1h 30m`, `2 days`). For sorting only.
+ */
+export function fieldDuration(value: string): number | null {
+	const v = value.trim();
+	if (!v) return null;
+	const iso = ISO_DURATION.exec(v);
+	if (iso) {
+		if (/T$/iu.test(v) || v.length === 1) return null;
+		let total = 0;
+		ISO_UNITS.forEach((unit, i) => {
+			const part = iso[i + 1];
+			if (part) total += Number(part.replace(',', '.')) * (UNIT_SECONDS[unit] ?? 0);
+		});
+		return total;
+	}
+	let total = 0;
+	let at = 0;
+	while (at < v.length) {
+		SHORT_PART.lastIndex = at;
+		const m = SHORT_PART.exec(v);
+		if (!m) return null;
+		total += Number(m[1]) * (UNIT_SECONDS[SHORT_UNIT[(m[2] ?? '').toLowerCase()] ?? ''] ?? 0);
+		at = SHORT_PART.lastIndex;
+	}
+	// A part takes the comma after it, so `2h,` would pass: a list has to end in a part.
+	return /,\s*$/u.test(v) ? null : total;
+}
+
 const WIKILINK = '\\[\\[[^\\]]*\\]\\]';
 const MD_LINK = '\\[[^\\[\\]]*\\]\\([^()]*\\)';
 const ONE_LINK = new RegExp(`${WIKILINK}|${MD_LINK}`, 'gu');
@@ -166,15 +211,28 @@ export function normalizeFieldFilters(raw: unknown): FieldFilter[] {
 	return out;
 }
 
-/** Field values: numbers before text, numbers by value, text by `text`; empty values last in both directions. */
+/** A value's place among kinds (0 number, 1 duration, 2 text) and its size within its kind. */
+function fieldRank(value: string): [number, number] {
+	const n = fieldNumber(value);
+	if (n !== null) return [0, n];
+	const d = fieldDuration(value);
+	return d !== null ? [1, d] : [2, 0];
+}
+
+/**
+ * Field values: numbers, then durations, then text. Numbers by value, durations by length, text by
+ * `text`, and equal durations written differently (`PT90M`, `1h 30m`) by `text`. Empty values last
+ * in both directions.
+ */
 export function compareFieldValues(a: string | undefined, b: string | undefined, desc: boolean, text: (a: string | undefined, b: string | undefined, desc: boolean) => number): number {
 	// Ranking first keeps the order consistent: the collator alone reads `1,000` as 1 then 000,
 	// which would disagree with the numbers and make the result depend on input order.
 	if (!a || !b) return text(a, b, desc);
-	const na = fieldNumber(a);
-	const nb = fieldNumber(b);
-	if (na !== null && nb !== null) return desc ? nb - na : na - nb;
-	if (na !== null || nb !== null) return (na !== null ? -1 : 1) * (desc ? -1 : 1);
+	const [ka, va] = fieldRank(a);
+	const [kb, vb] = fieldRank(b);
+	if (ka !== kb) return (ka - kb) * (desc ? -1 : 1);
+	if (ka === 0) return desc ? vb - va : va - vb;
+	if (ka === 1 && va !== vb) return desc ? vb - va : va - vb;
 	return text(a, b, desc);
 }
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { parseTaskLine } from '../src/parser.ts';
 import { fieldColumn, fieldKeys, fieldOptionKey } from '../src/columns.ts';
 import { DEFAULT_QUERY, fieldNumber, normalizeQuery, sortRows, type QueryRow } from '../src/query.ts';
+import { fieldDuration } from '../src/fields.ts';
 
 let lineNo = 0;
 function row(line: string): QueryRow & { id: string } {
@@ -84,10 +85,75 @@ test('sort by a field: text values, and text beside numbers, sort as text', () =
 	const rows = [row('- [ ] a [context:: 🏠 home]'), row('- [ ] b [context:: Errands]'), row('- [ ] c [context:: calls]')];
 	// Without case, and emoji before letters, as the collator orders them.
 	assert.deepEqual(sorted(rows, 'field:context'), ['a', 'c', 'b']);
-	// Numbers come before text, whichever way the sort runs; text sorts among itself.
-	const mixed = [row('- [ ] x [estimate:: 30m]'), row('- [ ] y [estimate:: 10]'), row('- [ ] z [estimate:: 2h]')];
-	assert.deepEqual(sorted(mixed, 'field:estimate'), ['y', 'z', 'x']);
-	assert.deepEqual(sorted(mixed, 'field:estimate', true), ['x', 'z', 'y']);
+	// Numbers, then durations, then text; descending turns the whole order round.
+	const mixed = [row('- [ ] x [estimate:: 30m]'), row('- [ ] y [estimate:: 10]'), row('- [ ] z [estimate:: 2h]'), row('- [ ] w [estimate:: soon]')];
+	assert.deepEqual(sorted(mixed, 'field:estimate'), ['y', 'x', 'z', 'w']);
+	assert.deepEqual(sorted(mixed, 'field:estimate', true), ['w', 'z', 'x', 'y']);
+});
+
+test('fieldDuration reads ISO 8601 / RFC 5545 and Dataview durations, in seconds', () => {
+	const H = 3600;
+	const D = 24 * H;
+	const cases: Array<[string, number | null]> = [
+		// ISO 8601 / RFC 5545
+		['PT1H30M', 1.5 * H],
+		['P1DT6H', 30 * H],
+		['P2W', 14 * D],
+		['PT45S', 45],
+		['PT0.5H', 0.5 * H],
+		['PT0,5H', 0.5 * H],
+		['pt90m', 90 * 60],
+		['P1M', 30 * D],
+		['PT1M', 60],
+		['P1Y', 365 * D],
+		[' PT2H ', 2 * H],
+		['P', null],
+		['PT', null],
+		['P1DT', null],
+		['P1H', null],
+		['PT1D', null],
+		['P1.5', null],
+		['-PT1H', null],
+		// Dataview
+		['2h', 2 * H],
+		['30m', 30 * 60],
+		['1h 30m', 1.5 * H],
+		['1h30m', 1.5 * H],
+		['1.5h', 1.5 * H],
+		['2 days', 2 * D],
+		['1 hour, 30 minutes', 1.5 * H],
+		['3 wks', 21 * D],
+		['2 mo', 60 * D],
+		['10 secs', 10],
+		['1 yr', 365 * D],
+		['2H', 2 * H],
+		['2h,', null],
+		['2 hours ago', null],
+		['30m run', null],
+		['2hx', null],
+		['h', null],
+		['2', null],
+		['', null],
+		['1:30', null],
+	];
+	for (const [value, want] of cases) assert.equal(fieldDuration(value), want, value);
+});
+
+test('sort by a field: durations by length, whichever way they are written', () => {
+	const rows = [
+		row('- [ ] day [estimate:: P1D]'),
+		row('- [ ] ninety [estimate:: PT1H30M]'),
+		row('- [ ] none'),
+		row('- [ ] half [estimate:: PT30M]'),
+		row('- [ ] two [estimate:: 2h]'),
+		row('- [ ] week [estimate:: P2W]'),
+		row('- [ ] five [estimate:: 5 minutes]'),
+	];
+	assert.deepEqual(sorted(rows, 'field:estimate'), ['five', 'half', 'ninety', 'two', 'day', 'week', 'none']);
+	assert.deepEqual(sorted(rows, 'field:estimate', true), ['week', 'day', 'two', 'ninety', 'half', 'five', 'none']);
+	// The same length written two ways: in text order, so the result doesn't depend on note order.
+	const same = [row('- [ ] iso [e:: PT90M]'), row('- [ ] short [e:: 1h 30m]')];
+	assert.deepEqual(sorted(same, 'field:e'), sorted([...same].reverse(), 'field:e'));
 });
 
 test('sort by a field: mixed numbers and text give one order, whatever order the rows come in', () => {
@@ -96,6 +162,8 @@ test('sort by a field: mixed numbers and text give one order, whatever order the
 		['2.10', '2.5', '2.7x'],
 		['-10', '-5', '-7x'],
 		['1,200', '300', '1,250 approx', ''],
+		['PT90M', '1h 30m', '90', '2h', 'PT2H', 'later'],
+		['P1M', 'P4W', '30 days', 'PT1M'],
 	];
 	const permutations = <T>(xs: T[]): T[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])));
 	for (const values of sets) {

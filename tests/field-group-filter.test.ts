@@ -72,6 +72,17 @@ test('group by a number field: by value, text after numbers, no value last', () 
 	]);
 });
 
+test('group by a duration field: groups in order of length, after numbers and before text', () => {
+	const rows = [row('- [ ] a [estimate:: P1D]'), row('- [ ] b [estimate:: PT30M]'), row('- [ ] c [estimate:: maybe]'), row('- [ ] d [estimate:: 2h]'), row('- [ ] e [estimate:: 3]')];
+	assert.deepEqual(groups(rows, { group: 'field:estimate' }), [
+		['3', ['e']],
+		['PT30M', ['b']],
+		['2h', ['d']],
+		['P1D', ['a']],
+		['maybe', ['c']],
+	]);
+});
+
 test('group by a links field: a task under each link target, aliases folded', () => {
 	assert.deepEqual(groups(ROWS, { group: 'field:link' }), [
 		['Budget', ['venue']],
