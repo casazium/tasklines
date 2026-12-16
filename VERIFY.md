@@ -1282,3 +1282,46 @@ Batch: field columns (#143–#147). Steps run on 2026-12-15 on `main` at 0ba9a1b
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.10.0.md`, to paste into the GitHub release.
 - [ ] Chinese: the field strings (`option.fieldColumns`, `toolbar.field*`, `fieldEdit.*`, `undo.label.field`) are unreviewed, like the strings still waiting on jeanys (discussion #61).
+
+## Duration sorting (#150, #151, discussion #61)
+
+Field values that read as durations sort by length: ISO 8601 / RFC 5545 (`PT1H30M`, `P1DT6H`, `P2W`) and Dataview's forms (`2h`, `1h 30m`, `2 days`). Numbers first, then durations, then text, empty values last. Grouping still goes by the value as written, and **is between** takes numbers only.
+
+- Tests: `tests/field-duration.test.ts` (unit words, ISO designators, 67 look-alikes that stay text, Infinity, the order's consistency over a fixed pool and seeded random values, speed on long near-matches). Mutation check: ten of eleven deliberate breaks failed a test; the eleventh showed a lookahead no input reaches, which was removed. #151 also fixed a value of hundreds of digits reading as Infinity (two of them compared as NaN), for numbers too.
+- The test vault's `Field samples.md` has six `duration::` lines.
+- [x] **Desktop** (2026-12-16, macOS, Obsidian 1.15.1), `Field columns.base` with the `duration` column on: ascending 45m, PT1H30M, 2h, P1DT6H, P2W, soon, then the tasks without one; descending from the toolbar's ↑ reverses all but the empty ones; grouping by duration and the filter's value list follow length order; picking `2h` leaves Rehearse. No console errors.
+- [x] **Android** (2026-12-16, emulator, Medium Phone, API 37): the same orders in the folded toolbar, a real tap on ↑ for descending, and Android's own picker for the filter's values (in length order); choosing `2h` left one task.
+- [x] **iPhone** (2026-12-16, through iPhone Mirroring, the iCloud vault after **Reload app without saving**; before the reload the old build sorted them as text): ascending and descending, the duration column read after scrolling sideways, and grouping chosen from the iOS menu. The phone was switched back to its usual vault.
+
+## Dataview keys with spaces (#152)
+
+The parser trims spaces around a key, so `[due :: …]`, `[ due:: …]` and `(Due  :: …)` are the due date, but edits looked only for `key::`. A date edit added a second `[due:: …]`, unticking kept `[completion :: …]`, and priority and repeat edits were refused. Edits now find the key as the parser does, and keep its spacing.
+
+- Tests: five fixtures with spaced keys (every per-line suite); the fixture edit suite now checks that no key is written twice and that leaving done or cancelled clears that date; explicit cases; the timed Dataview fuzz writes spaced keys and checks for duplicates. All failed on the old code.
+- [x] **Desktop** (2026-12-16, macOS, Obsidian 1.15.1, after a fresh start), temporary lines in `Field samples.md`: setting Pay rent's due date wrote `[due :: 2026-12-27]` in place, **Undo last change** put it back; priority High → Low wrote `[priority :: low]`; clearing the date removed the field.
+- [x] **Android** (2026-12-16, emulator): a tap on Pay rent's due cell opened Android's date picker; choosing the 27th and Set wrote `[due :: 2026-12-27]` in place.
+
+## Reopening through the Tasks plugin (#153)
+
+Found in this pass: with Tasks installed (8.6.0, emoji format), Tasklines lets Tasks toggle the checkbox. Reopening a Dataview task, Tasks flipped the box and left `[completion:: …]`, so the open task kept its done date (with or without spaces in the key; older than this batch). Reopening now falls back to the built-in toggle when Tasks' result still has a done or cancelled date, as ticking already did when Tasks added the other style.
+
+- Tests: `tests/writeback.test.ts` with a Tasks stand-in that only flips the box (Dataview done and cancelled, spaced key, and an emoji line the other way round); Tasks' result is kept when it removes the date itself, or there was none. Failed on the old code.
+- [x] **Desktop** (2026-12-16, macOS, Tasks 8.6.0): before the fix, unticking File taxes `[ completion:: 2026-12-10]` and Plain key done `[completion:: 2026-12-10]` left both dates. With the fix both became `- [ ] File taxes` / `- [ ] Plain key done`; ticking again added `✅ 2026-12-16`, and Undo put it back.
+- [x] **Android** (2026-12-16, emulator, Tasks installed): a real tap reopening File taxes `[ completion:: 2026-12-10]` wrote `- [ ] File taxes`.
+- Seen while testing: after turning Tasklines off and on in the same session with a new `main.js`, **Undo last change** said "Nothing to undo" (the view kept the old build's writer, as noted on 2026-12-05). After a restart Undo worked for a tick, a date and a reopening.
+
+## Release 1.10.1
+
+### 1.10.1 pass
+
+Batch: duration sorting (#150, #151), Dataview keys with spaces (#152), reopening through Tasks (#153). Steps run on 2026-12-16 on `main` at 0a5142e plus #153:
+
+- [x] Automated: build, lint (no warnings) and 4,694 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes, with spaced keys in the timed stream (200,000 lines, 192,059 changed, 7,941 refused; the refusal rate matches the stream without spaced keys).
+- [x] Pre-release review: duration order also drives group headings and the filter's value list; search, Reset and the range filter are unchanged; no new strings.
+- [x] Desktop (macOS, Obsidian 1.15.1): the sections above. `Project tasks.base` (16 rows, "14 open · 9 overdue") and `Task board.base` (To do, In progress, Done, Cancelled; 14 cards) render.
+  - **Turned off and on:** with Tasklines off, reopening `Project tasks.base` and `Manual tests/Other languages.md` showed "Unknown view type" in both. Turning it on redrew both (16 and 8 rows) with their saved sort, without reopening.
+  - **Arabic** (`Other languages.md`): the list mirrors right to left, with "Sarah" and "Q4" in place and the counts in order. Setting Plain task's due date wrote `📅 2026-12-24`; ticking and unticking مهمة فرعية wrote `✅ 2026-12-16` and then the line as it was; ticking سقي النباتات (recurring) was refused with the digits notice and the note unchanged; ticking مراجعة التقرير wrote `✅ 2026-12-16`, keeping its due date and priority. Board and calendar moves weren't repeated: they use the same date edit, and no layout changed. Obsidian switched back to English; notes put back with `git checkout -- test-vault/`.
+- [x] Android emulator (Medium Phone, API 37, 411 px wide): the sections above. **Quick pass:** the board shows 14 cards; **New task** added `- [ ] Android 1.10.1 check` to `Projects/Alpha.md`. Afterwards the repo copies were pushed back and the emulator vault matched `test-vault/` (outside `.obsidian`).
+- [x] iPhone: duration sorting (section above). The other changes add no touch, picker or keyboard behaviour.
+- [x] Windows: not run. #152 and #153 change which line text is written, not how files are read or written, line endings or paths; the Tasks interaction was checked on macOS and Android.
+- [x] Release notes: `docs/release-notes-1.10.1.md`, to paste into the GitHub release.
