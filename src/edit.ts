@@ -48,8 +48,10 @@ const DONE_EMOJI_RE = /\s*✅️?\s*\d{4}-\d{2}-\d{2}/u;
 const CANCELLED_EMOJI_RE = /\s*❌️?\s*\d{4}-\d{2}-\d{2}/u;
 const BLOCK_ID_TAIL = /\s+\^[\w-]+\s*$/u;
 
-// The value as the parser reads it (wikilinks and Markdown links may hold brackets).
-const fieldRe = (key: string): RegExp => new RegExp(`\\s*[[(]${key}::\\s*${FIELD_VALUE_BODY}[\\])]`, 'iu');
+// The value as the parser reads it (wikilinks and Markdown links may hold brackets). The key too:
+// the parser trims spaces around it, so `[due :: …]` and `( due:: …)` are the due date as well,
+// and an edit must find them rather than add a second field.
+const fieldRe = (key: string): RegExp => new RegExp(`\\s*[[(] *${key} *::\\s*${FIELD_VALUE_BODY}[\\])]`, 'iu');
 
 /**
  * First match of `re` outside inline code and outside the `- [ ]` prefix. Tasks emoji (`emoji`)

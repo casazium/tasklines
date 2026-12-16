@@ -263,6 +263,53 @@
     }
   },
   {
+    "name": "Dataview: space before :: in a date key",
+    "line": "- [ ] Pay rent [due :: 2026-12-20]",
+    "expect": {
+      "due": "2026-12-20",
+      "text": "Pay rent",
+      "format": "dataview"
+    }
+  },
+  {
+    "name": "Dataview: space after the bracket, and a spaced priority",
+    "line": "- [ ] Call the bank ( due:: 2026-12-21) [ priority :: high]",
+    "expect": {
+      "due": "2026-12-21",
+      "priority": "high",
+      "text": "Call the bank"
+    }
+  },
+  {
+    "name": "Dataview: spaced completion and scheduled on a done task",
+    "line": "- [x] File taxes [scheduled :: 2026-12-01] [completion :: 2026-12-10]",
+    "expect": {
+      "status": "x",
+      "scheduled": "2026-12-01",
+      "done": "2026-12-10",
+      "text": "File taxes"
+    }
+  },
+  {
+    "name": "Dataview: spaced repeat, start and due",
+    "line": "- [ ] Water plants [repeat :: every week] [start :: 2026-12-01] [Due  :: 2026-12-07]",
+    "expect": {
+      "recurrence": "every week",
+      "start": "2026-12-01",
+      "due": "2026-12-07",
+      "text": "Water plants"
+    }
+  },
+  {
+    "name": "Dataview: spaced cancelled date",
+    "line": "- [-] Old plan [cancelled :: 2026-12-02]",
+    "expect": {
+      "status": "-",
+      "cancelled": "2026-12-02",
+      "text": "Old plan"
+    }
+  },
+  {
     "name": "mixed formats",
     "line": "- [ ] Mixed 📅 2026-07-01 [owner:: Bob]",
     "expect": {
