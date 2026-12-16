@@ -160,6 +160,31 @@ test('Tasks set to the other format: recurring refused, non-recurring falls back
 	assert.equal(r2.ok ? '' : r2.reason, 'tasks-format-mismatch');
 });
 
+test('Tasks set to the other format: reopening falls back to built-in, so the done date goes', () => {
+	// Tasks in emoji mode reopens a Dataview line by flipping the box only, leaving [completion:: …].
+	// Seen with Tasks 8.6.0 on desktop.
+	const flipOnly = (l: string) => l.replace(/\[[xX-]\]/u, '[ ]');
+	for (const [line, want] of [
+		['- [x] File taxes [completion:: 2026-11-10] [due:: 2026-11-20]', '- [ ] File taxes [due:: 2026-11-20]'],
+		['- [x] File taxes [ completion :: 2026-11-10]', '- [ ] File taxes'],
+		['- [-] Old plan (cancelled:: 2026-11-10)', '- [ ] Old plan'],
+		// The reverse: Tasks in Dataview mode leaves an emoji line's ✅.
+		['- [x] Ship 📅 2026-11-20 ✅ 2026-11-19', '- [ ] Ship 📅 2026-11-20'],
+	] as const) {
+		const r = toggleInContent(line, { line: 0, raw: line }, { ...OPTS, external: flipOnly });
+		assert.ok(r.ok && r.via === 'built-in', line);
+		assert.equal(r.content, want);
+	}
+	// When Tasks removes the date itself, its result is kept.
+	const both = (l: string) => l.replace('[x]', '[ ]').replace(/ ✅ \d{4}-\d{2}-\d{2}/u, '');
+	const kept = toggleInContent('- [x] Ship ✅ 2026-11-19', { line: 0, raw: '- [x] Ship ✅ 2026-11-19' }, { ...OPTS, external: both });
+	assert.ok(kept.ok && kept.via === 'tasks-plugin');
+	assert.equal(kept.content, '- [ ] Ship');
+	// A done task with no date: nothing to keep or drop, Tasks' result stands.
+	const bare = toggleInContent('- [x] Plain', { line: 0, raw: '- [x] Plain' }, { ...OPTS, external: flipOnly });
+	assert.ok(bare.ok && bare.via === 'tasks-plugin');
+});
+
 test('plain lines accept whichever style Tasks uses', () => {
 	const r = toggleInContent('- [ ] Plain', { line: 0, raw: '- [ ] Plain' }, { ...OPTS, external: (l) => `${l.replace('[ ]', '[x]')} [completion:: 2026-11-20]` });
 	assert.ok(r.ok && r.via === 'tasks-plugin');
