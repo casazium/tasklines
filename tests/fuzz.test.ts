@@ -362,7 +362,7 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 	if (process.env.FUZZ_CASES) console.log('fuzz stats', stats);
 });
 
-// Dataview dates with a time or odd spacing (`[due:: 2026-11-25T09:30]`, `(start::2026-11-18 08:00 )`).
+// Dataview dates with a time or odd spacing (`[due:: 2026-11-25T09:30]`, `(start::2026-11-18 08:00 )`, `[due :: …]`).
 // Its own stream and test, so the lines above stay the same for every seed. Every date change, single
 // or two at once, must keep what follows each date and leave every other field exactly as it was.
 const TIMES = ['', '', 'T09:30', 'T23:59:59', 'T10:30:00Z', 'T08:00+02:00', ' 14:15', ' 7:05'];
@@ -377,7 +377,9 @@ function genTimedLine(r: R): string {
 		const gap = pick(r, [' ', ' ', '', '  ', '\t']);
 		const tail = pick(r, ['', '', ' ']);
 		const k = chance(r, 0.15) ? key[0]!.toUpperCase() + key.slice(1) : key;
-		tokens.push(`${open}${k}::${gap}${addDays('2026-11-20', Math.floor((r() - 0.5) * 40))}${pick(r, TIMES)}${tail}${close}`);
+		// Spaces around the key, which the parser trims (`[due :: …]`, `( start:: …)`).
+		const [before, after] = pick(r, [['', ''], ['', ''], ['', ''], ['', ' '], [' ', ''], [' ', '  ']] as const);
+		tokens.push(`${open}${before}${k}${after}::${gap}${addDays('2026-11-20', Math.floor((r() - 0.5) * 40))}${pick(r, TIMES)}${tail}${close}`);
 	}
 	if (chance(r, 0.5)) tokens.push(pick(r, DV_FIELDS));
 	if (chance(r, 0.3)) tokens.push(pick(r, WORDS));
@@ -425,6 +427,11 @@ test(`fuzz: ${CASES} Dataview lines with timed dates (seed ${SEED})`, () => {
 				assert.equal(now.slice(10), was.slice(10), `${label}: what follows the ${key} date must stay → ${JSON.stringify(outLine)}`);
 				if (was.length > 10) stats.timesKept++;
 			}
+		}
+		// A date is changed where it is, never added beside a copy the parser already reads.
+		for (const key of Object.keys(p.fields)) {
+			const count = (t: typeof p) => t.fieldLists?.[key]?.length ?? (key in t.fields ? 1 : 0);
+			assert.ok(count(p) <= Math.max(count(task), 1), `${label}: ${key} written twice → ${JSON.stringify(outLine)}`);
 		}
 		assert.equal(p.status, task.status);
 		assert.equal(wordsOf(p.text), wordsOf(task.text), `${label}: description kept`);

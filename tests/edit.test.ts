@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyEdit, type EditOptions, type TaskEdit } from '../src/edit.ts';
-import { parseTaskLine, type ParsedTask } from '../src/parser.ts';
+import { parseTaskLine, statusKind, type ParsedTask } from '../src/parser.ts';
 import { editInContent, splitLines } from '../src/writeback.ts';
 import { fixtureLines } from './fixture-lines.ts';
 
@@ -44,6 +44,9 @@ function fieldsKept(kind: string, before: ParsedTask, after: ParsedTask): void {
 	}
 }
 
+/** How many times a Dataview key is on the line (the parser keeps every value of a repeated key). */
+const fieldCount = (t: ParsedTask, key: string): number => t.fieldLists?.[key]?.length ?? (Object.prototype.hasOwnProperty.call(t.fields, key) ? 1 : 0);
+
 const EDITS: Array<[string, TaskEdit, (t: ParsedTask) => void]> = [
 	['due', { kind: 'date', field: 'due', value: '2030-01-02' }, (t) => assert.equal(t.due, '2030-01-02')],
 	['due', { kind: 'date', field: 'due', value: null }, (t) => assert.equal(t.due, undefined)],
@@ -70,6 +73,11 @@ for (const f of fixtures) {
 			assert.ok(after);
 			check(after);
 			fieldsKept(kind, before, after);
+			// An edit changes a field where it is, or adds one: it never leaves a second copy beside the first.
+			for (const key of Object.keys(after.fields)) assert.ok(fieldCount(after, key) <= Math.max(fieldCount(before, key), 1), `${key} written twice: ${lines[1]?.text}`);
+			// Leaving done or cancelled takes that date off, whichever way it is written.
+			if (kind === 'status' && statusKind(before.status) === 'done') assert.equal(after.done, undefined, `done date left on: ${lines[1]?.text}`);
+			if (kind === 'status' && statusKind(before.status) === 'cancelled') assert.equal(after.cancelled, undefined, `cancelled date left on: ${lines[1]?.text}`);
 			// A removed field takes its spelling with it; every key still there keeps its spelling.
 			for (const [key, name] of Object.entries(after.fieldNames ?? {})) assert.equal(name, before.fieldNames?.[key], `${key} keeps its spelling`);
 			for (const key of Object.keys(before) as Array<keyof ParsedTask>) {
@@ -125,6 +133,33 @@ test('invalid edits are refused, file unchanged', () => {
 test('a no-op edit reports changed: false', () => {
 	const r = editInContent('- [ ] A ⏫', { line: 0, raw: '- [ ] A ⏫' }, { kind: 'priority', value: 'high' }, OPTS);
 	assert.ok(r.ok && !r.changed);
+});
+
+test('fields with spaces around the key are changed where they are, never added twice', () => {
+	// The parser trims the key, so `[due :: …]` is the due date; edits must find it too.
+	assert.equal(edit('- [ ] A [due :: 2026-01-01]', { kind: 'date', field: 'due', value: '2026-02-02' }), '- [ ] A [due :: 2026-02-02]');
+	assert.equal(edit('- [ ] A [ due:: 2026-01-01] #x', { kind: 'date', field: 'due', value: '2026-02-02' }), '- [ ] A [ due:: 2026-02-02] #x');
+	assert.equal(edit('- [ ] A (Due  :: 2026-01-01)', { kind: 'date', field: 'due', value: '2026-02-02' }), '- [ ] A (Due  :: 2026-02-02)');
+	assert.equal(edit('- [ ] A [due :: 2026-01-01T10:30]', { kind: 'date', field: 'due', value: '2026-02-02' }), '- [ ] A [due :: 2026-02-02T10:30]', 'the time stays');
+	assert.equal(edit('- [ ] A [due :: 2026-01-01] [owner:: me]', { kind: 'date', field: 'due', value: null }), '- [ ] A [owner:: me]');
+	assert.equal(edit('- [ ] A [scheduled :: 2026-01-01]', { kind: 'date', field: 'scheduled', value: '2026-02-02' }), '- [ ] A [scheduled :: 2026-02-02]');
+	assert.equal(edit('- [ ] A [start :: 2026-01-01]', { kind: 'date', field: 'start', value: '2026-02-02' }), '- [ ] A [start :: 2026-02-02]');
+	assert.equal(
+		edit('- [ ] A [start :: 2026-01-01] [due :: 2026-01-08]', { kind: 'dates', changes: [{ field: 'start', value: '2026-02-01' }, { field: 'due', value: '2026-02-08' }] }),
+		'- [ ] A [start :: 2026-02-01] [due :: 2026-02-08]',
+	);
+	assert.equal(edit('- [ ] A [priority :: high]', { kind: 'priority', value: 'low' }), '- [ ] A [priority :: low]');
+	assert.equal(edit('- [ ] A [ priority:: high] [due:: 2026-01-01]', { kind: 'priority', value: 'none' }), '- [ ] A [due:: 2026-01-01]');
+	assert.equal(edit('- [ ] A [repeat :: every week]', { kind: 'recurrence', value: 'every day' }), '- [ ] A [repeat :: every day]');
+	assert.equal(edit('- [ ] A [repeat :: every week] [due:: 2026-01-01]', { kind: 'recurrence', value: null }), '- [ ] A [due:: 2026-01-01]');
+	// Leaving done or cancelled takes the spaced date off; arriving adds the usual `key::` field.
+	assert.equal(edit('- [x] A [completion :: 2026-11-01] [due:: 2026-01-01]', { kind: 'status', value: ' ' }), '- [ ] A [due:: 2026-01-01]');
+	assert.equal(edit('- [-] A ( cancelled :: 2026-11-01)', { kind: 'status', value: ' ' }), '- [ ] A');
+	assert.equal(edit('- [x] A [completion :: 2026-11-01] [due:: 2026-01-01]', { kind: 'status', value: '-' }), '- [-] A [due:: 2026-01-01] [cancelled:: 2026-11-20]');
+	assert.equal(edit('- [ ] A [due :: 2026-01-01]', { kind: 'status', value: 'x' }), '- [x] A [due :: 2026-01-01] [completion:: 2026-11-20]');
+	// A longer key that ends or starts with the same word is another field.
+	assert.equal(edit('- [ ] A [overdue :: 2026-01-01]', { kind: 'date', field: 'due', value: '2026-02-02' }), '- [ ] A [overdue :: 2026-01-01] [due:: 2026-02-02]');
+	assert.equal(edit('- [ ] A [due date :: 2026-01-01]', { kind: 'date', field: 'due', value: '2026-02-02' }), '- [ ] A [due date :: 2026-01-01] [due:: 2026-02-02]');
 });
 
 test('status: cancelled dates follow the cancelled status, in the line’s style', () => {
