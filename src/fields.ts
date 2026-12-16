@@ -49,57 +49,77 @@ export function fieldValues(task: { fields: Record<string, string>; fieldLists?:
 // `12`, `-3.5`, `$1,200`, `€ 5`. A decimal comma (`1,5`) stays text: it can't be told from thousands.
 const NUMBER_VALUE = /^([-+]?)\s*[$€£¥]?\s*([-+]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?$/u;
 
-/** A field value as a number, or null when it isn't one. */
+/** A field value as a number, or null when it isn't one (or is too long to be a finite one). */
 export function fieldNumber(value: string): number | null {
 	const m = NUMBER_VALUE.exec(value.trim());
 	if (!m || (m[1] && m[2])) return null;
 	const n = Number(`${m[3]?.replace(/,/g, '') ?? ''}${m[4] ?? ''}`);
+	// Hundreds of digits read as Infinity, and Infinity - Infinity would make the sort's compare NaN.
+	if (!Number.isFinite(n)) return null;
 	return (m[1] || m[2]) === '-' ? -n : n;
 }
+
+type DurationUnit = 'y' | 'mo' | 'w' | 'd' | 'h' | 'm' | 's';
 
 // Seconds in each unit. A month and a year use Dataview's (Luxon's) casual lengths, 30 and 365
 // days: only for ordering, never for date arithmetic.
 const DAY = 86400;
-const UNIT_SECONDS: Readonly<Record<string, number>> = { y: 365 * DAY, mo: 30 * DAY, w: 7 * DAY, d: DAY, h: 3600, m: 60, s: 1 };
+const UNIT_SECONDS: Readonly<Record<DurationUnit, number>> = { y: 365 * DAY, mo: 30 * DAY, w: 7 * DAY, d: DAY, h: 3600, m: 60, s: 1 };
 
 // ISO 8601 / RFC 5545: `P2W`, `P1DT6H`, `PT1H30M`, `PT0.5H`. Upper or lower case. Every part is
 // optional, but at least one must be there, and a `T` needs a time part after it.
 const ISO_DURATION = /^P(?:(\d+(?:[.,]\d+)?)Y)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)W)?(?:(\d+(?:[.,]\d+)?)D)?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/iu;
-const ISO_UNITS = ['y', 'mo', 'w', 'd', 'h', 'm', 's'] as const;
+const ISO_UNITS: readonly DurationUnit[] = ['y', 'mo', 'w', 'd', 'h', 'm', 's'];
 
-// Dataview's short and long forms: `2h`, `30m`, `1h 30m`, `1h30m`, `2 days`, `1 hour, 30 minutes`.
-// `m` is minutes and `mo` months, as in Dataview.
-const SHORT_PART = /(\d+(?:\.\d+)?)\s*(years?|yrs?|y|months?|mos?|weeks?|wks?|w|days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?!\p{L})\s*,?\s*/iuy;
-const SHORT_UNIT: Readonly<Record<string, string>> = { y: 'y', yr: 'y', yrs: 'y', year: 'y', years: 'y', mo: 'mo', mos: 'mo', month: 'mo', months: 'mo', w: 'w', wk: 'w', wks: 'w', week: 'w', weeks: 'w', d: 'd', day: 'd', days: 'd', h: 'h', hr: 'h', hrs: 'h', hour: 'h', hours: 'h', m: 'm', min: 'm', mins: 'm', minute: 'm', minutes: 'm', s: 's', sec: 's', secs: 's', second: 's', seconds: 's' };
+/** The unit words of Dataview's forms. `m` is minutes and `mo` months, as in Dataview. */
+export const DURATION_WORDS: Readonly<Record<string, DurationUnit>> = {
+	y: 'y', yr: 'y', yrs: 'y', year: 'y', years: 'y',
+	mo: 'mo', mos: 'mo', month: 'mo', months: 'mo',
+	w: 'w', wk: 'w', wks: 'w', week: 'w', weeks: 'w',
+	d: 'd', day: 'd', days: 'd',
+	h: 'h', hr: 'h', hrs: 'h', hour: 'h', hours: 'h',
+	m: 'm', min: 'm', mins: 'm', minute: 'm', minutes: 'm',
+	s: 's', sec: 's', secs: 's', second: 's', seconds: 's',
+};
+
+// Dataview's forms: `2h`, `30m`, `1h 30m`, `1h30m`, `2 days`, `1 hour, 30 minutes`. One part per
+// match, with the comma or spaces after it. The words come from DURATION_WORDS, longest first, so
+// the two can't disagree. Every part starts with a digit, so a word that runs on into more letters
+// (`2hx`, `5mon`) leaves text no part matches, and the value isn't a duration.
+const SHORT_PART = new RegExp(
+	`(\\d+(?:\\.\\d+)?)\\s*(${Object.keys(DURATION_WORDS).sort((a, b) => b.length - a.length).join('|')})\\s*,?\\s*`,
+	'iuy',
+);
 
 /**
  * A field value as a length of time in seconds, or null when it isn't a duration: ISO 8601 /
- * RFC 5545 (`PT1H30M`, `P2W`) or Dataview's forms (`1h 30m`, `2 days`). For sorting only.
+ * RFC 5545 (`PT1H30M`, `P2W`) or Dataview's forms (`1h 30m`, `2 days`). Parts repeat and add up
+ * (`1h 1h`), as in Dataview. For sorting only.
  */
 export function fieldDuration(value: string): number | null {
 	const v = value.trim();
 	if (!v) return null;
+	let total = 0;
 	const iso = ISO_DURATION.exec(v);
 	if (iso) {
 		if (/T$/iu.test(v) || v.length === 1) return null;
-		let total = 0;
 		ISO_UNITS.forEach((unit, i) => {
 			const part = iso[i + 1];
-			if (part) total += Number(part.replace(',', '.')) * (UNIT_SECONDS[unit] ?? 0);
+			if (part) total += Number(part.replace(',', '.')) * UNIT_SECONDS[unit];
 		});
-		return total;
+	} else {
+		// A part takes the comma after it, so `2h,` would pass: a list has to end in a part.
+		if (/,\s*$/u.test(v)) return null;
+		for (let at = 0; at < v.length; at = SHORT_PART.lastIndex) {
+			SHORT_PART.lastIndex = at;
+			const m = SHORT_PART.exec(v);
+			const unit = m ? DURATION_WORDS[(m[2] ?? '').toLowerCase()] : undefined;
+			if (!m || !unit) return null;
+			total += Number(m[1]) * UNIT_SECONDS[unit];
+		}
 	}
-	let total = 0;
-	let at = 0;
-	while (at < v.length) {
-		SHORT_PART.lastIndex = at;
-		const m = SHORT_PART.exec(v);
-		if (!m) return null;
-		total += Number(m[1]) * (UNIT_SECONDS[SHORT_UNIT[(m[2] ?? '').toLowerCase()] ?? ''] ?? 0);
-		at = SHORT_PART.lastIndex;
-	}
-	// A part takes the comma after it, so `2h,` would pass: a list has to end in a part.
-	return /,\s*$/u.test(v) ? null : total;
+	// Hundreds of digits read as Infinity, as for numbers.
+	return Number.isFinite(total) ? total : null;
 }
 
 const WIKILINK = '\\[\\[[^\\]]*\\]\\]';
