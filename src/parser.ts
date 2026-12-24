@@ -102,7 +102,7 @@ const OPAQUE_SPAN = /\[\[[^\]]*\]\]|\]\([^)]*\)|%%.*?%%/gu;
  * Where the inline code is, as CommonMark reads it: a run of backticks closes at the next run of
  * the same length, a run with no partner is literal, and a backslash escapes a backtick outside code.
  */
-function codeRanges(text: string): Array<[number, number]> {
+export function codeRanges(text: string): Array<[number, number]> {
 	const ranges: Array<[number, number]> = [];
 	const runAt = (from: number) => {
 		let end = from;

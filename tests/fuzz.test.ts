@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { maskInline, parseTaskLine, statusKind, textWithoutTags, type Priority } from '../src/parser.ts';
 import { editInContent, insertTaskInContent, splitLines, toggleInContent, type ToggleOptions } from '../src/writeback.ts';
 import { textSpan, type TaskEdit } from '../src/edit.ts';
+import { shownWords } from '../src/inline-text.ts';
 import { addDays } from '../src/query.ts';
 
 const CASES = Number(process.env.FUZZ_CASES ?? 3000);
@@ -148,6 +149,19 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 			const left = parseTaskLine(`- [ ] ${shown}`)?.tags ?? [];
 			assert.ok(left.every((x) => task.tags.includes(x)), `${label}: hiding tags made a new tag: ${JSON.stringify(left)}`);
 		}
+
+		// 1c. The words shown (display only): never empty, no word added or out of order, and none lost
+		// outside a link, whose address or note may give way to its own words.
+		const letters = (s: string) => [...s.replace(/[^\p{L}\p{N}]/gu, '')];
+		const asShown = shownWords(task.text);
+		if (task.text.trim()) assert.ok(asShown.trim(), `${label}: no words shown`);
+		const written = letters(task.text);
+		let from = 0;
+		for (const ch of letters(asShown)) {
+			while (from < written.length && written[from] !== ch) from++;
+			assert.ok(from++ < written.length, `${label}: words shown that aren't written: ${JSON.stringify(asShown)}`);
+		}
+		if (!/\]\(|\[\[/.test(task.text)) assert.deepEqual(letters(asShown), written, `${label}: words lost: ${JSON.stringify(asShown)}`);
 
 		const opts: ToggleOptions = { ...BASE, plainGetsEmojiDate: chance(r, 0.5), completionDate: chance(r, 0.85) ? 'auto' : 'off', newFieldFormat: chance(r, 0.5) ? 'tasks-emoji' : 'dataview' };
 		const { doc, line } = genDoc(r, raw);

@@ -153,3 +153,55 @@ test('Hide tags: search finds the words as shown and the line as written', () =>
 	assert.deepEqual(find('call sam', true), ['#work Call Sam #urgent']);
 	assert.deepEqual(find('nothing', true), []);
 });
+
+// Links and other Markdown in a task's text: search and sort go by the words shown.
+const LINKED = [
+	row('- [ ] [[Zed|Ask Ann]] about it', 'A', 0),
+	row('- [ ] **Call** [[Jim Smith]]', 'A', 0),
+	row('- [ ] [Budget](https://example.com/aaa) review #work', 'A', 0),
+	row('- [ ] Zip files', 'A', 0),
+];
+
+test('Markdown in task text: sorting goes by the words shown', () => {
+	const byText = q({ sort: [{ key: 'text', desc: false }], group: 'none' });
+	const order = [0, 2, 1, 3].map((i) => LINKED[i]!.task.text);
+	assert.deepEqual(texts(applyQuery([...LINKED].reverse(), byText, TODAY)), order);
+	assert.deepEqual(texts(applyQuery(LINKED, { ...byText, sort: [{ key: 'text', desc: true }] }, TODAY)), [...order].reverse());
+	assert.deepEqual(texts(applyQuery([...LINKED].reverse(), byText, TODAY, { hideTags: true })), order);
+});
+
+test('Markdown in task text: search finds the words shown and the text as written', () => {
+	const find = (text: string, hideTags?: boolean) => texts(applyQuery(LINKED, q({ text, group: 'none' }), TODAY, { hideTags })).map((x) => LINKED.findIndex((l) => l.task.text === x));
+	assert.deepEqual(find('call jim'), [1]);
+	assert.deepEqual(find('CALL JIM'), [1]);
+	assert.deepEqual(find('[[jim'), [1]);
+	assert.deepEqual(find('**call**'), [1]);
+	assert.deepEqual(find('ask ann about'), [0]);
+	assert.deepEqual(find('zed'), [0], 'the note behind an alias');
+	assert.deepEqual(find('example.com'), [2], 'the address behind a link');
+	assert.deepEqual(find('budget review'), [2]);
+	assert.deepEqual(find('budget review #work', true), [2], 'the words shown, with a hidden tag');
+	assert.deepEqual(find('ann it'), []);
+	assert.deepEqual(find('call zed'), []);
+	assert.equal(find('').length, LINKED.length);
+});
+
+test('search and sort: the due, note, priority and status keys are unchanged by Markdown in the text', () => {
+	const rows = [
+		row('- [x] **B** task 📅 2026-11-25', 'Beta', 1),
+		row('- [ ] [[A]] task ⏫', 'Alpha', 0),
+		row('- [/] ==C== task 🔽 📅 2026-11-21', 'Gamma', 2),
+	];
+	const by = (key: string, desc = false) => sortRows(rows, [{ key, desc }]).map((r) => rows.indexOf(r));
+	assert.deepEqual(by('note'), [1, 0, 2]);
+	assert.deepEqual(by('note', true), [2, 0, 1]);
+	assert.deepEqual(by('priority'), [1, 0, 2]);
+	assert.deepEqual(by('status'), [1, 2, 0]);
+	assert.deepEqual(by('due'), [2, 0, 1], 'no date sorts last');
+	assert.deepEqual(by('text'), [1, 0, 2]);
+	const find = (due: 'has' | 'none', text = '') => texts(applyQuery(rows, q({ due, text, group: 'none' }), TODAY)).length;
+	assert.equal(find('has'), 2);
+	assert.equal(find('none'), 1);
+	assert.equal(find('has', 'b task'), 1);
+	assert.equal(find('none', 'b task'), 0);
+});
