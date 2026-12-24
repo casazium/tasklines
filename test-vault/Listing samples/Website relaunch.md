@@ -7,17 +7,17 @@ owner: Ana
 Sample project for the Task timeline listing images (`Listing samples/Website relaunch.base`). Section names sort in project order; task names are short so they fit the phone's name column.
 
 ## Analysis
-- [x] Kick-off 🛫 2026-11-24 📅 2026-11-25 ✅ 2026-11-25
-- [/] Audit 🛫 2026-11-26 📅 2026-12-03 🆔 audit
-- [ ] Sitemap 🛫 2026-11-30 📅 2026-12-07 🆔 wire ⛔ audit
+- [x] Kick-off 🛫 2026-12-15 📅 2026-12-16 ✅ 2026-12-16
+- [/] Audit 🛫 2026-12-17 📅 2026-12-24 🆔 audit
+- [ ] Sitemap 🛫 2026-12-21 📅 2026-12-28 🆔 wire ⛔ audit
 
 ## Build
-- [/] Build site [start:: 2026-12-02] [due:: 2026-12-18] [id:: build]
-	- [ ] Theme [start:: 2026-12-02] [due:: 2026-12-09]
-	- [ ] Pages [start:: 2026-12-08] [due:: 2026-12-15] [dependsOn:: wire]
-	- [ ] URLs [start:: 2026-12-14] [due:: 2026-12-17]
-- [ ] Testing 🔼 🛫 2026-12-12 📅 2026-12-18
+- [/] Build site [start:: 2026-12-23] [due:: 2027-01-08] [id:: build]
+	- [ ] Theme [start:: 2026-12-23] [due:: 2026-12-30]
+	- [ ] Pages [start:: 2026-12-29] [due:: 2027-01-05] [dependsOn:: wire]
+	- [ ] URLs [start:: 2027-01-04] [due:: 2027-01-07]
+- [ ] Testing 🔼 🛫 2027-01-02 📅 2027-01-08
 
 ## Launch
-- [ ] Go live ⏫ 📅 2026-12-21 ⛔ build
-- [ ] Email 🛫 2026-12-21 📅 2026-12-22
+- [ ] Go live ⏫ 📅 2027-01-11 ⛔ build
+- [ ] Email 🛫 2027-01-11 📅 2027-01-12
