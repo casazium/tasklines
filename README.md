@@ -10,7 +10,7 @@
 
 [![Video thumbnail: Tasklines for Obsidian, your tasks inside Bases, as a table, board, matrix and calendar](docs/screenshots/demo-video.jpg)](https://youtu.be/aes_OPfhGVg)
 
-![Tasks from four notes in a Tasklines view, grouped by area, with overdue tasks tinted red, today's orange, and cost, estimate and the note's owner as columns](docs/screenshots/overview.png)
+![Tasks from four notes in a Tasklines view, grouped by area, with overdue tasks tinted red, today's orange, links in two tasks' text, and cost, estimate and the note's owner as columns](docs/screenshots/overview.png)
 
 ![A due date being edited in place, in a view grouped by owner](docs/screenshots/editing.png)
 
