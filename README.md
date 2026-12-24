@@ -75,6 +75,9 @@ views:
   - **Group** by a field at either level. A field holding several links, such as `[link:: [[Plan]], [[Budget]]]`, puts the task under each link, the way tags do.
   - **Filter by field** with **is any of** (pick values found on your tasks), **has a value**, **has no value**, **contains** (ignores case and emoji variants), or **is between** for numbers. Several field filters all apply.
   - Fields aren't part of the task text search: use **contains** instead.
+
+  ![Tasks from three notes grouped by their context field and sorted by estimate, with context, cost and estimate as columns](docs/screenshots/field-columns.png)
+
 - **Counts:** group headers and the line above the table show open, overdue and done counts.
 - **Color** (in the view's config menu, in the list, the board, the calendar and the timeline) tints tasks with a bar on their leading edge and a faint wash, in your theme's colours:
   - **Due date:** overdue tasks red, tasks due today orange.

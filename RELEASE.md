@@ -115,6 +115,7 @@ Status as of 0.9.9 (checked against the docs on 2026-11-20): ✅ done · ⬜ nee
 | `overview.png` | `Project tasks.base` → **Open tasks** in `test-vault/`, set to **Then by** Section, **Color** Due date and the Section column off: tasks grouped by `area` then section, overdue ones red, with note columns, the toolbar and the counts line |
 | `editing.png` | **Due soon by owner**: a **Due** cell being edited |
 | `timeline.png` | `Listing samples/Website relaunch.base` → **Timeline** (Days zoom, grouped by section, **Color** Priority): bars, summary bars, subtasks, Waiting hatching, a diamond and the today line. The sample's dates are fixed around 2026-12-01; move them if today's line falls outside |
+| `field-columns.png` | `Screenshot samples/Field columns.base` → **Open tasks**, sidebar collapsed: tasks grouped by the `context` field and sorted by `estimate`, with the context, cost and estimate columns and **Filter by field** in the toolbar. The sample's dates are in January 2027 |
 | `new-task.png` | The **New task** window over the view |
 | `mobile.png` | The view on a phone (Android emulator), with taller rows and the folded toolbar |
 | `board.png` | `Task board.base` → **By status**, **Color** Due date: the four status columns, overdue cards red and today's orange |

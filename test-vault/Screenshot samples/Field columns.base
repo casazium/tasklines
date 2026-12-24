@@ -1,0 +1,20 @@
+filters:
+  and:
+    - file.inFolder("Screenshot samples")
+views:
+  - type: tasklines
+    name: Open tasks
+    order:
+      - file.name
+    taskCol_status: false
+    taskCol_priority: false
+    taskCol_due: true
+    taskField_estimate: true
+    taskField_cost: true
+    taskField_context: true
+    taskQuery:
+      statuses: [todo, in-progress]
+      sort:
+        - key: field:estimate
+          desc: false
+      group: field:context
