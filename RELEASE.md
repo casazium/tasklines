@@ -114,7 +114,7 @@ Status as of 0.9.9 (checked against the docs on 2026-11-20): ✅ done · ⬜ nee
 | --- | --- |
 | `overview.png` | `Project tasks.base` → **Open tasks** in `test-vault/`, set to **Then by** Section, **Color** Due date and the Section column off: tasks grouped by `area` then section, overdue ones red, with note columns, the toolbar and the counts line |
 | `editing.png` | **Due soon by owner**: a **Due** cell being edited |
-| `timeline.png` | `Listing samples/Website relaunch.base` → **Timeline** (Days zoom, grouped by section, **Color** Priority): bars, summary bars, subtasks, Waiting hatching, a diamond and the today line. The sample's dates are fixed around 2026-12-01; move them if today's line falls outside |
+| `timeline.png` | `Listing samples/Website relaunch.base` → **Timeline** (Days zoom, grouped by section, **Color** Priority): bars, summary bars, subtasks, Waiting hatching, a diamond and the today line. The image was taken with the sample's dates around 2026-12-01; they have since moved to 2026-12-24. Move them again if today's line falls outside |
 | `field-columns.png` | `Screenshot samples/Field columns.base` → **Open tasks**, sidebar collapsed: tasks grouped by the `context` field and sorted by `estimate`, with the context, cost and estimate columns and **Filter by field** in the toolbar. The sample's dates are in January 2027 |
 | `new-task.png` | The **New task** window over the view |
 | `mobile.png` | The view on a phone (Android emulator), with taller rows and the folded toolbar |
@@ -125,13 +125,20 @@ Status as of 0.9.9 (checked against the docs on 2026-11-20): ✅ done · ⬜ nee
 
 `docs/listing/` holds the community directory's listing images. **The plugin's page takes at most 5 desktop and 5 phone images**, so the folder holds exactly those ten, numbered in upload order; when a release needs a new one, choose which to drop rather than adding a sixth.
 
-- **Desktop**, 1200×800: dark theme, sidebar collapsed, window resized to 1200×800 (the board at 92% zoom so its four columns fit). `desktop-1-overview`, `desktop-2-timeline`, `desktop-3-board`, `desktop-4-urgent` and `desktop-5-calendar` are the `overview.png`, `timeline.png`, `board.png`, `urgent.png` and `calendar.png` scenes. (1.5.0 dropped `desktop-5-bulk`: select mode is on the phone set. 1.7.0's timeline replaced `desktop-2-editing`.) The window can be resized from the developer tools with `require('@electron/remote').getCurrentWindow().setSize(1200, 800)`.
+Except for the timeline, every image uses `test-vault/Showcase/Tasks.base`: four notes of realistic tasks, so the listing never shows test data. Its dates, and those of `Listing samples/Website relaunch`, are set around 2026-12-24; move them all by the same number of days before a retake, so a few tasks are overdue and a few due today.
+
+- **Desktop**, 1200×800: dark theme, sidebar collapsed, status bar hidden, captured at 2× and scaled down.
+  - `desktop-1-overview`: **Open tasks**, grouped by `area`, **Color** Due date, with the cost and estimate field columns and the owner property.
+  - `desktop-2-timeline`: `Listing samples/Website relaunch.base` → **Timeline**.
+  - `desktop-3-board`: **Board**, captured in a 1310 px wide window so its four columns fit.
+  - `desktop-4-urgent`: **Urgent and important**.
+  - `desktop-5-calendar`: **Calendar**, scrolled to the end of the month.
 - **Phone**, 900×1600: the top 1080×1920 of an Android emulator screenshot (light theme), scaled.
-  - `mobile-1-list`: **All tasks by section** set to To do and In progress, grouped by due bucket then note, **Color** Note property `owner`.
-  - `mobile-2-board`: **By status**, **Color** Due date.
-  - `mobile-3-timeline`: `Listing samples/Website relaunch.base` → **Timeline** at **Weeks** zoom, the chart scrolled so Go live shows (replaced `mobile-3-card-menu` in 1.7.0). The sample's task names are short so they fit the phone's name column.
-  - `mobile-4-agenda`: **Agenda**, **Color** Priority.
-  - `mobile-5-select`: **Calendar** (the agenda on phones), **Color** Priority, in select mode with Overdue selected but one task and Today selected.
+  - `mobile-1-list`: **Open tasks**.
+  - `mobile-2-board`: **Board**.
+  - `mobile-3-timeline`: `Listing samples/Website relaunch.base` → **Timeline** at **Weeks** zoom. The sample's task names are short so they fit the phone's name column.
+  - `mobile-4-agenda`: **Agenda**.
+  - `mobile-5-select`: **Agenda** in select mode with Overdue selected.
 
 Upload them on the plugin's page at community.obsidian.md, replacing the old set.
 

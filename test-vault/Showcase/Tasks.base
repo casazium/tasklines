@@ -1,0 +1,56 @@
+filters:
+  and:
+    - file.inFolder("Showcase")
+    - file.ext == "md"
+views:
+  - type: tasklines
+    name: Open tasks
+    order:
+      - file.name
+      - note.owner
+    colorBy: due
+    taskCol_status: false
+    taskCol_priority: true
+    taskCol_due: true
+    taskField_estimate: true
+    taskField_cost: true
+    taskQuery:
+      statuses: [todo, in-progress]
+      sort:
+        - key: due
+          desc: false
+      group: prop:note.area
+  - type: tasklines-board
+    name: Board
+    showToolbar: false
+    boardField: status
+    colorBy: due
+    taskQuery:
+      doneWithinDays: 30
+      sort:
+        - key: due
+          desc: false
+  - type: tasklines-board
+    name: Urgent and important
+    showToolbar: false
+    boardField: eisenhower
+    colorBy: due
+    taskQuery:
+      statuses: [todo, in-progress]
+      sort:
+        - key: due
+          desc: false
+  - type: tasklines-calendar
+    name: Calendar
+    showToolbar: false
+    calendarField: due
+    colorBy: priority
+    taskQuery:
+      statuses: [todo, in-progress]
+  - type: tasklines-calendar
+    name: Agenda
+    calendarField: due
+    calendarLayout: agenda
+    colorBy: priority
+    taskQuery:
+      statuses: [todo, in-progress]
