@@ -4,11 +4,12 @@
 import { boardLayout, type BoardColumn, type BoardField, type BoardLayout, type BoardMove } from './board.ts';
 import type { IndexedTask } from './extract.ts';
 import type { IndexStats } from './indexer.ts';
-import { statusKind, textWithoutTags } from './parser.ts';
+import { statusKind } from './parser.ts';
 import { t, tn } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import { drawTint, drawWaiting, type ViewRow } from './view.ts';
+import { drawOpenButton, drawTaskText, findFocus, openNoteChoice, taskWords, type LinkHooks } from './task-text.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 
 /** Cards drawn per column before a "Show more" button; keeps huge columns cheap to draw. */
@@ -20,7 +21,8 @@ let columnCount = 0;
 export interface MenuChoice {
 	label: string;
 	disabled?: boolean;
-	run: () => void;
+	/** `ev` is the click or key press that chose it. */
+	run: (ev?: MouseEvent | KeyboardEvent) => void;
 }
 
 export interface BoardInput {
@@ -29,6 +31,8 @@ export interface BoardInput {
 	tint?: (row: ViewRow) => Tint | null;
 	/** The view's Hide tags option: show each task's text without its tags. */
 	hideTags?: boolean;
+	/** Following links in task text. */
+	links: LinkHooks;
 	/** Tasks before task-level filters, for the "N filtered out" count. */
 	total: number;
 	today: string;
@@ -148,7 +152,7 @@ export class TaskBoard {
 		const move = input.moveFor(task, column);
 		if (!move) return;
 		const changed = await input.move(task, move, column);
-		if (changed) this.announce(t('board.moved', { task: task.text, place: column.label }));
+		if (changed) this.announce(t('board.moved', { task: taskWords(task), place: column.label }));
 	}
 
 	private draw(input: BoardInput): void {
@@ -275,12 +279,12 @@ export class TaskBoard {
 
 		const top = card.createDiv({ cls: 'tasklines-card-top' });
 		const open = kind !== 'done' && kind !== 'cancelled';
-		if (input.selection?.active) drawSelectBox(top, card, task, input.selection);
+		if (input.selection?.active) drawSelectBox(top, card, task, input.selection, input.hideTags);
 		else {
 			const box = top.createEl('input', {
 				type: 'checkbox',
 				cls: 'task-list-item-checkbox tasklines-checkbox',
-				attr: { 'aria-label': kind === 'done' || kind === 'cancelled' ? t('task.reopen', { task: task.text }) : t('task.complete', { task: task.text }), 'data-task': task.status, 'data-focus-key': 'check' },
+				attr: { 'aria-label': kind === 'done' || kind === 'cancelled' ? t('task.reopen', { task: taskWords(task) }) : t('task.complete', { task: taskWords(task) }), 'data-task': task.status, 'data-focus-key': 'check' },
 			});
 			if (task.recurrence && open && !input.tasksPluginAvailable) {
 				box.addClass('tasklines-needs-tasks');
@@ -295,17 +299,12 @@ export class TaskBoard {
 				box.setAttr('aria-disabled', 'true');
 				void input.toggleTask(task).finally(() => box.removeAttribute('aria-disabled'));
 			});
-			const link = top.createEl('a', { text: (input.hideTags ? textWithoutTags(task.text) : task.text) || t('common.empty'), href: '#', cls: 'tasklines-open tasklines-card-text', attr: { title: task.text, draggable: 'false' } });
-			link.setAttr('aria-label', t('task.openAt', { task: task.text, path: task.path, line: task.line + 1 }));
-			link.dataset.focusKey = 'open';
-			link.addEventListener('click', (ev) => {
-				ev.preventDefault();
-				input.openTask(task.path, task.line, ev.metaKey || ev.ctrlKey);
-			});
+			drawTaskText(top, task, input, 'tasklines-card-text');
+			drawOpenButton(top, task, input);
 			const menuBtn = top.createEl('button', {
 				cls: 'clickable-icon tasklines-card-menu',
 				text: '⋯',
-				attr: { 'aria-label': t('task.actions', { task: task.text }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' },
+				attr: { 'aria-label': t('task.actions', { task: taskWords(task) }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' },
 			});
 			menuBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
@@ -313,6 +312,7 @@ export class TaskBoard {
 				ev.stopPropagation();
 				const from = input.columns.find((c) => c.rows.includes(row));
 				input.showMenu(menuBtn, ev, [
+					openNoteChoice(task, input),
 					{ label: t('task.editTextMenu'), run: () => input.editText(task) },
 					...input.columns
 						.filter((c) => c.target !== null)
@@ -347,7 +347,7 @@ export class TaskBoard {
 
 	private focusIn(key: string, focusKey: string): boolean {
 		const card = Array.from(this.el.querySelectorAll<HTMLElement>('.tasklines-card')).find((c) => c.dataset.key === key);
-		const target = Array.from(card?.querySelectorAll<HTMLElement>('[data-focus-key]') ?? []).find((e) => e.dataset.focusKey === focusKey);
+		const target = findFocus(card, focusKey);
 		if (target) reveal(target);
 		return !!target;
 	}

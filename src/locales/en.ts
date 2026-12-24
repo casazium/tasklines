@@ -330,6 +330,7 @@ export const en = {
 	'task.openAt': '{task} — open {path} at line {line}',
 	'task.editText': 'Edit text',
 	'task.editTextLabel': 'Edit text: {task}',
+	'task.openNote': 'Open note',
 	'task.editTextMenu': 'Edit text…',
 	'task.actions': 'Actions: {task}',
 	'stats.filteredOut': '{n} filtered out',

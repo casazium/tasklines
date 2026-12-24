@@ -5,7 +5,7 @@
 import type { MenuChoice } from './board-view.ts';
 import type { TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
-import { textWithoutTags } from './parser.ts';
+import { drawTaskText, findFocus, openNoteChoice, taskWords, type LinkHooks } from './task-text.ts';
 import { addDays, daysBetween, type RowGroup } from './query.ts';
 import { axisTicks, barFor, barLabel, canMoveBar, DAY_WIDTH, DragGesture, dragEdit, editableField, groupSpan, moveBarEdit, nameColumnWidth, pickEdit, placeBar, shortDate, singleDate, spanLabel, squeezedTick, tickSpans, timelineChoices, timelineRange, timelineSummary, treeOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type Bar, type TimelineZoom } from './timeline.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
@@ -31,6 +31,8 @@ export interface TimelineInput {
 	tint?: (row: ViewRow) => Tint | null;
 	/** The view's Hide tags option: show each task's text without its tags. */
 	hideTags?: boolean;
+	/** Following links in task text. */
+	links: LinkHooks;
 	/** Phones and tablets: a narrower name column. */
 	touch: boolean;
 	/** Words for a task waiting on others, or null. */
@@ -221,7 +223,7 @@ export class TaskTimeline {
 				this.limit += ROW_PAGE;
 				if (this.input) this.render(this.input);
 				// The button may be gone now; keyboard focus moves to the first task it brought in.
-				this.el.querySelectorAll<HTMLElement>('.tasklines-tl-row[data-key] .tasklines-open')[firstNew]?.focus();
+				this.el.querySelectorAll<HTMLElement>('.tasklines-tl-row[data-key] .tasklines-tl-menu')[firstNew]?.focus();
 			});
 		}
 
@@ -235,7 +237,7 @@ export class TaskTimeline {
 		} else if (startAtToday) scrollToToday();
 		if (focusKey) {
 			const scope = focusRow ? Array.from(this.el.querySelectorAll<HTMLElement>('[data-key]')).find((e) => e.dataset.key === focusRow) : this.el;
-			Array.from(scope?.querySelectorAll<HTMLElement>('[data-focus-key]') ?? []).find((e) => e.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
+			findFocus(scope, focusKey)?.focus({ preventScroll: true });
 		}
 	}
 
@@ -247,27 +249,22 @@ export class TaskTimeline {
 		const selecting = input.selection?.active === true;
 		// Select mode: a selection box and the text, which also toggles; no ⋯ menu and no dragging,
 		// so a tap on a row only ever selects.
-		if (selecting && input.selection) drawSelectBox(name, row, r.task, input.selection);
+		if (selecting && input.selection) drawSelectBox(name, row, r.task, input.selection, input.hideTags);
 		else this.drawName(name, r, b, input);
 		const track = row.createDiv({ cls: 'tasklines-tl-track', attr: { role: 'cell' } });
 		this.drawTrack(row, name, track, r, b, range, px, input, selecting);
 	}
 
-	/** The task's text as a link to its line, and its ⋯ menu. */
+	/** The task's text and its ⋯ menu. */
 	private drawName(name: HTMLElement, r: ViewRow, b: Bar | null, input: TimelineInput): void {
-		const link = name.createEl('a', { text: (input.hideTags ? textWithoutTags(r.task.text) : r.task.text) || t('common.empty'), href: '#', cls: 'tasklines-open', attr: { title: r.task.text } });
-		link.dataset.focusKey = 'open';
-		link.addEventListener('click', (ev) => {
-			ev.preventDefault();
-			input.openTask(r.task.path, r.task.line, ev.metaKey || ev.ctrlKey);
-		});
+		drawTaskText(name, r.task, input);
 		// One ⋯ menu per row: Edit text first (F2 also opens it), then the date changes a drag makes,
 		// for phones and keyboards, where there is no drag.
-		const menu = name.createEl('button', { cls: 'clickable-icon tasklines-card-menu tasklines-tl-menu', text: '⋯', attr: { 'aria-label': t('task.actions', { task: r.task.text }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
+		const menu = name.createEl('button', { cls: 'clickable-icon tasklines-card-menu tasklines-tl-menu', text: '⋯', attr: { 'aria-label': t('task.actions', { task: taskWords(r.task) }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
 		menu.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
-			const choices: MenuChoice[] = [{ label: t('task.editTextMenu'), run: () => input.editText(r.task) }];
+			const choices: MenuChoice[] = [openNoteChoice(r.task, input), { label: t('task.editTextMenu'), run: () => input.editText(r.task) }];
 			if (b) for (const c of timelineChoices(b)) choices.push({ label: c.label, run: () => void this.applyChoice(r.task, b, c.end, c.days, c.pick === true, input) });
 			input.showMenu?.(menu, ev, choices);
 		});
@@ -276,7 +273,7 @@ export class TaskTimeline {
 	/** The row's bar or diamond (or why there is none), its words, and its drag handles. */
 	private drawTrack(row: HTMLElement, name: HTMLElement, track: HTMLElement, r: ViewRow, b: Bar | null, range: { from: string; to: string }, px: number, input: TimelineInput, selecting: boolean): void {
 		const waiting = input.waiting?.(r.task) ?? null;
-		const base = b ? barLabel(r.task.text, b, input.today, input.locale) : t('timeline.noDatesLabel', { task: r.task.text || t('common.empty') });
+		const base = b ? barLabel(taskWords(r.task), b, input.today, input.locale) : t('timeline.noDatesLabel', { task: taskWords(r.task) });
 		const label = waiting ? `${base}${t('common.listSeparator')}${waiting}` : base;
 		const place = b ? placeBar(b, range) : null;
 		const detail = b && !place ? t('timeline.outside', { label }) : label;
@@ -362,7 +359,7 @@ export class TaskTimeline {
 						item.addClass('is-milestone');
 						item.setCssProps({ '--tl-x': `${place.left * px + px / 2 - 6}px` });
 					}
-					this.showDetail(e ? t(DRAG_DETAIL[e.field], { date: shortDate(e.value, input.today, input.locale) }) : barLabel(task.text, b, input.today, input.locale));
+					this.showDetail(e ? t(DRAG_DETAIL[e.field], { date: shortDate(e.value, input.today, input.locale) }) : barLabel(taskWords(task), b, input.today, input.locale));
 				};
 				const finish = (commit: boolean) => {
 					if (g.ended) return;
@@ -484,7 +481,7 @@ export class TaskTimeline {
 				const place = placeBar({ from: addDays(b.from, g.days), to: addDays(b.to, g.days) }, range);
 				if (place) item.setCssProps({ '--tl-x': `${place.left * px}px`, '--tl-w': `${place.width * px}px` });
 				const m = moveBarEdit(b, g.days);
-				this.showDetail(m ? this.movedWords(m, input).replace(/\.$/, '') : barLabel(task.text, b, input.today, input.locale));
+				this.showDetail(m ? this.movedWords(m, input).replace(/\.$/, '') : barLabel(taskWords(task), b, input.today, input.locale));
 			};
 			const finish = (commit: boolean) => {
 				if (g.ended) return;

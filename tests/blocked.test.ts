@@ -161,3 +161,10 @@ test('random graphs: waiting exactly when an open, other task has a named id', (
 		}
 	}
 });
+
+test('waiting words: the words shown, not the Markdown', () => {
+	const on = [task('- [ ] **Ask** [[Jim Smith|Jim]] 🆔 a1')];
+	const words = waitingLabel({ on });
+	assert.match(words, /Ask Jim/);
+	assert.doesNotMatch(words, /\*|\[/);
+});

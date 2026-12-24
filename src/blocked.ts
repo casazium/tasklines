@@ -8,6 +8,7 @@
 // - A task that depends on itself, or a finished task, is never shown as waiting.
 // - Ids are vault-wide: the task it waits on can be in another note.
 
+import { shownWords } from './inline-text.ts';
 import { statusKind } from './parser.ts';
 import { t as tr } from './i18n.ts';
 
@@ -79,7 +80,7 @@ export function waitingOn<T extends DepTask>(task: DepTask, ids: Map<string, T[]
 
 /** Words for a waiting task: "waiting on Draft the spec", "waiting on A, B and 2 more". */
 export function waitingLabel(w: Waiting): string {
-	const names = w.on.map((t) => t.text.trim() || tr('common.empty'));
+	const names = w.on.map((t) => shownWords(t.text).trim() || tr('common.empty'));
 	const shown = names.slice(0, 2);
 	const more = names.length - shown.length;
 	const list = shown.join(tr('common.listSeparator'));
