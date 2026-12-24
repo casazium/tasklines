@@ -10,7 +10,7 @@
 
 [![Video thumbnail: Tasklines for Obsidian, your tasks inside Bases, as a table, board, matrix and calendar](docs/screenshots/demo-video.jpg)](https://youtu.be/aes_OPfhGVg)
 
-![Tasks from several notes in a Tasklines view, grouped by area and then by section, with overdue tasks tinted red and the notes' properties as columns](docs/screenshots/overview.png)
+![Tasks from four notes in a Tasklines view, grouped by area, with overdue tasks tinted red, today's orange, and cost, estimate and the note's owner as columns](docs/screenshots/overview.png)
 
 ![A due date being edited in place, in a view grouped by owner](docs/screenshots/editing.png)
 
@@ -26,7 +26,7 @@ Please report problems on the [issue tracker](https://github.com/casazium/taskli
 
 Requires Obsidian 1.13 or newer with the **Bases** core plugin turned on. Works on desktop and mobile. On Obsidian 1.10 to 1.12 you'll get Tasklines 1.0.2, the last version that runs there: the list view only, without the task board, the calendar, the timeline, bulk changes, Color or a second grouping level. Update Obsidian to get the current version.
 
-<img src="docs/screenshots/mobile.png" alt="The Tasklines view on a phone, grouped by due bucket and then by note, coloured by owner, with the toolbar folded" width="270">
+<img src="docs/screenshots/mobile.png" alt="The Tasklines view on a phone, grouped by area, with overdue tasks tinted red, today's orange, and the toolbar folded" width="270">
 
 ## Quick start
 
@@ -188,7 +188,7 @@ views:
 
 ## Changing several tasks at once
 
-![Select mode in the list: the action bar above the tasks, the "work" group and its sections fully selected, two of "home" selected with a dash on its checkboxes, and the notice of the change just made with Undo](docs/screenshots/bulk.png)
+![Select mode in the list: the action bar above the tasks, the "Work" group fully selected, two tasks of "Home" selected with a dash on its checkbox, and the notice of the change just made with Undo](docs/screenshots/bulk.png)
 
 Press **Select** in the task toolbar of any Tasklines view (list, board, calendar or timeline); it stays highlighted while select mode is on, and pressing it again (or **Done**, or Escape) leaves. Each task's checkbox becomes a selection box (on the timeline, each row gets one), and tapping a task selects it too. While select mode is on, nothing can be dragged. To select several at once:
 

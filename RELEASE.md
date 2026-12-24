@@ -112,16 +112,18 @@ Status as of 0.9.9 (checked against the docs on 2026-11-20): ✅ done · ⬜ nee
 
 | File | Shows |
 | --- | --- |
-| `overview.png` | `Project tasks.base` → **Open tasks** in `test-vault/`, set to **Then by** Section, **Color** Due date and the Section column off: tasks grouped by `area` then section, overdue ones red, with note columns, the toolbar and the counts line |
-| `editing.png` | **Due soon by owner**: a **Due** cell being edited |
-| `timeline.png` | `Listing samples/Website relaunch.base` → **Timeline** (Days zoom, grouped by section, **Color** Priority): bars, summary bars, subtasks, Waiting hatching, a diamond and the today line. The image was taken with the sample's dates around 2026-12-01; they have since moved to 2026-12-24. Move them again if today's line falls outside |
+| `overview.png` | **Open tasks**: tasks grouped by `area`, **Color** Due date, with the cost and estimate field columns, the owner property and the toolbar |
+| `editing.png` | **Due soon by owner**: the **Due** cell of Draft the agenda being edited |
+| `timeline.png` | `Listing samples/Website relaunch.base` → **Timeline** (Days zoom, grouped by section, **Color** Priority): bars, summary bars, subtasks, Waiting hatching, a diamond and the today line |
 | `field-columns.png` | `Screenshot samples/Field columns.base` → **Open tasks**, sidebar collapsed: tasks grouped by the `context` field and sorted by `estimate`, with the context, cost and estimate columns and **Filter by field** in the toolbar. The sample's dates are in January 2027 |
-| `new-task.png` | The **New task** window over the view |
-| `mobile.png` | The view on a phone (Android emulator), with taller rows and the folded toolbar |
-| `board.png` | `Task board.base` → **By status**, **Color** Due date: the four status columns, overdue cards red and today's orange |
-| `calendar.png` | `Task calendar.base` → **Calendar** (month on desktop), **Color** Priority, with the No date tray |
-| `urgent.png` | `Task board.base` → **Urgent and important** with **Color** Due date (set it in the view's menu, then put the file back): the 2×2 grid with its axes |
-| `bulk.png` | The `overview.png` view in select mode: priority High set on Retro and Task inside a callout (the notice with Undo shows), then the "work" group and Fix gate and Dataview style selected. Undo the change afterwards |
+| `new-task.png` | The **New task** window over **Open tasks** |
+| `mobile.png` | The listing's `mobile-1-list.png`, scaled to 540×960 |
+| `board.png` | **Board**, **Color** Due date: the four status columns, overdue cards red and today's orange |
+| `calendar.png` | **Calendar**, **Color** Priority, scrolled to the end of the month, with the No date tray |
+| `urgent.png` | **Urgent and important**, **Color** Due date: the 2×2 grid with its axes |
+| `bulk.png` | **Open tasks** in select mode: priority High set on Order cabinet handles and Clear out the pantry (the notice with Undo shows), then Renew the passports, Book the airport shuttle and the "Work" group selected. Undo the change afterwards |
+
+Scenes that name no base are views of `test-vault/Showcase/Tasks.base`, all with the sidebar collapsed.
 
 `docs/listing/` holds the community directory's listing images. **The plugin's page takes at most 5 desktop and 5 phone images**, so the folder holds exactly those ten, numbered in upload order; when a release needs a new one, choose which to drop rather than adding a sixth.
 
@@ -142,4 +144,4 @@ Except for the timeline, every image uses `test-vault/Showcase/Tasks.base`: four
 
 Upload them on the plugin's page at community.obsidian.md, replacing the old set.
 
-To retake them: open `test-vault/` in light mode with the default theme, capture the window with `screencapture -x -o -l <window id>`, and resize with `sips -Z 1600`. Put back any notes you changed (`git checkout -- test-vault/`).
+To retake them: move the sample dates (above), open `test-vault/` in light mode with the default theme (dark for the desktop listing images), capture the window with `screencapture -x -o -l <window id>`, and resize with `sips -Z 1600`. Put back any notes you changed (`git checkout -- test-vault/`).
