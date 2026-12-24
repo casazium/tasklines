@@ -1325,3 +1325,35 @@ Batch: duration sorting (#150, #151), Dataview keys with spaces (#152), reopenin
 - [x] iPhone: duration sorting (section above). The other changes add no touch, picker or keyboard behaviour.
 - [x] Windows: not run. #152 and #153 change which line text is written, not how files are read or written, line endings or paths; the Tasks interaction was checked on macOS and Android.
 - [x] Release notes: `docs/release-notes-1.10.1.md`, to paste into the GitHub release.
+
+## Links and formatting in task text (#159, #160, discussion #61)
+
+Links, bold, italics, strikethrough, highlights and `code` drawn in every view, a button that opens the note, and search and sorting by the words shown.
+
+- Tests: `tests/inline-text.test.ts` and `tests/task-text.test.ts`, plus a check in the fuzz test that no visible word is lost, added or reordered.
+- [x] **Desktop** (2026-12-24, macOS, Obsidian 1.16.2, a separate copy of the test vault), with real mouse and keyboard input:
+  - Clicking the words in the list, board and timeline, or the note button in the list and board, opened the note at the task's line. Links in the list and board opened their note.
+  - In select mode a click on a link's words selected the task, and no links were drawn. A finished task kept its grey on hover.
+  - On a task with links: ticking, Undo and a due date changed only their own part of the line. The text editor showed the Markdown, and changing the first word left the rest as it was.
+  - Search found tasks by the words shown and by a link's address. New task kept `[[Jim Smith]]` as typed.
+- [x] **Android** (2026-12-24, emulator, Medium Phone, API 37), real taps: words, note button, note links, a web link (opened Chrome) and layout.
+- [x] **iPhone** (2026-12-24, through iPhone Mirroring): words, note button, links in the list, board and calendar, the **Open note** menu item, select mode, and `obsidian://` and web links. Found and fixed: task words kept the hover color after a tap.
+- Start the emulator with `-gpu host`: its software renderer shows slivers of other cards on the board (not a plugin bug).
+- [ ] Chinese: `task.openNote` (打开笔记) is unreviewed, like the strings still waiting on jeanys (discussion #61).
+
+## Release 1.11.0
+
+### 1.11.0 pass
+
+Batch: links and formatting in task text (#159, #160); new screenshots (#161). Steps run on 2026-12-24 on `main` at aa37296:
+
+- [x] Automated: build, lint (no warnings) and 4,727 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
+- [x] Desktop (macOS, Obsidian 1.16.2): the section above. `Project tasks.base` (14 rows, "14 open · 9 overdue") and `Task board.base` (To do, In progress, Done, Cancelled; 14 cards) render, with no console errors. Dragging a card to Done wrote `[x]` and `✅ 2026-12-24`.
+  - **Turned off and on:** with Tasklines off, `Project tasks.base` and the base in `Manual tests/Other languages.md` showed "Unknown view type: tasklines". Turning it on redrew both (14 and 7 rows) without reopening.
+  - **Arabic** (`Other languages.md`): the list, board and calendar mirror, and the week starts on Saturday. A due date, tick and untick, a board move and a calendar move each wrote only their line, with 0–9 digits.
+  - **Changed in Obsidian 1.16.2:** ticking سقي النباتات (recurring) is no longer refused. Obsidian now keeps 0–9 digits in Arabic dates, so Tasks 8.6.0 wrote both lines correctly. The refusal stays for older versions of Obsidian; it wasn't seen in this pass, only in its tests.
+  - In Arabic, the arrow beside a web link in English text overlaps the link's last letters. Obsidian's own notes do the same.
+- [x] Android emulator (Medium Phone, API 37, 411 px wide), quick pass with real taps: ticking Write announcement and Undo; Android's date picker wrote `📅 2026-11-27`; the note button; the board (14 cards); **New task** added `- [ ] Android check`. The notes were pulled back and diffed (only those lines, and `Project tasks.base` re-saved in Obsidian's own layout), then put back.
+- [x] iPhone: the section above, earlier the same day. The phone's `main.js` and `styles.css` are identical to this commit's build.
+- [x] Windows: not needed (no change to how files are read or written, line endings or paths).
+- [x] Release notes: `docs/release-notes-1.11.0.md`, to paste into the GitHub release.

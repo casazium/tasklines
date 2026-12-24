@@ -41,7 +41,7 @@ views:
 - Set a due date from the list: the line gets `📅` with 0–9 digits.
 - Move a card on the board, and a task in the calendar: the dates written use 0–9 digits.
 - Tick "Plain task with no date", then untick it: the line comes back as it was.
-- Tick "سقي النباتات" (recurring): Tasklines refuses with a notice and the note is unchanged. Tasks 8.6.0 would write Arabic-Indic digits here (obsidian-tasks-group/obsidian-tasks#4160). If a later Tasks version fixes that, the next occurrence should appear with 0–9 digits instead.
+- Tick "سقي النباتات" (recurring): with Obsidian 1.16.2 or newer, the next occurrence is added above and both lines use 0–9 digits. With Obsidian 1.15.1 and Tasks 8.6.0, Tasklines refuses with a notice and the note is unchanged, because Tasks would write Arabic-Indic digits (obsidian-tasks-group/obsidian-tasks#4160).
 - Tick "مراجعة التقرير": it is completed with `✅` and a 0–9 date, keeping its due date and priority.
 
 ## Afterwards
