@@ -4,6 +4,7 @@
 import { compareFieldValues, fieldItems, fieldValue, isFieldKey, matchesFieldFilter, normalizeFieldFilters, type FieldFilter } from './fields.ts';
 import type { IndexedTask } from './extract.ts';
 import { labels, t } from './i18n.ts';
+import { shownWords } from './inline-text.ts';
 import { statusKind, textWithoutTags, type Priority, type StatusKind } from './parser.ts';
 
 /** View options that change what a task looks like, and so how its text is searched and sorted. */
@@ -150,6 +151,16 @@ export function daysBetween(a: string, b: string): number {
 	return Math.round((t(b) - t(a)) / 86_400_000);
 }
 
+/**
+ * Whether a task's text holds a lower-case search: as written (`#shop`, `[[Jim`), or in the words
+ * shown (`talk to jim` finds `Talk to [[Jim Smith]]`, and with tags hidden `plan home` finds
+ * `Plan #home trip`).
+ */
+function textMatches(text: string, needle: string, shown: ShownText): boolean {
+	const has = (s: string) => s.toLowerCase().includes(needle);
+	return has(text) || has(shownWords(text)) || (shown.hideTags === true && (has(textWithoutTags(text)) || has(shownWords(text, true))));
+}
+
 export function matches(row: QueryRow, q: TaskQuery, today: string, shown: ShownText = {}): boolean {
 	const t = row.task;
 	if (q.statuses.length && !q.statuses.includes(statusKind(t.status))) return false;
@@ -168,8 +179,7 @@ export function matches(row: QueryRow, q: TaskQuery, today: string, shown: Shown
 	}
 	if (!q.fields.every((f) => matchesFieldFilter(t, f))) return false;
 	const needle = q.text.trim().toLowerCase();
-	// With tags hidden, the words as shown match too (`plan home` finds `Plan #home trip`), and so does the line as written (`#shop`).
-	if (needle && !t.text.toLowerCase().includes(needle) && !(shown.hideTags && textWithoutTags(t.text).toLowerCase().includes(needle))) return false;
+	if (needle && !textMatches(t.text, needle, shown)) return false;
 	const due = t.due;
 	switch (q.due) {
 		case 'any':
@@ -243,12 +253,11 @@ function compareBy(a: QueryRow, b: QueryRow, s: SortKey, text: (row: QueryRow) =
 }
 
 export function sortRows<R extends QueryRow>(rows: R[], keys: SortKey[], shown: ShownText = {}): R[] {
-	// Sorting by text uses the text as shown, worked out once per task.
+	// Sorting by text uses the words as shown, worked out once per task.
 	const cache = new Map<QueryRow, string>();
 	const text = (row: QueryRow): string => {
-		if (!shown.hideTags) return row.task.text;
 		let v = cache.get(row);
-		if (v === undefined) cache.set(row, (v = textWithoutTags(row.task.text)));
+		if (v === undefined) cache.set(row, (v = shownWords(row.task.text, shown.hideTags)));
 		return v;
 	};
 	return [...rows].sort((a, b) => {
