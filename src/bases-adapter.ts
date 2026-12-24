@@ -8,6 +8,8 @@ import {
 	BasesView,
 	BasesViewConfig,
 	debounce,
+	getLinkpath,
+	type HoverPopover,
 	Menu,
 	Modal,
 	moment,
@@ -17,6 +19,7 @@ import {
 	Plugin,
 	QueryController,
 	Scope,
+	setIcon,
 	TFile,
 	WorkspaceLeaf,
 	type Value,
@@ -42,6 +45,7 @@ import { parseTaskLine } from './parser.ts';
 import type { TaskWriter } from './writer.ts';
 import { COLOR_BY, COLOR_BY_LABELS, normalizeColorBy, tintFor, type Tint } from './tint.ts';
 import { addDays, applyQuery, normalizeQuery, summarize, type ShownText, type TaskQuery } from './query.ts';
+import { refreshLinks, type LinkHooks } from './task-text.ts';
 import { TaskToolbar, type PropChoice } from './toolbar.ts';
 import { isEditTextKey, localDate, renderRows, type RowSource, type ViewRow } from './view.ts';
 import { ROW_HEIGHT, TOUCH_ROW_HEIGHT, VirtualList } from './virtual-list.ts';
@@ -60,6 +64,8 @@ const COLOR_PROPERTY_KEY = 'colorProperty';
 
 /** Every view's option to show task text without its tags (they can have their own column). */
 const HIDE_TAGS_KEY = 'hideTags';
+/** Names these views in the Page preview plugin's settings. */
+const HOVER_SOURCE = 'tasklines';
 
 function hideTagsOption(): BasesAllOptions {
 	return { type: 'toggle', key: HIDE_TAGS_KEY, displayName: t('option.hideTags'), default: false };
@@ -82,6 +88,8 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		options: (config) => viewOptions(viewFields.get(config)?.fieldChoices ?? []),
 	});
 	if (!list) return false;
+	// Page preview for links in task text, with Cmd/Ctrl held unless its settings say otherwise.
+	plugin.registerHoverLinkSource(HOVER_SOURCE, { display: 'Tasklines', defaultMod: true });
 	plugin.registerBasesView(BOARD_VIEW_TYPE, {
 		name: t('viewName.board'),
 		icon: 'lucide-kanban',
@@ -221,6 +229,7 @@ abstract class TaskViewBase extends BasesView {
 	protected paths = new Set<string>();
 	private renderToken = 0;
 	private unsubscribe: (() => void) | null = null;
+	private stopRelinking: (() => void) | null = null;
 	private lastToday = localDate(new Date());
 	/** Select mode for bulk actions, and the selection: task key → the line as selected. */
 	protected selecting = false;
@@ -303,6 +312,14 @@ abstract class TaskViewBase extends BasesView {
 			if (this.batch) this.refreshAfterBatch = true;
 			else this.rerenderSoon();
 		});
+		// A link in task text shows whether its note exists, and that note may be outside the base.
+		const relink = debounce(() => refreshLinks(this.rootEl, this.links), 200);
+		const { vault } = this.app;
+		const refs = [vault.on('create', relink), vault.on('delete', relink), vault.on('rename', relink)];
+		this.stopRelinking = () => {
+			relink.cancel();
+			refs.forEach((ref) => vault.offref(ref));
+		};
 		// "Today", "Overdue" and due-date columns change at midnight even if no note does.
 		this.dayTimer = window.setInterval(() => {
 			const today = localDate(new Date());
@@ -316,6 +333,8 @@ abstract class TaskViewBase extends BasesView {
 		this.dropEditKeyScope();
 		this.unsubscribe?.();
 		this.unsubscribe = null;
+		this.stopRelinking?.();
+		this.stopRelinking = null;
 		window.clearInterval(this.dayTimer);
 		this.rerenderSoon.cancel();
 		this.notes = [];
@@ -790,6 +809,20 @@ abstract class TaskViewBase extends BasesView {
 		});
 	}
 
+	/** Where Obsidian keeps the page preview open for this view. */
+	hoverPopover: HoverPopover | null = null;
+
+	/** Links in task text go where they would from the task's note. */
+	protected readonly links: LinkHooks = {
+		open: (path, source, newTab) => void this.app.workspace.openLinkText(path, source, newTab ? 'tab' : false),
+		hover: (event, targetEl, linktext, sourcePath) => this.app.workspace.trigger('hover-link', { event, source: HOVER_SOURCE, hoverParent: this, targetEl, linktext, sourcePath }),
+		exists: (path, source) => {
+			const note = getLinkpath(path);
+			return !note || this.app.metadataCache.getFirstLinkpathDest(note, source) !== null;
+		},
+		openIcon: (el) => setIcon(el, 'file-text'),
+	};
+
 	protected openTask(path: string, line: number, newTab: boolean): void {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) return;
@@ -840,6 +873,7 @@ class TasklinesView extends TaskViewBase {
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
+			links: this.links,
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),
 			tasksPluginAvailable: this.writer.tasksPluginAvailable(),
 			touch: Platform.isMobile,
@@ -901,6 +935,7 @@ class TaskBoardView extends TaskViewBase {
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
+			links: this.links,
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),
 			editText: (task) => this.editText(task),
 			// Worked out when the move happens, so "Today" is today even after midnight.
@@ -987,6 +1022,7 @@ class TaskTimelineView extends TaskViewBase {
 				this.render();
 			},
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
+			links: this.links,
 			editText: (task) => this.editText(task),
 			tint: this.tint(today),
 			hideTags: this.config.get(HIDE_TAGS_KEY) === true,
@@ -1054,6 +1090,7 @@ class TaskCalendarView extends TaskViewBase {
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
+			links: this.links,
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),
 			editText: (task) => this.editText(task),
 			move: (task, date, label) => {
@@ -1244,7 +1281,7 @@ class TagPickModal extends Modal {
 
 function showMenu(anchor: HTMLElement, ev: MouseEvent, choices: MenuChoice[]): void {
 	const menu = new Menu();
-	for (const c of choices) menu.addItem((item) => item.setTitle(c.label).setDisabled(c.disabled ?? false).onClick(() => c.run()));
+	for (const c of choices) menu.addItem((item) => item.setTitle(c.label).setDisabled(c.disabled ?? false).onClick((e) => c.run(e)));
 	// A keyboard "click" has no pointer position: open under the button instead.
 	if (ev.detail > 0) return void menu.showAtMouseEvent(ev);
 	const rect = anchor.getBoundingClientRect();

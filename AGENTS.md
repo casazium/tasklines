@@ -38,6 +38,7 @@ npm run bench   # index/query timing on a synthetic vault
 | `src/query.ts` | Task-level filter, sort, group (two levels), summaries |
 | `src/fields.ts` | Dataview inline fields: values, link targets, field filters and the toolbar's choices (pure) |
 | `src/inline-text.ts` | Links, bold and other inline Markdown in a task's text: the pieces to draw, and the words for search, sort and labels (pure) |
+| `src/task-text.ts` | Drawing a task's text with its links and formatting, and the Open note button, for every view |
 | `src/tint.ts` | The views' Color option: tints and their words for screen readers (pure) |
 | `src/view.ts`, `src/virtual-list.ts`, `src/row-layout.ts`, `src/toolbar.ts` | Rendering; `row-layout.ts` keeps row positions when long tasks wrap (pure) |
 | `src/board.ts`, `src/board-view.ts` | Task board: columns and moves (pure), cards and drag and drop |

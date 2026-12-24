@@ -5,10 +5,11 @@ import { CARD_PAGE, type MenuChoice } from './board-view.ts';
 import { agenda, byDay, canClear, dayMarks, isMovable, isRealDate, monthGrid, monthOf, quickDates, shiftMonth, shownDay, type CalendarDate, type CalendarLayout } from './calendar.ts';
 import type { IndexedTask } from './extract.ts';
 import type { IndexStats } from './indexer.ts';
-import { statusKind, textWithoutTags } from './parser.ts';
+import { statusKind } from './parser.ts';
 import { formatSummary, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import { drawTint, drawWaiting, type ViewRow } from './view.ts';
+import { drawTaskText, findFocus, openNoteChoice, taskWords, type LinkHooks } from './task-text.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 import { t, tn } from './i18n.ts';
 
@@ -25,6 +26,8 @@ export interface CalendarInput {
 	tint?: (row: ViewRow) => Tint | null;
 	/** The view's Hide tags option: show each task's text without its tags. */
 	hideTags?: boolean;
+	/** Following links in task text. */
+	links: LinkHooks;
 	/** Tasks before task-level filters, for the "N filtered out" count. */
 	total: number;
 	today: string;
@@ -144,7 +147,7 @@ export class TaskCalendar {
 		const input = this.input;
 		if (!input) return;
 		const label = date === null ? t('calendar.noDate') : dayLabel(date, input.today);
-		if (await input.move(task, date, label)) this.announce(t('board.moved', { task: task.text, place: label }));
+		if (await input.move(task, date, label)) this.announce(t('board.moved', { task: taskWords(task), place: label }));
 	}
 
 	private draw(input: CalendarInput): void {
@@ -409,17 +412,17 @@ export class TaskCalendar {
 		const date = task[input.field];
 		const valid = !!date && isRealDate(date);
 		const overdue = open && valid && date < input.today;
-		const chip = parent.createDiv({ cls: `tasklines-card tasklines-cal-chip tasklines-status-${kind}`, attr: { role: 'listitem', title: `${task.text} — ${row.noteName}` } });
+		const chip = parent.createDiv({ cls: `tasklines-card tasklines-cal-chip tasklines-status-${kind}`, attr: { role: 'listitem', title: `${taskWords(task)} — ${row.noteName}` } });
 		chip.dataset.key = cardKey(task);
 		chip.dataset.day = dayEl;
 		chip.toggleClass('is-overdue', overdue);
 		const top = chip.createDiv({ cls: 'tasklines-card-top' });
-		if (input.selection?.active) drawSelectBox(top, chip, task, input.selection);
+		if (input.selection?.active) drawSelectBox(top, chip, task, input.selection, input.hideTags);
 		else {
 			const box = top.createEl('input', {
 				type: 'checkbox',
 				cls: 'task-list-item-checkbox tasklines-checkbox',
-				attr: { 'aria-label': open ? t('task.complete', { task: task.text }) : t('task.reopen', { task: task.text }), 'data-task': task.status, 'data-focus-key': 'check' },
+				attr: { 'aria-label': open ? t('task.complete', { task: taskWords(task) }) : t('task.reopen', { task: taskWords(task) }), 'data-task': task.status, 'data-focus-key': 'check' },
 			});
 			if (task.recurrence && open && !input.tasksPluginAvailable) {
 				box.addClass('tasklines-needs-tasks');
@@ -433,14 +436,8 @@ export class TaskCalendar {
 				box.setAttr('aria-disabled', 'true');
 				void input.toggleTask(task).finally(() => box.removeAttribute('aria-disabled'));
 			});
-			const link = top.createEl('a', { text: (input.hideTags ? textWithoutTags(task.text) : task.text) || t('common.empty'), href: '#', cls: 'tasklines-open tasklines-card-text', attr: { draggable: 'false' } });
-			link.setAttr('aria-label', t('task.openAt', { task: task.text, path: task.path, line: task.line + 1 }));
-			link.dataset.focusKey = 'open';
-			link.addEventListener('click', (ev) => {
-				ev.preventDefault();
-				input.openTask(task.path, task.line, ev.metaKey || ev.ctrlKey);
-			});
-			const menuBtn = top.createEl('button', { cls: 'clickable-icon tasklines-card-menu', text: '⋯', attr: { 'aria-label': t('task.actions', { task: task.text }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
+			drawTaskText(top, task, input, 'tasklines-card-text', `${taskWords(task)} — ${row.noteName}`);
+			const menuBtn = top.createEl('button', { cls: 'clickable-icon tasklines-card-menu', text: '⋯', attr: { 'aria-label': t('task.actions', { task: taskWords(task) }), 'aria-haspopup': 'menu', 'data-focus-key': 'menu' } });
 			menuBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
@@ -464,6 +461,7 @@ export class TaskCalendar {
 						},
 					});
 				}
+				choices.push(openNoteChoice(task, input));
 				choices.push({ label: t('task.editTextMenu'), run: () => input.editText(task) });
 				input.showMenu(menuBtn, ev, choices);
 			});
@@ -510,7 +508,7 @@ export class TaskCalendar {
 			if (!card) return false;
 			scope = card;
 		}
-		const target = Array.from(scope.querySelectorAll<HTMLElement>('[data-focus-key]')).find((e) => e.dataset.focusKey === focusKey);
+		const target = findFocus(scope, focusKey);
 		if (!target) return false;
 		target.closest<HTMLElement>('.tasklines-cal-day, .tasklines-agenda-section, .tasklines-cal-tray')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 		target.focus({ preventScroll: true });

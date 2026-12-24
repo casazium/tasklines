@@ -3,6 +3,7 @@
 
 import type { BulkAction, CopyMode } from './bulk.ts';
 import type { CalendarField } from './calendar.ts';
+import { drawPlainText, taskWords } from './task-text.ts';
 import { t, tn, type MessageKey } from './i18n.ts';
 import { shownStatusName, statusDefs, type Priority } from './parser.ts';
 import { PRIORITY_LABELS, PRIORITY_ORDER } from './query.ts';
@@ -228,8 +229,8 @@ export interface SelectionHooks {
  * Select mode for one task: a selection checkbox in place of the completion checkbox (so one
  * control is never two things), and the text as plain text that also toggles. Returns the box.
  */
-export function drawSelectBox(parent: HTMLElement, item: HTMLElement, task: { path: string; line: number; raw: string; text: string }, sel: SelectionHooks): HTMLElement {
-	const box = parent.createEl('input', { type: 'checkbox', cls: 'tasklines-select-box', attr: { 'aria-label': t('bulkBar.selectTask', { task: task.text }), 'data-focus-key': 'check' } });
+export function drawSelectBox(parent: HTMLElement, item: HTMLElement, task: { path: string; line: number; raw: string; text: string }, sel: SelectionHooks, hideTags = false): HTMLElement {
+	const box = parent.createEl('input', { type: 'checkbox', cls: 'tasklines-select-box', attr: { 'aria-label': t('bulkBar.selectTask', { task: taskWords(task) }), 'data-focus-key': 'check' } });
 	box.checked = sel.has(task);
 	item.toggleClass('is-selected', box.checked);
 	const set = (on: boolean, range: boolean) => {
@@ -238,7 +239,8 @@ export function drawSelectBox(parent: HTMLElement, item: HTMLElement, task: { pa
 		sel.toggle(task, on, range);
 	};
 	box.addEventListener('click', (ev) => set(box.checked, ev.shiftKey));
-	const text = parent.createSpan({ cls: 'tasklines-select-text', text: task.text || t('common.empty'), attr: { title: task.text } });
+	const text = parent.createSpan({ cls: 'tasklines-select-text', attr: { title: taskWords(task) } });
+	drawPlainText(text, task, hideTags);
 	// Shift-click selects a range, not the words.
 	text.addEventListener('mousedown', (ev) => {
 		if (ev.shiftKey) ev.preventDefault();

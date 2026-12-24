@@ -324,3 +324,9 @@ test('CRLF note: edits, ticks, an added task and a bulk change all undo byte for
 	assert.ok(!/[^\r]\n/.test(now), 'still CRLF after every undo');
 	assert.equal(now.replace('- [ ] Inserted\r\n', ''), crlf);
 });
+
+test('undo labels use the words shown, not the Markdown', () => {
+	const label = editLabel({ kind: 'priority', value: 'high' }, '- [ ] **Call** [[Jim Smith|Jim]] about [the doc](https://example.com/a/very/long/address/that/would/be/cut)');
+	assert.match(label, /Call Jim about the doc/);
+	assert.doesNotMatch(label, /\[|\*|https/);
+});

@@ -324,6 +324,7 @@ export const zh: Table = {
 	'task.openAt': '{task} — 在第 {line} 行打开 {path}',
 	'task.editText': '编辑文本',
 	'task.editTextLabel': '编辑文本：{task}',
+	'task.openNote': '打开笔记',
 	'task.editTextMenu': '编辑文本…',
 	'task.actions': '操作：{task}',
 	'stats.filteredOut': '{n} 个已被筛除',

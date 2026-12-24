@@ -2,6 +2,7 @@
 // 10,000 tasks cost the same to show as 40. Rows are one fixed height unless wrapping is on;
 // then each drawn row is measured and RowLayout keeps the positions.
 
+import { findFocus } from './task-text.ts';
 import { t } from './i18n.ts';
 import { RowLayout } from './row-layout.ts';
 
@@ -105,8 +106,7 @@ export class VirtualList {
 		if (this.wrap) this.measure(start, drawnEls, top);
 		if (itemKey && focusKey) {
 			const item = Array.from(this.windowEl.children).find((c) => c.instanceOf(HTMLElement) && c.dataset.key === itemKey);
-			const target = Array.from(item?.querySelectorAll('[data-focus-key]') ?? []).find((e): e is HTMLElement => e.instanceOf(HTMLElement) && e.dataset.focusKey === focusKey);
-			target?.focus({ preventScroll: true });
+			findFocus(item, focusKey)?.focus({ preventScroll: true });
 		}
 	}
 

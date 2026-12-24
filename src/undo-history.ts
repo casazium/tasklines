@@ -3,6 +3,7 @@
 // same place. Pure: the writer records into it and puts lines back with its checked write, which
 // refuses unless a line is still exactly what Tasklines wrote. Nothing is kept between sessions.
 
+import { shownWords } from './inline-text.ts';
 import type { TaskEdit } from './edit.ts';
 import type { TaskTarget, WriteResult } from './checked-write.ts';
 import { parseTaskLine, statusKind } from './parser.ts';
@@ -132,7 +133,7 @@ const onTask = (what: string, raw: string): string => {
 };
 
 const quoted = (raw: string): string => {
-	const text = parseTaskLine(raw)?.text ?? '';
+	const text = shownWords(parseTaskLine(raw)?.text ?? '');
 	const short = text.length > 40 ? `${text.slice(0, 39)}…` : text;
 	return short;
 };
