@@ -20,6 +20,21 @@ views:
         - key: due
           desc: false
       group: prop:note.area
+  - type: tasklines
+    name: Due soon by owner
+    order:
+      - file.name
+      - note.area
+    taskCol_priority: true
+    taskCol_due: true
+    taskField_estimate: true
+    taskQuery:
+      statuses: [todo, in-progress]
+      due: next30
+      sort:
+        - key: due
+          desc: false
+      group: prop:note.owner
   - type: tasklines-board
     name: Board
     showToolbar: false
