@@ -127,7 +127,7 @@ Scenes that name no base are views of `test-vault/Showcase/Tasks.base`, all with
 
 `docs/listing/` holds the community directory's listing images. **The plugin's page takes at most 5 desktop and 5 phone images**, so the folder holds exactly those ten, numbered in upload order; when a release needs a new one, choose which to drop rather than adding a sixth.
 
-Except for the timeline, every image uses `test-vault/Showcase/Tasks.base`: four notes of realistic tasks, so the listing never shows test data. Its dates, and those of `Listing samples/Website relaunch`, are set around 2026-12-24; move them all by the same number of days before a retake, so a few tasks are overdue and a few due today.
+Except for the timeline, every image uses `test-vault/Showcase/Tasks.base`: four notes of realistic tasks, so the listing never shows test data. Three of its tasks have a link in their text (cabinet handles, countertop quotes, story ideas), so the images show links; keep task texts short, as a long one in the No date tray narrows the calendar's days. Its dates, and those of `Listing samples/Website relaunch`, are set around 2026-12-24; move them all by the same number of days before a retake, so a few tasks are overdue and a few due today.
 
 - **Desktop**, 1200×800: dark theme, sidebar collapsed, status bar hidden, captured at 2× and scaled down.
   - `desktop-1-overview`: **Open tasks**, grouped by `area`, **Color** Due date, with the cost and estimate field columns and the owner property.
@@ -135,7 +135,7 @@ Except for the timeline, every image uses `test-vault/Showcase/Tasks.base`: four
   - `desktop-3-board`: **Board**, captured in a 1310 px wide window so its four columns fit.
   - `desktop-4-urgent`: **Urgent and important**.
   - `desktop-5-calendar`: **Calendar**, scrolled to the end of the month.
-- **Phone**, 900×1600: the top 1080×1920 of an Android emulator screenshot (light theme), scaled.
+- **Phone**, 900×1600: the top 1080×1920 of an Android emulator screenshot (light theme), scaled. Start the emulator with `-gpu host`: its software renderer draws slivers of other cards between the board's cards.
   - `mobile-1-list`: **Open tasks**.
   - `mobile-2-board`: **Board**.
   - `mobile-3-timeline`: `Listing samples/Website relaunch.base` → **Timeline** at **Weeks** zoom. The sample's task names are short so they fit the phone's name column.
