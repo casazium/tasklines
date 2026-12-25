@@ -1393,3 +1393,17 @@ Batch: hiding tasks by tag (#164, #166); converting Dataview's "not this tag" an
   - The first text typed after opening a view didn't arrive until the box was tapped again. Typing on the phone itself worked earlier the same day, so this looks like Mirroring, but it wasn't tracked down.
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.12.0.md`, to paste into the GitHub release.
+
+## Release 1.12.1
+
+One change since 1.12.0: two redundant `text-decoration-line` declarations are gone from `styles.css` (#170), released on its own to clear the directory review's warning "Unexpected browser feature "text-decoration" is only partially supported by Obsidian 1.11.4". Obsidian's own link rules already set the underline. Only the parts of the test pass that the change touches were run, on 2026-12-24 on `main` at 6fac675:
+
+- [x] Automated: build, lint (no warnings) and 4,730 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
+- [x] Desktop (macOS, Obsidian 1.15.1, a separate copy of `test-vault/`): in the list, an open and a finished task, each with a link to a note, a link to a missing note and a web address. The 1.12.0 stylesheet and the new one were swapped in the same open view over the DevTools protocol: underline, thickness, style, colors, opacity and size were identical for all six links, at rest and hovered.
+- [x] Android emulator (Medium Phone, API 37, 411 px wide): the same comparison, also identical.
+- [x] A theme's own underline settings (`--link-decoration`, `--link-decoration-hover`, `--link-external-decoration`, `--link-decoration-thickness`), in a test page with Obsidian's `app.css`: the same before and after when both kinds of link are set alike. Web links now follow `--link-external-decoration`; before, they followed `--link-decoration`. That follows from the rules; it wasn't measured with different values.
+- Not run: links in the board, calendar and timeline (they use the same rule), the rest of the desktop pass, and `Other languages.md` in Arabic.
+- [x] iPhone: not needed (no change to touch, pickers, menus or the keyboard).
+- [x] Windows: not needed (no change to how files are read or written, line endings or paths).
+- [x] Release notes: `docs/release-notes-1.12.1.md`, to paste into the GitHub release.
+- [ ] After publishing: the directory's review of 1.12.1 no longer shows the warning.
