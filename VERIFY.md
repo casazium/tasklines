@@ -1364,5 +1364,6 @@ In the toolbar's tags box, `-#template` (or `!#template`) hides tasks with that 
 
 - Tests: `tests/query.test.ts` (nested tags, plain and `-` tags together, half-typed input, a tag that starts with a dash, saving and reading back).
 - [x] **Desktop** (2026-12-24, macOS, Obsidian 1.15.1, a separate copy of the test vault), text inserted into the box in the list and board: `-#template` hid `#template` and `#template/evening` tasks and kept untagged ones; `#work -#template` kept only the work task without it; `!template` did the same as `-#template`; `-` and `-#` alone changed nothing. The filter was saved and came back on reopening the base, and the note was unchanged.
-- [ ] Calendar, timeline and phones: not checked by hand.
+- [x] **All four views** (2026-12-24, `main` at 5b1fb64), on desktop (macOS, Obsidian 1.15.1, a separate vault copy) and the Android emulator (Medium Phone, API 37, real taps and `adb` text input). In the list, board, calendar and timeline, `-`, `-#template`, `#work -#template`, `!work` and a tag no task has each showed the right tasks. Each view kept its filter on reopening, and the note was unchanged. In the list, **Select all** took only the 2 shown tasks, grouping by tag had no group for the hidden tag, and **Reset** cleared the box. No exceptions.
+- [ ] iPhone: not checked.
 - [ ] Chinese: `toolbar.tagsPlaceholder` and `toolbar.tagsLabel` changed and are unreviewed.
