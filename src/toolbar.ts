@@ -190,7 +190,7 @@ export class TaskToolbar {
 		const doneValue = q.doneWithinDays === null ? 'all' : String(q.doneWithinDays);
 		const doneSel = this.select(filters, t('toolbar.completedTasks'), doneChoices, doneValue);
 		doneSel.addEventListener('change', () => this.set({ doneWithinDays: doneSel.value === 'all' ? null : Number(doneSel.value) }));
-		const tags = filters.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: t('toolbar.tagsPlaceholder'), 'aria-label': t('toolbar.tagsLabel') } });
+		const tags = filters.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: t('toolbar.tagsPlaceholder'), 'aria-label': t('toolbar.tagsLabel'), spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' } });
 		tags.value = q.tags.join(' ');
 		tags.addEventListener('input', () => this.setLater({ tags: tags.value.split(/[\s,]+/).map(normalizeTagFilter).filter(Boolean) }));
 		const text = filters.createEl('input', { type: 'search', cls: 'tasklines-input', attr: { placeholder: t('toolbar.search'), 'aria-label': t('toolbar.search') } });
