@@ -1364,7 +1364,7 @@ In the toolbar's tags box, `-#template` (or `!#template`) hides tasks with that 
 
 - Tests: `tests/query.test.ts` (nested tags, plain and `-` tags together, half-typed input, a tag that starts with a dash, saving and reading back).
 - [x] **Desktop** (2026-12-24, macOS, Obsidian 1.15.1, a separate copy of the test vault), text inserted into the box in the list and board: `-#template` hid `#template` and `#template/evening` tasks and kept untagged ones; `#work -#template` kept only the work task without it; `!template` did the same as `-#template`; `-` and `-#` alone changed nothing. The filter was saved and came back on reopening the base, and the note was unchanged.
-- [x] **All four views** (2026-12-24, `main` at 5b1fb64), on desktop (macOS, Obsidian 1.15.1, a separate vault copy) and the Android emulator (Medium Phone, API 37, real taps and `adb` text input). In the list, board, calendar and timeline, `-`, `-#template`, `#work -#template`, `!work` and a tag no task has each showed the right tasks. Each view kept its filter on reopening, and the note was unchanged. In the list, **Select all** took only the 2 shown tasks, grouping by tag had no group for the hidden tag, and **Reset** cleared the box. No exceptions.
+- [x] **All four views** (2026-12-24, `main` at 5b1fb64), on desktop (macOS, Obsidian 1.16.2, a separate vault copy) and the Android emulator (Medium Phone, API 37, real taps and `adb` text input). In the list, board, calendar and timeline, `-`, `-#template`, `#work -#template`, `!work` and a tag no task has each showed the right tasks. Each view kept its filter on reopening, and the note was unchanged. In the list, **Select all** took only the 2 shown tasks, grouping by tag had no group for the hidden tag, and **Reset** cleared the box. No exceptions.
 - [x] **iPhone** (2026-12-24, through iPhone Mirroring, `main` at 6e2584a): a saved `-#template` filter hid the right tasks in the board, calendar and timeline. Typed into the list's tags box, `-` changed nothing, and `-#template`, `#work -#template` and `!work` each showed the right tasks; the filter saved and synced back to the Mac. A misspelled tag (`-#teh`) was underlined but not autocorrected. Typing came from the Mac's keyboard, so the on-screen keyboard wasn't tried. The box now turns off autocorrect, auto-capitals and spellcheck, as the Tags cell does.
 - [x] **On-screen keyboards** (2026-12-24, `main` at 123ff76, with that change):
   - Android emulator (Gboard, each key tapped): `-#template`, `#work -#template` and `!work` showed the right tasks, and `-#teh`, `-teh` and `teh` with a space after stayed as typed. With the old settings Gboard made `teh` into `Teh`; it didn't correct the spelling with either.
@@ -1375,6 +1375,21 @@ In the toolbar's tags box, `-#template` (or `!#template`) hides tasks with that 
 
 - **Dataview conversion:** `!contains(tags, "#template")` becomes the tags filter `-#template` (it used to be listed as not translated). Tests: `tests/migrate.test.ts`.
 - **Filter count on phones:** the "Filter, sort, group" button's count follows the tags, search and field text boxes while you type, instead of waiting for the toolbar to redraw.
-- [x] **Desktop** (2026-12-24, macOS, Obsidian 1.15.1, a separate copy of the test vault): **Convert Dataview task query under cursor to a base** on a query with `!completed AND !contains(tags, "#template")` made a base with no warnings that showed the right 2 tasks.
+- [x] **Desktop** (2026-12-24, macOS, Obsidian 1.16.2, a separate copy of the test vault): **Convert Dataview task query under cursor to a base** on a query with `!completed AND !contains(tags, "#template")` made a base with no warnings that showed the right 2 tasks.
 - [x] **Phone mode on desktop** (`app.emulateMobile`), list and board: the count went to 1 for `-#template`, 2 with search text, and back to none when both were cleared; a lone `-` didn't count. The box kept its focus, and the count stayed when the toolbar was folded.
-- [ ] Real phones: not checked.
+- [x] **Android emulator and iPhone:** in the 1.12.0 pass below. The count wasn't checked while typing in a field filter's text box.
+
+### 1.12.0 pass
+
+Batch: hiding tasks by tag (#164, #166); converting Dataview's "not this tag" and the phone filter count (#168). Steps run on 2026-12-24 on the code of `main` at 9a88b61:
+
+- [x] Automated: build, lint (no warnings) and 4,730 tests pass; the large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
+- [x] Desktop (macOS, Obsidian 1.16.2, a separate copy of `test-vault/`): `Project tasks.base` (14 rows, "14 open · 9 overdue") and `Task board.base` (14 cards) render, with no exceptions. Ticking Write announcement wrote `[x]` and `✅ 2026-12-24`, dragging its card to Done did the same, and Undo put the note back each time. **New task** added one line.
+  - **Turned off and on:** with Tasklines off, `Project tasks.base` and the base in `Manual tests/Other languages.md` showed "Unknown view type: tasklines". Turning it on redrew both (14 and 7 rows) without reopening.
+  - **Batch:** `-`, `-#template`, `#work -#template`, `!work` and a tag no task has each showed the right tasks in all four views. The Dataview conversion and, in phone mode, the filter count were right.
+  - `Other languages.md` in Arabic: not run. The batch doesn't touch dates, write-back, the Tasks plugin, layout or styles.
+- [x] Android emulator (Medium Phone, API 37, 411 px wide), with real taps: the same tag filters in all four views; the filter count in the list and board; the Dataview conversion; ticking Write announcement and Undo; the board (14 cards). **New task**, saved with the keyboard's ✓, added `- [ ] Android check`. The notes were pulled back and diffed (only that line), then put back. Not run: editing a date or text in a cell, which the batch doesn't touch.
+- [x] iPhone, through iPhone Mirroring: in the list and board, the count followed the tags box, and in the list also the search box; `-#template` and `-#template #work` showed the right tasks; the filter came back on reopening the vault, and the note was unchanged.
+  - The first text typed after opening a view didn't arrive until the box was tapped again. Typing on the phone itself worked earlier the same day, so this looks like Mirroring, but it wasn't tracked down.
+- [x] Windows: not needed (no change to how files are read or written, line endings or paths).
+- [x] Release notes: `docs/release-notes-1.12.0.md`, to paste into the GitHub release.
