@@ -265,7 +265,7 @@ Put the cursor inside a ```` ```dataview ```` block that starts with `TASK` and 
 | `FROM "folder"`, `#tag`, `-"folder"`, `AND` / `OR` | Base filters `file.inFolder()`, `file.hasTag()` |
 | `WHERE !completed` / `completed` / `status = "/"` | Status filter |
 | `due < date(today)`, `= date(today)`, `<= date(today) + dur(7 days)` (or 30), `due >= date(2026-01-01)` | Due filter: overdue, today, next 7/30 days, date range |
-| `contains(text, "…")`, `contains(tags, "…")` | Text and tag filters |
+| `contains(text, "…")`, `contains(tags, "…")`, `!contains(tags, "…")` | Text and tag filters (`-#tag` for "not this tag") |
 | `project = "Alpha"` | Base filter `note.project == "Alpha"` |
 | `SORT due ASC, priority DESC` | Up to 3 sort keys |
 | `GROUP BY file.link`, `status`, `section` | Group by note, status, section |

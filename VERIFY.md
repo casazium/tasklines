@@ -1370,3 +1370,11 @@ In the toolbar's tags box, `-#template` (or `!#template`) hides tasks with that 
   - Android emulator (Gboard, each key tapped): `-#template`, `#work -#template` and `!work` showed the right tasks, and `-#teh`, `-teh` and `teh` with a space after stayed as typed. With the old settings Gboard made `teh` into `Teh`; it didn't correct the spelling with either.
   - iPhone, typed by hand on the phone: `-#teh` and a space stayed as typed.
 - [ ] Chinese: `toolbar.tagsPlaceholder` and `toolbar.tagsLabel` changed and are unreviewed.
+
+## Tag filter follow-ups
+
+- **Dataview conversion:** `!contains(tags, "#template")` becomes the tags filter `-#template` (it used to be listed as not translated). Tests: `tests/migrate.test.ts`.
+- **Filter count on phones:** the "Filter, sort, group" button's count follows the tags, search and field text boxes while you type, instead of waiting for the toolbar to redraw.
+- [x] **Desktop** (2026-12-24, macOS, Obsidian 1.15.1, a separate copy of the test vault): **Convert Dataview task query under cursor to a base** on a query with `!completed AND !contains(tags, "#template")` made a base with no warnings that showed the right 2 tasks.
+- [x] **Phone mode on desktop** (`app.emulateMobile`), list and board: the count went to 1 for `-#template`, 2 with search text, and back to none when both were cleared; a lone `-` didn't count. The box kept its focus, and the count stayed when the toolbar was folded.
+- [ ] Real phones: not checked.
