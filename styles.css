@@ -408,8 +408,8 @@
 	.tasklines-view:not(.tasklines-touch) .tasklines-card:not(.tasklines-status-done, .tasklines-status-cancelled) .tasklines-open:hover,
 	.tasklines-view:not(.tasklines-touch) .tasklines-tl-name .tasklines-open:hover { color: var(--text-accent); }
 }
-.tasklines-view .tasklines-link { color: var(--link-color); text-decoration-line: var(--link-decoration); cursor: pointer; }
-.tasklines-view .tasklines-link:hover { color: var(--link-color-hover); text-decoration-line: var(--link-decoration-hover); }
+.tasklines-view .tasklines-link { color: var(--link-color); cursor: pointer; }
+.tasklines-view .tasklines-link:hover { color: var(--link-color-hover); }
 .tasklines-view .tasklines-link.external-link { color: var(--link-external-color); }
 .tasklines-view .tasklines-link.is-unresolved { color: var(--link-unresolved-color); opacity: var(--link-unresolved-opacity); }
 /* Inside the link's own box, where the text's cut-off edge can't hide it. */
