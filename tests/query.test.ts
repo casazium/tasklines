@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTaskLine } from '../src/parser.ts';
-import { applyQuery, DEFAULT_QUERY, normalizeQuery, sortRows, addDays, type QueryRow, type TaskQuery } from '../src/query.ts';
+import { applyQuery, DEFAULT_QUERY, normalizeQuery, normalizeTagFilter, sortRows, addDays, type QueryRow, type TaskQuery } from '../src/query.ts';
 
 const TODAY = '2026-11-20';
 let lineNo = 0;
@@ -49,6 +49,30 @@ test('priority, tag (with nesting) and text filters', () => {
 	assert.deepEqual(ids(applyQuery(ROWS, q({ tags: ['#work'], group: 'none' }), TODAY)), ['overdue', 'done thing']);
 	assert.deepEqual(ids(applyQuery(ROWS, q({ tags: ['#WORK/admin'].map((t) => t.toLowerCase()), group: 'none' }), TODAY)), ['done thing']);
 	assert.deepEqual(ids(applyQuery(ROWS, q({ text: 'SOON', group: 'none' }), TODAY)), ['soon']);
+});
+
+test('tags filter: a - or ! before a tag hides its tasks', () => {
+	const tagged = (...tags: string[]) => ids(applyQuery(ROWS, q({ ...normalizeQuery({ tags }), group: 'none' }), TODAY));
+	assert.deepEqual(tagged('-#home'), ['overdue', 'done thing', 'soon', 'cancelled'], 'tasks without tags stay');
+	assert.deepEqual(tagged('-#work'), ['today', 'soon', 'cancelled', 'far'], 'nested tags are hidden too');
+	assert.deepEqual(tagged('-#work/admin'), ['overdue', 'today', 'soon', 'cancelled', 'far'], 'the parent tag stays');
+	assert.deepEqual(tagged('-#wor'), ids(applyQuery(ROWS, q({ group: 'none' }), TODAY)), 'whole tags only');
+	assert.deepEqual(tagged('-#home', '-#work'), ['soon', 'cancelled']);
+	assert.deepEqual(tagged('#work', '-#work/admin'), ['overdue']);
+	assert.deepEqual(tagged('-#work/admin', '#work', '#home'), ['overdue', 'today', 'far'], 'in any order');
+	assert.deepEqual(tagged('#work', '-#work'), [], 'hiding wins');
+	assert.deepEqual(tagged('!WORK'), tagged('-#work'));
+});
+
+test('normalizeTagFilter reads each way of writing a tag, and ignores a half-typed one', () => {
+	for (const w of ['-#Work', '-work', '!#work', '!work', ' -#work ']) assert.equal(normalizeTagFilter(w), '-#work', w);
+	for (const w of ['-', '!', '-#', '!#', '']) assert.equal(normalizeTagFilter(w), '', w);
+	assert.equal(normalizeTagFilter('Work'), '#work');
+	assert.equal(normalizeTagFilter('#-work'), '#-work', 'a tag that starts with a dash');
+	assert.equal(normalizeTagFilter('-#-work'), '-#-work');
+	const saved = normalizeQuery({ tags: ['#a', '-#b', '!c'] });
+	assert.deepEqual(saved.tags, ['#a', '-#b', '-#c']);
+	assert.deepEqual(normalizeQuery(saved), saved, 'saved and read back unchanged');
 });
 
 test('multi-key sort: priority, then due descending; empty values last', () => {

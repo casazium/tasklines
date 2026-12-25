@@ -38,7 +38,10 @@ export interface TaskQuery {
 	dueTo: string;
 	/** Empty means all priorities. */
 	priorities: Priority[];
-	/** Any-of match; `#area` also matches `#area/home`. Empty means no tag filter. */
+	/**
+	 * `#area` keeps tasks with that tag (any one of them is enough); `-#area` hides tasks with it, whatever
+	 * else they match. Both also cover `#area/home`. Empty means no tag filter.
+	 */
 	tags: string[];
 	text: string;
 	/** Inline field filters, all of which must pass. */
@@ -105,7 +108,7 @@ export function normalizeQuery(raw: unknown): TaskQuery {
 	if (typeof r.due === 'string' && (DUE_PRESETS as readonly string[]).includes(r.due)) q.due = r.due as DuePreset;
 	if (typeof r.dueFrom === 'string' && ISO_DATE.test(r.dueFrom)) q.dueFrom = r.dueFrom;
 	if (typeof r.dueTo === 'string' && ISO_DATE.test(r.dueTo)) q.dueTo = r.dueTo;
-	q.tags = strings(r.tags).map(normalizeTag).filter(Boolean);
+	q.tags = strings(r.tags).map(normalizeTagFilter).filter(Boolean);
 	if (typeof r.text === 'string') q.text = r.text;
 	q.fields = normalizeFieldFilters(r.fields);
 	if (typeof r.doneWithinDays === 'number' && Number.isInteger(r.doneWithinDays) && r.doneWithinDays >= 0 && r.doneWithinDays <= 3650) q.doneWithinDays = r.doneWithinDays;
@@ -129,6 +132,26 @@ export function normalizeTag(tag: string): string {
 	const t = tag.trim();
 	if (!t) return '';
 	return (t.startsWith('#') ? t : `#${t}`).toLowerCase();
+}
+
+/**
+ * One word of the tags filter: `work` → `#work`, and `-work`, `-#work` or `!#work` → `-#work` (hide tasks
+ * with that tag). A lone `-` or `-#`, as while typing, is no filter yet: ''. `#-work` is a tag with a dash.
+ */
+export function normalizeTagFilter(word: string): string {
+	const w = word.trim();
+	if (!/^[-!]/.test(w)) return normalizeTag(w);
+	const tag = normalizeTag(w.slice(1));
+	return tag.length > 1 ? `-${tag}` : '';
+}
+
+/** Whether a task's tags pass the tags filter (see `TaskQuery.tags`). */
+function tagsMatch(tags: string[], filter: string[]): boolean {
+	const own = tags.map((x) => x.toLowerCase());
+	const has = (want: string) => own.some((have) => have === want || have.startsWith(`${want}/`));
+	const wanted = filter.filter((f) => !f.startsWith('-'));
+	if (filter.some((f) => f.startsWith('-') && has(f.slice(1)))) return false;
+	return !wanted.length || wanted.some(has);
 }
 
 export function addDays(isoDate: string, days: number): string {
@@ -165,10 +188,7 @@ export function matches(row: QueryRow, q: TaskQuery, today: string, shown: Shown
 	const t = row.task;
 	if (q.statuses.length && !q.statuses.includes(statusKind(t.status))) return false;
 	if (q.priorities.length && !q.priorities.includes(t.priority)) return false;
-	if (q.tags.length) {
-		const own = t.tags.map((x) => x.toLowerCase());
-		if (!q.tags.some((want) => own.some((have) => have === want || have.startsWith(`${want}/`)))) return false;
-	}
+	if (q.tags.length && !tagsMatch(t.tags, q.tags)) return false;
 	if (q.doneWithinDays !== null) {
 		const kind = statusKind(t.status);
 		if (kind === 'done' || kind === 'cancelled') {

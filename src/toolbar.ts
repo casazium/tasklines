@@ -3,7 +3,7 @@
 
 import { labels, t } from './i18n.ts';
 import { FIELD_FILTER_OPS, type FieldChoice, type FieldFilter } from './fields.ts';
-import { activeQueryCount, DEFAULT_QUERY, normalizeTag, PRIORITY_LABELS, PRIORITY_ORDER, STATUS_KINDS, STATUS_LABELS, TASK_GROUP_KEYS, TASK_SORT_KEYS, type DuePreset, type TaskQuery } from './query.ts';
+import { activeQueryCount, DEFAULT_QUERY, normalizeTagFilter, PRIORITY_LABELS, PRIORITY_ORDER, STATUS_KINDS, STATUS_LABELS, TASK_GROUP_KEYS, TASK_SORT_KEYS, type DuePreset, type TaskQuery } from './query.ts';
 
 export interface PropChoice {
 	id: string;
@@ -192,7 +192,7 @@ export class TaskToolbar {
 		doneSel.addEventListener('change', () => this.set({ doneWithinDays: doneSel.value === 'all' ? null : Number(doneSel.value) }));
 		const tags = filters.createEl('input', { type: 'text', cls: 'tasklines-input', attr: { placeholder: t('toolbar.tagsPlaceholder'), 'aria-label': t('toolbar.tagsLabel') } });
 		tags.value = q.tags.join(' ');
-		tags.addEventListener('input', () => this.setLater({ tags: tags.value.split(/[\s,]+/).map(normalizeTag).filter(Boolean) }));
+		tags.addEventListener('input', () => this.setLater({ tags: tags.value.split(/[\s,]+/).map(normalizeTagFilter).filter(Boolean) }));
 		const text = filters.createEl('input', { type: 'search', cls: 'tasklines-input', attr: { placeholder: t('toolbar.search'), 'aria-label': t('toolbar.search') } });
 		text.value = q.text;
 		text.addEventListener('input', () => this.setLater({ text: text.value }));
