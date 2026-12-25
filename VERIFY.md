@@ -1357,3 +1357,12 @@ Batch: links and formatting in task text (#159, #160); new screenshots (#161). S
 - [x] iPhone: the section above, earlier the same day. The phone's `main.js` and `styles.css` are identical to this commit's build.
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.11.0.md`, to paste into the GitHub release.
+
+## Hiding tasks by tag (discussion #61)
+
+In the toolbar's tags box, `-#template` (or `!#template`) hides tasks with that tag. Saved in the view's `taskQuery.tags` with the `-`.
+
+- Tests: `tests/query.test.ts` (nested tags, plain and `-` tags together, half-typed input, a tag that starts with a dash, saving and reading back).
+- [x] **Desktop** (2026-12-24, macOS, Obsidian 1.15.1, a separate copy of the test vault), text inserted into the box in the list and board: `-#template` hid `#template` and `#template/evening` tasks and kept untagged ones; `#work -#template` kept only the work task without it; `!template` did the same as `-#template`; `-` and `-#` alone changed nothing. The filter was saved and came back on reopening the base, and the note was unchanged.
+- [ ] Calendar, timeline and phones: not checked by hand.
+- [ ] Chinese: `toolbar.tagsPlaceholder` and `toolbar.tagsLabel` changed and are unreviewed.

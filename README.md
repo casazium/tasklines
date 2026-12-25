@@ -64,7 +64,7 @@ views:
 ## Using the view
 
 - **Notes vs tasks:** the base's own filters, sort and **Group by** work on notes. The task toolbar works on tasks:
-  - **Filter** by status, priority, due date (overdue, today, next 7 or 30 days, has or has no due date, or a date range), completion window (completed today, in the last 7 or 30 days), tags (`#area` also matches `#area/home`) and task text.
+  - **Filter** by status, priority, due date (overdue, today, next 7 or 30 days, has or has no due date, or a date range), completion window (completed today, in the last 7 or 30 days), tags and task text. In the tags box, `#work` shows only tasks with that tag, and `-#work` (or `!#work`) hides them: `-#template` keeps a daily note's template checkboxes out of the view. With several tags, a task needs any one of the plain ones and none of the `-` ones. `#area` also covers `#area/home`.
   - **Sort** by up to three keys, each ascending or descending: any task date, priority, status, text, note name, base order, or any note property. Tasks with no value always sort last.
   - **Group** by the base's grouping, note, section (nearest heading), status, due bucket, priority, tag, or any note property. **Then by** adds a second level inside each group, for example note then section, or due bucket then owner. Each second-level heading has its own counts, and in select mode its own checkbox. The board and the calendar use one level: their columns and days are the grouping.
 - **On phones** the toolbar folds into one **Filter, sort, group** button, which shows how many settings are active, next to **New task**, so the tasks keep the screen. Tap it to open the controls.
