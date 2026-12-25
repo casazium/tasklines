@@ -78,6 +78,8 @@ export class TaskToolbar {
 	/** On phones the controls fold behind one button so the tasks keep the screen. */
 	private collapsible: boolean;
 	private expanded: boolean;
+	/** The folded toolbar's button, which counts the settings in use. */
+	private toggle: HTMLElement | null = null;
 	/** The board's columns take the place of grouping, so it has no group control. */
 	private showGroup: boolean;
 	/** Starts select mode for bulk actions, if the view has it. */
@@ -133,6 +135,7 @@ export class TaskToolbar {
 		}
 		this.query = { ...this.query, ...patch };
 		if (rebuild) this.build();
+		else this.showActiveCount();
 		this.onChange(this.query);
 	}
 
@@ -141,20 +144,30 @@ export class TaskToolbar {
 		this.textTimer = window.setTimeout(() => this.set(patch, false), 300);
 	}
 
+	/** Label the folded toolbar's button with the settings in use, also while typing, when the toolbar isn't redrawn. */
+	private showActiveCount(): void {
+		if (!this.toggle) return;
+		const q = this.query;
+		const active = activeQueryCount(this.showGroup ? q : { ...q, group: DEFAULT_QUERY.group, subgroup: DEFAULT_QUERY.subgroup });
+		this.toggle.toggleClass('is-active', active > 0);
+		this.toggle.setText(`${this.expanded ? '▾' : '▸'} ${this.showGroup ? t('toolbar.filterSortGroup') : t('toolbar.filterSort')}${active ? ` (${active})` : ''}`);
+	}
+
 	private build(): void {
 		const q = this.query;
 		this.el.empty();
+		this.toggle = null;
 		this.el.toggleClass('is-collapsed', !this.expanded);
 
 		if (this.collapsible) {
 			// Compact header: one button for all controls, plus New task.
 			const header = this.el.createDiv({ cls: 'tasklines-toolbar-row tasklines-toolbar-header' });
-			const active = activeQueryCount(this.showGroup ? q : { ...q, group: DEFAULT_QUERY.group, subgroup: DEFAULT_QUERY.subgroup });
 			const toggle = header.createEl('button', {
-				cls: `tasklines-btn tasklines-filter-toggle${active ? ' is-active' : ''}`,
-				text: `${this.expanded ? '▾' : '▸'} ${this.showGroup ? t('toolbar.filterSortGroup') : t('toolbar.filterSort')}${active ? ` (${active})` : ''}`,
+				cls: 'tasklines-btn tasklines-filter-toggle',
 				attr: { 'aria-expanded': String(this.expanded) },
 			});
+			this.toggle = toggle;
+			this.showActiveCount();
 			toggle.addEventListener('click', () => {
 				this.expanded = !this.expanded;
 				this.build();

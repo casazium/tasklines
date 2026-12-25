@@ -31,6 +31,29 @@ where due >= date(2026-01-01) and due <= date(2026-03-31) and contains(tags, "ur
 	assert.deepEqual(m.query.statuses, ['in-progress']);
 });
 
+test('"not this tag" becomes a hidden tag', () => {
+	const tags = (where: string) => translateDataviewTask(`TASK\nWHERE ${where}`);
+	for (const where of ['!contains(tags, "#Template")', '!contains(tags, "template")', '! contains( tags , "#template" )', '!(contains(tags, "#template"))', '(!contains(tags, "#template"))']) {
+		const m = tags(where);
+		assert.deepEqual(m.query.tags, ['-#template'], where);
+		assert.deepEqual(m.warnings, [], where);
+	}
+	const both = tags('contains(tags, "#work") AND !contains(tags, "#template") AND !contains(tags, "#old/2025") AND !completed');
+	assert.deepEqual(both.query.tags, ['#work', '-#template', '-#old/2025']);
+	assert.deepEqual(both.query.statuses, ['todo', 'in-progress', 'other']);
+	assert.deepEqual(both.warnings, []);
+	// The generated file reads back as the same filter.
+	const base = migrationToBase(both, 'Work', 'TASK');
+	const saved = JSON.parse(/tags: (\[.*\])/.exec(base)?.[1] ?? '[]') as string[];
+	assert.deepEqual(normalizeQuery({ tags: saved }).tags, both.query.tags);
+	// Still not translated, and still said so.
+	for (const where of ['!contains(tags, "")', '!contains(tags, "#")', '!contains(text, "x")', '!(contains(tags, "#a")', '!contains(tags, "#a") OR completed']) {
+		const m = tags(where);
+		assert.deepEqual(m.query.tags, [], where);
+		assert.equal(m.warnings.length, 1, where);
+	}
+});
+
 test('overdue, today and completed', () => {
 	assert.equal(translateDataviewTask('TASK WHERE due < date(today)').query.due, 'overdue');
 	assert.equal(translateDataviewTask('TASK\nWHERE due = date(today)').query.due, 'today');

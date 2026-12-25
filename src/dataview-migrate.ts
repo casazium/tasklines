@@ -2,7 +2,7 @@
 // Pure and best-effort: anything it cannot translate is listed in `warnings` and written
 // as a comment in the generated file, never silently dropped.
 
-import { DEFAULT_QUERY, type DuePreset, type SortKey, type TaskQuery } from './query.ts';
+import { DEFAULT_QUERY, normalizeTag, type DuePreset, type SortKey, type TaskQuery } from './query.ts';
 import type { StatusKind } from './parser.ts';
 
 export interface Migration {
@@ -148,6 +148,13 @@ function translateWhere(clause: string, q: TaskQuery, filters: string[], warning
 		else if (f === 'tags') q.tags = [...q.tags, value.startsWith('#') ? value.toLowerCase() : `#${value.toLowerCase()}`];
 		else filters.push(`${f}.contains(${quoteStr(value)})`);
 		return;
+	}
+
+	// "Not this tag" is the tags filter's `-#tag`. An empty tag has no such filter, so it falls through to a warning.
+	const without = new RegExp(`^!\\s*(\\(\\s*)?contains\\(\\s*tags\\s*,\\s*${STR}\\s*\\)\\s*(\\))?$`, 'i').exec(c);
+	if (without && !without[1] === !without[3]) {
+		const tag = normalizeTag(unescape(without[2] ?? ''));
+		if (tag.length > 1) return void (q.tags = [...q.tags, `-${tag}`]);
 	}
 
 	// Note-level property comparisons, e.g. file.frontmatter.status = "active" or project = "Alpha".
