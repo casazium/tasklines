@@ -292,11 +292,25 @@ export function sortRows<R extends QueryRow>(rows: R[], keys: SortKey[], shown: 
 const DUE_BUCKET = labels({ overdue: 'dueBucket.overdue', today: 'dueBucket.today', next7: 'dueBucket.next7', later: 'dueBucket.later', none: 'dueBucket.none' });
 const dueBuckets = (): string[] => [DUE_BUCKET.overdue, DUE_BUCKET.today, DUE_BUCKET.next7, DUE_BUCKET.later, DUE_BUCKET.none];
 
-function groupLabels(row: QueryRow, key: string, today: string): string[] {
+/** Note names that belong to more than one of these rows' notes, in different folders. */
+function sharedNoteNames(rows: QueryRow[]): Set<string> {
+	const pathOf = new Map<string, string>();
+	const shared = new Set<string>();
+	for (const { noteName, task } of rows) {
+		const path = pathOf.get(noteName);
+		if (path === undefined) pathOf.set(noteName, task.path);
+		else if (path !== task.path) shared.add(noteName);
+	}
+	return shared;
+}
+
+function groupLabels(row: QueryRow, key: string, today: string, sharedNames: ReadonlySet<string>): string[] {
 	const t = row.task;
 	switch (key) {
 		case 'note':
-			return [row.noteName];
+			// Labels tell groups apart, so notes that share a name go by path. A note name can't hold a
+			// slash, so a path is never mistaken for another note.
+			return [sharedNames.has(row.noteName) ? t.path.replace(/\.md$/, '') : row.noteName];
 		case 'section':
 			return [t.section ?? ''];
 		case 'status':
@@ -304,8 +318,8 @@ function groupLabels(row: QueryRow, key: string, today: string): string[] {
 		case 'priority':
 			return [PRIORITY_LABELS[t.priority]];
 		case 'tag':
-			// A task with several tags appears under each of them.
-			return t.tags.length ? t.tags : [''];
+			// A task with several tags appears under each of them, once even if a tag is written twice.
+			return t.tags.length ? [...new Set(t.tags)] : [''];
 		case 'due':
 			if (!t.due) return [DUE_BUCKET.none];
 			if (t.due < today) return [DUE_BUCKET.overdue];
@@ -352,24 +366,26 @@ export function applyQuery<R extends QueryRow>(rows: R[], q: TaskQuery, today: s
 		q.sort,
 		shown,
 	);
-	const top = groupRows(sorted, q.group, today);
+	// From all the rows, so a filter or a first level doesn't change what a note is called.
+	const sharedNames = q.group === 'note' || q.subgroup === 'note' ? sharedNoteNames(rows) : new Set<string>();
+	const top = groupRows(sorted, q.group, today, sharedNames);
 	// "No grouping" means none at all: its toolbar has no second-level control to explain one.
 	if (q.group === 'none' || q.subgroup === 'none' || q.subgroup === q.group) return top;
 	// A base without groups as the first level: the second level takes its place.
-	if (top.length === 1 && top[0]?.label === null) return groupRows(top[0].rows, q.subgroup, today);
+	if (top.length === 1 && top[0]?.label === null) return groupRows(top[0].rows, q.subgroup, today, sharedNames);
 	return top.map((g) => {
-		const subgroups = groupRows(g.rows, q.subgroup, today);
+		const subgroups = groupRows(g.rows, q.subgroup, today, sharedNames);
 		// The second level found nothing to split by (a base without groups): leave the group whole.
 		return subgroups.length === 1 && subgroups[0]?.label === null ? g : { ...g, subgroups };
 	});
 }
 
 /** One level of grouping. A single group with a null label means "not grouped". */
-function groupRows<R extends QueryRow>(sorted: R[], key: string, today: string): RowGroup<R>[] {
+function groupRows<R extends QueryRow>(sorted: R[], key: string, today: string, sharedNames: ReadonlySet<string>): RowGroup<R>[] {
 	if (key === 'none') return [{ label: null, rows: sorted }];
 	const groups = new Map<string, { first: R; rows: R[] }>();
 	for (const r of sorted) {
-		for (const label of groupLabels(r, key, today)) {
+		for (const label of groupLabels(r, key, today, sharedNames)) {
 			const g = groups.get(label);
 			if (g) g.rows.push(r);
 			else groups.set(label, { first: r, rows: [r] });

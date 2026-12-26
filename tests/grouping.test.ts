@@ -155,3 +155,47 @@ test('a second level equal to the group neither applies nor counts', () => {
 	assert.equal(activeQueryCount(q({ group: 'status', subgroup: 'status' })), 1, 'only the group');
 	assert.equal(activeQueryCount(q({ group: 'note', subgroup: 'note' })), 1);
 });
+
+// Notes that share a name, and tags written twice.
+
+const at = (path: string, line: string, noteIndex: number) => {
+	const r = row(line, path.split('/').pop() ?? path, noteIndex);
+	return { ...r, task: { ...r.task, path: `${path}.md` } };
+};
+const SAME_NAME = [
+	at('Work/Tasks', '- [ ] report', 0),
+	at('Home/Tasks', '- [x] dishes', 1),
+	at('Tasks', '- [ ] inbox', 2),
+	at('Work/Plan', '- [ ] outline', 3),
+];
+
+test('notes with the same name in different folders are separate groups, named by path', () => {
+	const out = applyQuery(SAME_NAME, q({ group: 'note' }), TODAY);
+	assert.deepEqual(shape(out), [
+		['Work/Tasks', ['report']],
+		['Home/Tasks', ['dishes']],
+		['Tasks', ['inbox']],
+		['Plan', ['outline']],
+	]);
+});
+
+test('a shared note name keeps its folder at the second level, even when its group holds only one of them', () => {
+	const out = applyQuery(SAME_NAME, q({ group: 'status', subgroup: 'note' }), TODAY);
+	assert.deepEqual(shape(out), [
+		['To do', [['Work/Tasks', 'report'], ['Tasks', 'inbox'], ['Plan', 'outline']]],
+		['Done', [['Home/Tasks', 'dishes']]],
+	]);
+});
+
+test('filtering out the other note with that name does not rename the group', () => {
+	const out = applyQuery(SAME_NAME, q({ group: 'note', statuses: ['done'] }), TODAY);
+	assert.deepEqual(shape(out), [['Home/Tasks', ['dishes']]]);
+});
+
+test('a tag written twice on a task lists the task once, at either level', () => {
+	const rows = [row('- [ ] call #work #work #home', 'Alpha', 0)];
+	const byTag = applyQuery(rows, q({ group: 'tag' }), TODAY);
+	assert.deepEqual(byTag.map((g) => [g.label, g.rows.length]), [['#home', 1], ['#work', 1]]);
+	const inNote = applyQuery(rows, q({ group: 'note', subgroup: 'tag' }), TODAY);
+	assert.deepEqual(inNote[0]?.subgroups?.map((g) => [g.label, g.rows.length]), [['#home', 1], ['#work', 1]]);
+});
