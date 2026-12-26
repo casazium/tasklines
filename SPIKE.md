@@ -1,6 +1,6 @@
 # Spike findings: Task rows for Bases (milestone 0)
 
-> The plugin was later renamed from "Task Rows" to **Tasklines** (ID `tasklines`) to avoid confusion with the existing Bases Task Rows plugin. This note keeps the original wording.
+> The plugin was later renamed from "Task Rows" to **Tasklines** (ID `tasklines`) before its first release. This note keeps the original wording.
 
 Nov 20, 2026. Sources: `obsidian@1.14.4` typings (`obsidian.d.ts`), the [Bases view guide](https://docs.obsidian.md/plugins/guides/bases-view), and the spike code in `src/`.
 
@@ -86,7 +86,7 @@ The manifest is set to `minAppVersion: "1.10.0"` and `versions.json` maps `0.0.1
 4. **Write-back hands completion to the Tasks API when Tasks is installed**, rather than "defer recurrence later". Without this, ticking a recurring Tasks-format task gives the wrong result in the MVP.
 5. **Add a refresh test to milestone 1:** the view updates after a body-only edit.
 6. **Virtualized rendering belongs in milestone 2**, not later.
-7. Before milestone 1, install and look at the direct competitor [Bases Task Rows](https://community.obsidian.md/plugins/bases-task-rows) to confirm how it differs.
+7. Before milestone 1, check that the plugin's name and purpose are distinct in the community directory.
 
 ## Spike contents
 
