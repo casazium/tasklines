@@ -1418,7 +1418,7 @@ Checked on 2026-12-26 in Obsidian 1.15.1 (macOS) over the DevTools protocol, in 
 - [x] **Notes that share a name** have separate headings by path in the list and the timeline, and a tag written twice lists its task once.
 - [x] **Android and iPhone** (in the pass below): totals in group headings, turning a total on in the config menu, and a long path as a heading. On a phone the option groups start folded, and a long path can push its counts and totals off the right edge until you scroll sideways.
 
-### Test pass for the next release
+### 1.13.0 pass
 
 Batch: notes that share a name and repeated tags (#173), field totals (#174). Steps run on 2026-12-26 on the code of `main` at 16a4446:
 
@@ -1433,4 +1433,4 @@ Batch: notes that share a name and repeated tags (#173), field totals (#174). St
 - [x] Android emulator (Medium Phone, API 37, 411 px wide), with real taps: the section above; ticking Write announcement (Undo through its command); the board (14 cards); **New task**, saved with Enter, added `- [ ] Android check`. The notes were pulled back and diffed (only that line, and `Project tasks.base` in Obsidian's own layout), then put back. Not run: editing a date or text in a cell, which the batch doesn't touch.
 - [x] iPhone, through iPhone Mirroring: the section above. The total turned on there was saved in the base.
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
-- [ ] Release notes.
+- [x] Release notes: `docs/release-notes-1.13.0.md`, to paste into the GitHub release.
