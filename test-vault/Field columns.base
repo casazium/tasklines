@@ -15,3 +15,17 @@ views:
         - key: field:estimate
           desc: false
       group: none
+  - type: tasklines
+    name: Totals
+    order:
+      - file.name
+    taskCol_note: false
+    taskField_estimate: true
+    taskField_cost: true
+    taskField_duration: true
+    taskTotal_estimate: true
+    taskTotal_cost: true
+    taskTotal_duration: true
+    taskQuery:
+      group: field:context
+      subgroup: status

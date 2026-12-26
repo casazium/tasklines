@@ -34,6 +34,11 @@ export const zh: Table = {
 	'summary.done': '{n} 已完成',
 	'summary.donePercent': '{n} 已完成（{percent}%）',
 	'summary.cancelled': '{n} 已取消',
+	'summary.fieldTotal': '{field}：{total}',
+	'summary.fieldTotalPartial': '{field}：{total}（{n} 个值未计入）',
+	'duration.hours': '{n} 小时',
+	'duration.minutes': '{n} 分钟',
+	'duration.seconds': '{n} 秒',
 
 	// ---- Toolbar ----
 	'toolbar.due.any': '任意截止日期',
@@ -225,6 +230,7 @@ export const zh: Table = {
 	'option.columns': '列',
 	'option.taskColumns': '任务列',
 	'option.fieldColumns': '字段列',
+	'option.fieldTotals': '字段合计',
 
 	// ---- Notices ----
 	'notice.copied.other': '已复制 {n} 个任务。',

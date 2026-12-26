@@ -9,6 +9,7 @@ import type { IndexStats } from './indexer.ts';
 import { shownStatusName, statusDefs, statusKind, statusName } from './parser.ts';
 import { t } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, PRIORITY_ORDER, summarize, type QueryRow, type RowGroup } from './query.ts';
+import { fieldTotals } from './totals.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import { drawOpenButton, drawTaskText, taskWords, type LinkHooks } from './task-text.ts';
 import type { VirtualList } from './virtual-list.ts';
@@ -28,6 +29,8 @@ export interface RenderInput {
 	/** Total tasks before task-level filters, for the "N filtered out" count. */
 	total: number;
 	columns: BasesPropertyId[];
+	/** Inline fields to add up in the group headings and above the table. */
+	totals: Array<{ key: string; label: string }>;
 	columnNames: string[];
 	taskColumns: TaskColumn[];
 	context: ColumnContext;
@@ -104,11 +107,13 @@ type Item = { kind: 'group'; label: string; summary: string; rows: ViewRow[]; pa
 export function renderRows(statsEl: HTMLElement, list: VirtualList, input: RenderInput): void {
 	const today = input.context.today;
 	const shownRows = input.groups.flatMap((g) => g.rows);
-	const shown = new Set(shownRows).size; // a task can appear in several tag groups
-	const hidden = input.total - shown;
+	const distinct = [...new Set(shownRows)]; // a task can appear in several tag groups
+	const hidden = input.total - distinct.length;
+	const totals = fieldTotals(distinct.map((r) => r.task), input.totals);
+	const headingSummary = (rows: ViewRow[]) => [formatSummary(summarize(rows, today)), ...totals.of(rows.map((r) => r.task))].join(' · ');
 	const s = input.stats;
 	statsEl.empty();
-	statsEl.createSpan({ cls: 'tasklines-summary', text: formatSummary(summarize([...new Set(shownRows)], today)) });
+	statsEl.createSpan({ cls: 'tasklines-summary', text: [formatSummary(summarize(distinct, today)), ...totals.overall].join(' · ') });
 	statsEl.createSpan({
 		text:
 			`${hidden > 0 ? ` · ${t('stats.filteredOut', { n: hidden })}` : ''} · ` +
@@ -118,13 +123,13 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 
 	const items: Item[] = [];
 	for (const g of input.groups) {
-		if (g.label !== null) items.push({ kind: 'group', label: g.label, summary: formatSummary(summarize(g.rows, today)), rows: g.rows });
+		if (g.label !== null) items.push({ kind: 'group', label: g.label, summary: headingSummary(g.rows), rows: g.rows });
 		if (!g.subgroups) {
 			for (const row of g.rows) items.push({ kind: 'row', row });
 			continue;
 		}
 		for (const sub of g.subgroups) {
-			items.push({ kind: 'group', label: sub.label ?? '', summary: formatSummary(summarize(sub.rows, today)), rows: sub.rows, parent: g.label ?? '' });
+			items.push({ kind: 'group', label: sub.label ?? '', summary: headingSummary(sub.rows), rows: sub.rows, parent: g.label ?? '' });
 			for (const row of sub.rows) items.push({ kind: 'row', row });
 		}
 	}
