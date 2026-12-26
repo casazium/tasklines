@@ -79,6 +79,11 @@ views:
   ![Tasks from three notes grouped by their context field and sorted by estimate, with context, cost and estimate as columns](docs/screenshots/field-columns.png)
 
 - **Counts:** group headers and the line above the table show open, overdue and done counts.
+- **Field totals:** add up a field such as `[estimate:: 2]`, `[cost:: $120]` or `[duration:: 1h 30m]` in every group header and in the line above the table. Turn fields on under **Field totals** in the list view's config menu, which lists the fields that hold numbers or durations.
+  - Totals cover every task shown, finished ones and subtasks included, so use the filters to leave some out (for example **Status** To do for the work that's left).
+  - A task under several tags counts in each of those headers, but once in the line above the table.
+  - Durations are shown in hours and minutes. A day counts as 24 hours, a month as 30 days and a year as 365 days.
+  - Values that don't fit together are never mixed. If a field holds both numbers and durations, or more than one currency, the most common kind is added, and the line above the table says how many values weren't. If a field uses one currency, plain numbers count with it.
 - **Color** (in the view's config menu, in the list, the board, the calendar and the timeline) tints tasks with a bar on their leading edge and a faint wash, in your theme's colours:
   - **Due date:** overdue tasks red, tasks due today orange.
   - **Priority:** highest red, high orange, medium yellow, low blue, lowest cyan.

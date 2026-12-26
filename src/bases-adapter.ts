@@ -35,13 +35,14 @@ import { currentLanguage, t, tn } from './i18n.ts';
 import { confirmVerb, copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
 import { fieldChoices, type FieldChoice } from './fields.ts';
-import { columnOptionKey, fieldColumn, fieldKeys, fieldOptionKey, TASK_COLUMNS, type ColumnContext } from './columns.ts';
+import { columnOptionKey, fieldColumn, fieldKeys, fieldOptionKey, TASK_COLUMNS, totalOptionKey, type ColumnContext } from './columns.ts';
 import { idIndex, taskDeps, taskId, unresolvedIds, waitingLabel, waitingOn, type DepTask } from './blocked.ts';
 import { keepGlobalFilter, normalizeTag, textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
 import { ALL_PATHS, type TaskIndex } from './indexer.ts';
 import { describeUndo, type UndoEntry, type UndoOutcome } from './undo-history.ts';
 import { parseTaskLine } from './parser.ts';
+import { canTotal } from './totals.ts';
 import type { TaskWriter } from './writer.ts';
 import { COLOR_BY, COLOR_BY_LABELS, normalizeColorBy, tintFor, type Tint } from './tint.ts';
 import { addDays, applyQuery, normalizeQuery, summarize, type ShownText, type TaskQuery } from './query.ts';
@@ -182,6 +183,7 @@ const WRAP_ROWS_KEY = 'wrapRows';
 const viewFields = new WeakMap<BasesViewConfig, { readonly fieldChoices: FieldChoice[] }>();
 
 function viewOptions(fields: FieldChoice[]): BasesAllOptions[] {
+	const summable = fields.filter((f) => canTotal(f.values));
 	return [
 		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
 		{ type: 'toggle', key: WRAP_ROWS_KEY, displayName: t('option.wrapRows'), default: false },
@@ -203,6 +205,16 @@ function viewOptions(fields: FieldChoice[]): BasesAllOptions[] {
 						type: 'group' as const,
 						displayName: t('option.fieldColumns'),
 						items: fields.map((f) => ({ type: 'toggle' as const, key: fieldOptionKey(f.key), displayName: f.label, default: false })),
+					},
+				]
+			: []),
+		// Fields with something to add up: their totals go in the group headings and above the table.
+		...(summable.length
+			? [
+					{
+						type: 'group' as const,
+						displayName: t('option.fieldTotals'),
+						items: summable.map((f) => ({ type: 'toggle' as const, key: totalOptionKey(f.key), displayName: f.label, default: false })),
 					},
 				]
 			: []),
@@ -870,6 +882,7 @@ class TasklinesView extends TaskViewBase {
 				}),
 				...this.fieldChoices.filter((f) => this.config.get(fieldOptionKey(f.key)) === true).map((f) => fieldColumn(f.key, f.label)),
 			],
+			totals: this.fieldChoices.filter((f) => this.config.get(totalOptionKey(f.key)) === true),
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),

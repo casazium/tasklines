@@ -1407,3 +1407,13 @@ One change since 1.12.0: two redundant `text-decoration-line` declarations are g
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.12.1.md`, to paste into the GitHub release.
 - [ ] After publishing: the directory's review of 1.12.1 no longer shows the warning.
+
+## Field totals and same-named notes
+
+Checked on 2026-12-26 in Obsidian 1.15.1 (macOS) over the DevTools protocol, in a separate profile on a copy of `test-vault/`.
+
+- [x] **Totals match hand counts:** `Field columns.base` → **Totals**: estimate 16.5, cost $1,340.50 and duration 370h 15m (1 not added, "soon") above the table, and each group's and subgroup's own totals. Changing an estimate from 10 to 20 in the note changed the total to 26.5.
+- [x] **Off by default:** the **Fields** view shows no totals. The config menu's **Field totals** group lists cost, duration, estimate, joy and time spent, and leaves out context, hype and link.
+- [x] **Narrow window** (390 px): the line above the table wraps; group headings scroll sideways with the table.
+- [x] **Notes that share a name** have separate headings by path in the list and the timeline, and a tag written twice lists its task once.
+- [ ] Android and iPhone: totals in group headings, turning a total on in the config menu, and a long path as a heading.

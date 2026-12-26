@@ -29,6 +29,12 @@ export const en = {
 	'summary.done': '{n} done',
 	'summary.donePercent': '{n} done ({percent}%)',
 	'summary.cancelled': '{n} cancelled',
+	// A field's total, such as "estimate: 14.5" or "duration: 12h 30m".
+	'summary.fieldTotal': '{field}: {total}',
+	'summary.fieldTotalPartial': '{field}: {total} ({n} not added)',
+	'duration.hours': '{n}h',
+	'duration.minutes': '{n}m',
+	'duration.seconds': '{n}s',
 
 	// ---- Toolbar ----
 	'toolbar.due.any': 'Any due date',
@@ -227,6 +233,7 @@ export const en = {
 	'option.columns': 'Columns',
 	'option.taskColumns': 'Task columns',
 	'option.fieldColumns': 'Field columns',
+	'option.fieldTotals': 'Field totals',
 
 	// ---- Notices ----
 	'notice.copied.one': 'copied {n} task.',
