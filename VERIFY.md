@@ -1406,7 +1406,7 @@ One change since 1.12.0: two redundant `text-decoration-line` declarations are g
 - [x] iPhone: not needed (no change to touch, pickers, menus or the keyboard).
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.12.1.md`, to paste into the GitHub release.
-- [ ] After publishing: the directory's review of 1.12.1 no longer shows the warning.
+- [x] After publishing: the directory's review of 1.12.1 no longer shows the warning. Confirmed on 2026-12-24.
 
 ## Field totals and same-named notes
 
@@ -1416,4 +1416,21 @@ Checked on 2026-12-26 in Obsidian 1.15.1 (macOS) over the DevTools protocol, in 
 - [x] **Off by default:** the **Fields** view shows no totals. The config menu's **Field totals** group lists cost, duration, estimate, joy and time spent, and leaves out context, hype and link.
 - [x] **Narrow window** (390 px): the line above the table wraps; group headings scroll sideways with the table.
 - [x] **Notes that share a name** have separate headings by path in the list and the timeline, and a tag written twice lists its task once.
-- [ ] Android and iPhone: totals in group headings, turning a total on in the config menu, and a long path as a heading.
+- [x] **Android and iPhone** (in the pass below): totals in group headings, turning a total on in the config menu, and a long path as a heading. On a phone the option groups start folded, and a long path can push its counts and totals off the right edge until you scroll sideways.
+
+### Test pass for the next release
+
+Batch: notes that share a name and repeated tags (#173), field totals (#174). Steps run on 2026-12-26 on the code of `main` at 16a4446:
+
+- [x] Automated: build, lint (no warnings) and 4,746 tests pass. The large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes after a fix to the test itself.
+  - It first failed twice at the 50 ms limit for parsing a line, on a different line each time, while other programs were keeping the computer busy. The first of those lines takes 0.004 ms on average and 3 ms at worst on its own. The test now times a slow line again and fails only if it is slow every time; a line made to take 60 ms every time still fails.
+- [x] Desktop (macOS, Obsidian 1.15.1, a separate copy of `test-vault/`): every view in `Project tasks.base` (14 rows, "14 open · 9 overdue"), `Task board.base` (14 cards), `Task calendar.base`, `Task timeline.base` and `Field columns.base` renders, with no console errors. Ticking Write announcement wrote `[x]` and `✅ 2026-12-26`, and Undo put the line back.
+  - **Totals:** they follow the status filter and search. Turning one on by clicking through the config menu showed it at once, saved it in the base, and it was there on reopening.
+  - **Select mode:** selecting one of two notes with the same name selected only its own 2 tasks.
+  - **Turned off and on:** with Tasklines off, `Project tasks.base` and the base in `Manual tests/Other languages.md` showed "Unknown view type: tasklines". Turning it on redrew both (14 and 7 rows) without reopening.
+  - **Arabic and Chinese:** the Totals view in each. In Arabic it mirrors, with "$1,340.50" and "370h 15m" reading in order; in Chinese the totals are translated. The write-back steps in `Other languages.md` weren't run: the batch doesn't touch dates, write-back or the Tasks plugin.
+  - Not run: dragging a card, and **New task** (added on Android below).
+- [x] Android emulator (Medium Phone, API 37, 411 px wide), with real taps: the section above; ticking Write announcement (Undo through its command); the board (14 cards); **New task**, saved with Enter, added `- [ ] Android check`. The notes were pulled back and diffed (only that line, and `Project tasks.base` in Obsidian's own layout), then put back. Not run: editing a date or text in a cell, which the batch doesn't touch.
+- [x] iPhone, through iPhone Mirroring: the section above. The total turned on there was saved in the base.
+- [x] Windows: not needed (no change to how files are read or written, line endings or paths).
+- [ ] Release notes.

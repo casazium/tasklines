@@ -131,9 +131,17 @@ test(`fuzz: ${CASES} random task lines (seed ${SEED})`, () => {
 		const label = `case ${n}: ${JSON.stringify(raw)}`;
 
 		// 1. The parser never throws and is fast.
-		const t0 = performance.now();
+		let t0 = performance.now();
 		const task = parseTaskLine(raw);
-		assert.ok(performance.now() - t0 < 50, `${label}: parse took too long`);
+		let ms = performance.now() - t0;
+		// On a busy computer the process can be paused in the middle of a parse. A line that is
+		// really slow is slow every time, so time it again before failing.
+		for (let i = 0; i < 5 && ms >= 50; i++) {
+			t0 = performance.now();
+			parseTaskLine(raw);
+			ms = Math.min(ms, performance.now() - t0);
+		}
+		assert.ok(ms < 50, `${label}: parse took too long (${ms.toFixed(0)} ms at best)`);
 		if (!task) continue;
 		stats.parsed++;
 		assert.equal(task.raw, raw, `${label}: raw kept`);
