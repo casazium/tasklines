@@ -6,9 +6,9 @@
 - **Leaves your notes as they are.** Tasklines reads and writes Tasks plugin emoji and Dataview fields, and keeps each line in the format it already uses. An edit changes only that one line, and if the line has changed since Tasklines read it, the edit is refused rather than guessed.
 - **Free, with no limits and no account.** Every feature is in the plugin, with no cap on tasks. It never goes online, and it works on desktop and mobile.
 
-**[Watch the 4-minute demo](https://youtu.be/aes_OPfhGVg)** (captions, no sound):
+**[Watch the 2-minute demo](https://youtu.be/m_K92XXVw_E)** (captions, no sound):
 
-[![Video thumbnail: Tasklines for Obsidian, your tasks inside Bases, as a table, board, matrix and calendar](docs/screenshots/demo-video.jpg)](https://youtu.be/aes_OPfhGVg)
+[![Video thumbnail: Plan the tasks in your notes, beside a Tasklines timeline of tasks from several notes](docs/screenshots/demo-video.jpg)](https://youtu.be/m_K92XXVw_E)
 
 ![Tasks from four notes in a Tasklines view, grouped by area, with overdue tasks tinted red, today's orange, links in two tasks' text, and cost, estimate and the note's owner as columns](docs/screenshots/overview.png)
 
