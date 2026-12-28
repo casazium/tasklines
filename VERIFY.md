@@ -1443,4 +1443,8 @@ Checked on 2026-12-28 in Obsidian 1.15.1 (macOS) over the DevTools protocol, in 
 - [x] **Config menu:** **Property totals** lists runtime, length, extras, doubled and span, and leaves out rating and file details. Turning span on by clicking showed it at once and saved it in the base.
 - [x] **Kinds of value:** text durations (`10 min`, `1h`), a list (each item counts), a number formula, and a duration formula. The last first added up Obsidian's rounded text (90 minutes reads "2 hours"); it now uses the exact length.
 - [x] **Field totals** in `Field columns.base` are unchanged.
-- [ ] Not run: Android, iPhone, and Obsidian in Arabic and Chinese.
+- [x] **Awkward values:** negative durations (`due - today` on an overdue note) are taken off the total, tiny and huge numbers count, and `1/0`, formula errors, dates, links, true/false and text are never added. The first version dropped negative durations and numbers written like `1e-7`.
+- [x] **Live edits:** changing runtime from 10 to 20 in the note gave 195, removing it 95, and putting it back 145.
+- [x] **Chinese and Arabic:** the total and the menu group are translated in Chinese; the total shows in right-to-left layout.
+- [x] **Speed:** 3,000 notes with 6,000 tasks and two totals: correct sums, first draw 225 ms. Finding the properties to list in the menu took 20 to 60 ms.
+- [ ] Not run: Android and iPhone.

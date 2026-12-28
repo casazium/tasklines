@@ -5,7 +5,7 @@ import { parseTaskLine } from '../src/parser.ts';
 import { propertyTotalOptionKey, totalOptionKey } from '../src/columns.ts';
 import { setLanguage } from '../src/i18n.ts';
 import { fieldValues } from '../src/fields.ts';
-import { addTotals, canTotal } from '../src/totals.ts';
+import { addTotals, canTotal, type TotalValue } from '../src/totals.ts';
 
 const task = (fields: string) => {
 	const parsed = parseTaskLine(`- [ ] x ${fields}`);
@@ -123,4 +123,71 @@ test('totals read in the chosen language', () => {
 	assert.deepEqual(total('PT1H30M', '3'), ['F：3（1 个值未计入）']);
 	assert.deepEqual(total('PT1H30M'), ['F：1 小时 30 分钟']);
 	setLanguage('en');
+});
+
+/** The view's total for these property values, one row each. */
+const propertyTotal = (...values: TotalValue[]) => addTotals(values, [{ label: 'P', values: (v) => [v] }]).overall;
+
+test('exact numbers from properties and formulas', () => {
+	assert.deepEqual(propertyTotal(10, 47.5), ['P: 57.5']);
+	assert.deepEqual(propertyTotal(10, -15), ['P: -5']);
+	assert.deepEqual(propertyTotal(0), ['P: 0']);
+	assert.deepEqual(propertyTotal(-0), ['P: 0'], 'never -0');
+	assert.deepEqual(propertyTotal(100, 200), ['P: 300'], 'zeros of a whole number are not decimals');
+	assert.deepEqual(propertyTotal(0.1 + 0.2), ['P: 0.3'], 'no rounding noise');
+	assert.deepEqual(propertyTotal(1 / 3, 1 / 3, 1 / 3), ['P: 1']);
+	assert.deepEqual(propertyTotal(0.1 + 0.2 - 0.3, 2), ['P: 2'], 'noise near zero (5.5e-17) is still a number');
+	assert.deepEqual(propertyTotal(1e21), ['P: 1,000,000,000,000,000,000,000']);
+	assert.deepEqual(propertyTotal(10, '5'), ['P: 15'], 'a number typed as text adds up with numbers');
+	assert.deepEqual(propertyTotal(10, '$1,200.50'), ['P: $1,210.50'], 'one currency takes plain numbers with it');
+});
+
+test('exact durations from formulas, negative ones included', () => {
+	assert.deepEqual(propertyTotal({ seconds: 5400 }, { seconds: 5400 }), ['P: 3h'], '90 minutes twice, not "2 hours" twice');
+	assert.deepEqual(propertyTotal({ seconds: 5400 }, '10 min'), ['P: 1h 40m']);
+	assert.deepEqual(propertyTotal({ seconds: -5400 }), ['P: -1h 30m']);
+	assert.deepEqual(propertyTotal({ seconds: 3600 }, { seconds: -5400 }), ['P: -30m'], 'overdue time is taken off');
+	assert.deepEqual(propertyTotal({ seconds: 60 }, { seconds: -60 }), ['P: 0m']);
+	assert.deepEqual(propertyTotal({ seconds: -0.2 }), ['P: 0m'], 'never -0m');
+});
+
+test('property values that cannot be added are left out and counted, never guessed', () => {
+	assert.deepEqual(propertyTotal(2, NaN, Infinity, -Infinity), ['P: 2 (3 not added)']);
+	assert.deepEqual(propertyTotal(2, { seconds: NaN }, { seconds: Infinity }), ['P: 2 (2 not added)']);
+	assert.deepEqual(propertyTotal(2, 'soon', 'true', '2026-12-01', '[[A]]', '1,5', 'Error: x'), ['P: 2 (6 not added)']);
+	assert.deepEqual(propertyTotal(2, 3, { seconds: 60 }), ['P: 5 (1 not added)'], 'a number and a duration never mix');
+	assert.deepEqual(propertyTotal(2, '', '  '), ['P: 2'], 'an empty property is not a value left out');
+	for (const v of [NaN, Infinity, { seconds: NaN }, 'soon', '']) {
+		assert.deepEqual(propertyTotal(v), []);
+		assert.equal(canTotal([v]), false);
+	}
+	for (const v of [0, -5, 1e-7, 1e21, { seconds: 0 }, { seconds: -60 }]) assert.equal(canTotal([v]), true);
+});
+
+test('a list property adds each item; an empty list adds nothing', () => {
+	const lists = (...rows: TotalValue[][]) => addTotals(rows, [{ label: 'P', values: (r) => r }]).overall;
+	assert.deepEqual(lists([1, 200], [3]), ['P: 204'], 'never read as 1,200');
+	assert.deepEqual(lists([1, 'x', 2]), ['P: 3 (1 not added)']);
+	assert.deepEqual(lists([], [5]), ['P: 5']);
+	assert.deepEqual(lists([], []), []);
+});
+
+test('a field and a property with the same name stay apart', () => {
+	const rows = [{ f: '2', p: 10 }, { f: '3', p: 10 }];
+	assert.deepEqual(addTotals(rows, [{ label: 'x', values: (r) => [r.f] }, { label: 'x', values: (r) => [r.p] }]).overall, ['x: 5', 'x: 20']);
+	assert.notEqual(propertyTotalOptionKey('note.x'), totalOptionKey('note.x'));
+	assert.notEqual(propertyTotalOptionKey('note.x'), propertyTotalOptionKey('formula.x'));
+});
+
+test('group totals add up to the total above the table, for random whole numbers', () => {
+	let seed = 7;
+	const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+	const read = (s: string | undefined) => Number(s?.replace(/^P: |,/gu, '') ?? 0);
+	for (let i = 0; i < 300; i++) {
+		const rows = Array.from({ length: 1 + next(40) }, () => ({ g: next(4), v: next(20001) - 10000 }));
+		const totals = addTotals(rows, [{ label: 'P', values: (r) => [r.v] }]);
+		const sum = rows.reduce((s, r) => s + r.v, 0);
+		assert.equal(read(totals.overall[0]), sum);
+		assert.equal([0, 1, 2, 3].reduce((s, g) => s + read(totals.of(rows.filter((r) => r.g === g))[0]), 0), sum);
+	}
 });

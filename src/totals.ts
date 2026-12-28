@@ -17,8 +17,17 @@ interface Amount {
 /** Fractions longer than this are rounded in a total. */
 const MAX_DECIMALS = 6;
 
-/** A field value as something that can be added, or null when it's text. */
-function amount(value: string): Amount | null {
+/** A value to add up: text as written in a note, or an exact number or length of time (from a property or formula). */
+export type TotalValue = string | number | { seconds: number };
+
+/** A value as something that can be added, or null when it's text. */
+function amount(value: TotalValue): Amount | null {
+	if (typeof value === 'number') {
+		// A formula can give 1/0. Its digits are counted once rounded, so 0.1 + 0.2 has one.
+		const digits = /\.(\d*?)0*$/u.exec(value.toFixed(MAX_DECIMALS))?.[1]?.length ?? 0;
+		return Number.isFinite(value) ? { kind: 'number', n: value, decimals: digits } : null;
+	}
+	if (typeof value === 'object') return Number.isFinite(value.seconds) ? { kind: 'duration', n: value.seconds, decimals: 0 } : null;
 	const n = fieldNumber(value);
 	if (n !== null) {
 		const symbol = /[$€£¥]/u.exec(value)?.[0] as Kind | undefined;
@@ -28,8 +37,8 @@ function amount(value: string): Amount | null {
 	return seconds === null ? null : { kind: 'duration', n: seconds, decimals: 0 };
 }
 
-/** Whether any of these values can be added up, so its field is worth offering as a total. */
-export function canTotal(values: string[]): boolean {
+/** Whether any of these values can be added up, so its field or property is worth offering as a total. */
+export function canTotal(values: TotalValue[]): boolean {
 	return values.some((v) => amount(v) !== null);
 }
 
@@ -56,19 +65,19 @@ function formatTotal(kind: Kind, sum: number, decimals: number): string {
 
 /** Hours, minutes and seconds. Never days: whether a day of work is 8 hours or 24 is the reader's to say. */
 function formatDuration(seconds: number): string {
-	const s = Math.round(seconds);
+	const s = Math.round(Math.abs(seconds));
 	const parts: string[] = [];
 	const [h, m, sec] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
 	if (h) parts.push(t('duration.hours', { n: formatNumber(h) }));
 	if (m || !s) parts.push(t('duration.minutes', { n: m }));
 	if (sec) parts.push(t('duration.seconds', { n: sec }));
-	return parts.join(' ');
+	return `${seconds < 0 && s ? '-' : ''}${parts.join(' ')}`;
 }
 
 /** Something to add up: its name in a total, and the values one row has for it. */
 export interface TotalSource<R> {
 	label: string;
-	values: (row: R) => string[];
+	values: (row: R) => TotalValue[];
 }
 
 export interface Totals<R> {
@@ -85,11 +94,11 @@ export interface Totals<R> {
  * plain numbers count with it.
  */
 export function addTotals<R>(rows: R[], sources: Array<TotalSource<R>>): Totals<R> {
-	const read = new Map<string, Amount | null>();
+	const read = new Map<TotalValue, Amount | null>();
 	const amounts = (row: R, source: TotalSource<R>) =>
 		source
 			.values(row)
-			.filter((v) => v.trim() !== '')
+			.filter((v) => typeof v !== 'string' || v.trim() !== '')
 			.map((v) => {
 				let a = read.get(v);
 				if (a === undefined) read.set(v, (a = amount(v)));

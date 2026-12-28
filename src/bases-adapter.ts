@@ -18,6 +18,7 @@ import {
 	Notice,
 	Platform,
 	NullValue,
+	NumberValue,
 	Plugin,
 	QueryController,
 	Scope,
@@ -44,7 +45,7 @@ import type { IndexedTask } from './extract.ts';
 import { ALL_PATHS, type TaskIndex } from './indexer.ts';
 import { describeUndo, type UndoEntry, type UndoOutcome } from './undo-history.ts';
 import { parseTaskLine } from './parser.ts';
-import { canTotal } from './totals.ts';
+import { canTotal, type TotalValue } from './totals.ts';
 import type { TaskWriter } from './writer.ts';
 import { COLOR_BY, COLOR_BY_LABELS, normalizeColorBy, tintFor, type Tint } from './tint.ts';
 import { addDays, applyQuery, normalizeQuery, summarize, type ShownText, type TaskQuery } from './query.ts';
@@ -790,7 +791,7 @@ abstract class TaskViewBase extends BasesView {
 	summableProperties(): PropChoice[] {
 		const withTasks = new Set(this.allRows.map((r) => r.task.path));
 		const entries = (this.data?.data ?? []).filter((e) => withTasks.has(e.file.path));
-		return this.ownProperties().filter((p) => entries.some((e) => canTotal(valueTexts(e.getValue(p.id as BasesPropertyId)))));
+		return this.ownProperties().filter((p) => entries.some((e) => canTotal(totalValues(e.getValue(p.id as BasesPropertyId)))));
 	}
 
 	/** Holds F2 while focus is in this view; see watchEditKey. */
@@ -921,7 +922,7 @@ class TasklinesView extends TaskViewBase {
 				...this.fieldChoices
 					.filter((f) => this.config.get(totalOptionKey(f.key)) === true)
 					.map((f) => ({ label: f.label, values: (r: ViewRow) => fieldValues(r.task, f.key) })),
-				...this.totaledProperties().map((p) => ({ label: p.label, values: (r: ViewRow) => valueTexts(r.entry.values.get(p.id)) })),
+				...this.totaledProperties().map((p) => ({ label: p.label, values: (r: ViewRow) => totalValues(r.entry.values.get(p.id)) })),
 			],
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),
@@ -1369,11 +1370,12 @@ function valueText(v: Value | null | undefined): string {
 	return v.toString();
 }
 
-/** Each value's text, for totals: a list's items count one by one, as a repeated field's do. */
-function valueTexts(v: Value | null | undefined): string[] {
-	if (v instanceof ListValue) return Array.from({ length: v.length() }, (_, i) => valueTexts(v.get(i))).flat();
+/** A property's value for totals: exact numbers and durations, else its text. A list's items count one by one, as a repeated field's do. */
+function totalValues(v: Value | null | undefined): TotalValue[] {
+	if (v instanceof ListValue) return Array.from({ length: v.length() }, (_, i) => totalValues(v.get(i))).flat();
 	// A duration's own text is rounded for reading: 90 minutes say "2 hours".
-	if (v instanceof DurationValue) return [`${(v.getMilliseconds() / 1000).toFixed(3)}s`];
+	if (v instanceof DurationValue) return [{ seconds: v.getMilliseconds() / 1000 }];
+	if (v instanceof NumberValue) return [Number(v.toString())];
 	return [valueText(v)];
 }
 
