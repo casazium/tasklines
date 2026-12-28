@@ -1449,3 +1449,17 @@ Checked on 2026-12-28 in Obsidian 1.15.1 (macOS) over the DevTools protocol, in 
 - [x] **Speed:** 3,000 notes with 6,000 tasks and two totals: correct sums, first draw 225 ms. Finding the properties to list in the menu took 20 to 60 ms.
 - [x] **Android emulator** (Medium Phone, 411 px wide), with real taps: the same totals. Turning span on under **Property totals** showed 12h at once and saved it in the base. The vault opens from a cold start with this build.
 - [x] **iPhone,** through iPhone Mirroring: the same totals. Turning length on showed 2h 50m at once and saved it in the base. With two totals on, a group heading runs off the right edge until you scroll sideways, as field totals do.
+
+### 1.14.0 pass
+
+Batch: property totals (#179). Steps run on 2026-12-28 on the code of `main` at dc38463:
+
+- [x] Automated: build, lint (no warnings) and 4,753 tests pass. The large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
+- [x] Desktop (macOS, Obsidian 1.15.1, a separate copy of `test-vault/`): all 22 views of the 9 bases render, with no console errors. Ticking Write announcement wrote `[x]` and `✅ 2026-12-28`, and Undo put the note back exactly.
+  - **Property totals with other features:** right in two-level groups, grouped by a property, by status and by tag (a task under two tags counts in both headings, once above the table), ungrouped, in select mode, with long tasks wrapped, and with the toolbar hidden.
+  - **Turned off and on:** with Tasklines off, `Project tasks.base` and the base in `Manual tests/Other languages.md` showed "Unknown view type: tasklines". Turning it on redrew both (14 and 7 rows) without reopening.
+  - Not run: dragging a card, and the write-back steps in `Other languages.md`. The batch doesn't touch dates, write-back or the Tasks plugin.
+- [x] Android emulator (Medium Phone, API 37), with real taps: the section above; the board (14 cards); ticking Write announcement (Undo through its command); **New task**, saved with Enter, added `- [ ] Android check`. The notes were pulled back and compared (only that line), then put back. Not run: editing a date or text in a cell, which the batch doesn't touch.
+- [x] iPhone, through iPhone Mirroring: the section above.
+- [x] Windows: not needed (no change to how files are read or written, line endings or paths).
+- [x] Release notes: `docs/release-notes-1.14.0.md`, to paste into the GitHub release.
