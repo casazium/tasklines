@@ -234,6 +234,7 @@ export const en = {
 	'option.taskColumns': 'Task columns',
 	'option.fieldColumns': 'Field columns',
 	'option.fieldTotals': 'Field totals',
+	'option.propertyTotals': 'Property totals',
 
 	// ---- Notices ----
 	'notice.copied.one': 'copied {n} task.',

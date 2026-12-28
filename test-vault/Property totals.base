@@ -1,0 +1,15 @@
+filters:
+  and:
+    - file.inFolder("Property samples")
+formulas:
+  doubled: runtime * 2
+  span: duration("90m")
+views:
+  - type: tasklines
+    name: Watch log
+    order:
+      - file.name
+      - note.runtime
+    taskPropertyTotal_note.runtime: true
+    taskQuery:
+      group: note

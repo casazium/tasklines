@@ -231,6 +231,7 @@ export const zh: Table = {
 	'option.taskColumns': '任务列',
 	'option.fieldColumns': '字段列',
 	'option.fieldTotals': '字段合计',
+	'option.propertyTotals': '属性合计',
 
 	// ---- Notices ----
 	'notice.copied.other': '已复制 {n} 个任务。',
