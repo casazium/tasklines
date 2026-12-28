@@ -1447,4 +1447,5 @@ Checked on 2026-12-28 in Obsidian 1.15.1 (macOS) over the DevTools protocol, in 
 - [x] **Live edits:** changing runtime from 10 to 20 in the note gave 195, removing it 95, and putting it back 145.
 - [x] **Chinese and Arabic:** the total and the menu group are translated in Chinese; the total shows in right-to-left layout.
 - [x] **Speed:** 3,000 notes with 6,000 tasks and two totals: correct sums, first draw 225 ms. Finding the properties to list in the menu took 20 to 60 ms.
-- [ ] Not run: Android and iPhone.
+- [x] **Android emulator** (Medium Phone, 411 px wide), with real taps: the same totals. Turning span on under **Property totals** showed 12h at once and saved it in the base. The vault opens from a cold start with this build.
+- [x] **iPhone,** through iPhone Mirroring: the same totals. Turning length on showed 2h 50m at once and saved it in the base. With two totals on, a group heading runs off the right edge until you scroll sideways, as field totals do.
