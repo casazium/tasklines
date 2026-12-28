@@ -1434,3 +1434,13 @@ Batch: notes that share a name and repeated tags (#173), field totals (#174). St
 - [x] iPhone, through iPhone Mirroring: the section above. The total turned on there was saved in the base.
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.13.0.md`, to paste into the GitHub release.
+
+## Property totals
+
+Checked on 2026-12-28 in Obsidian 1.15.1 (macOS) over the DevTools protocol, in a separate profile on a copy of `test-vault/`.
+
+- [x] **Totals match hand counts:** `Property totals.base` → **Watch log**: runtime 145 above the table, 95 for Night Trains (2 × 47.5), 50 for Tide Pools (5 × 10), and none for No runtime. Searching "Ep. 1" gives 57.5; Status Done gives 77.5.
+- [x] **Config menu:** **Property totals** lists runtime, length, extras, doubled and span, and leaves out rating and file details. Turning span on by clicking showed it at once and saved it in the base.
+- [x] **Kinds of value:** text durations (`10 min`, `1h`), a list (each item counts), a number formula, and a duration formula. The last first added up Obsidian's rounded text (90 minutes reads "2 hours"); it now uses the exact length.
+- [x] **Field totals** in `Field columns.base` are unchanged.
+- [ ] Not run: Android, iPhone, and Obsidian in Arabic and Chinese.

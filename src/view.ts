@@ -9,7 +9,7 @@ import type { IndexStats } from './indexer.ts';
 import { shownStatusName, statusDefs, statusKind, statusName } from './parser.ts';
 import { t } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, PRIORITY_ORDER, summarize, type QueryRow, type RowGroup } from './query.ts';
-import { fieldTotals } from './totals.ts';
+import { addTotals, type TotalSource } from './totals.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import { drawOpenButton, drawTaskText, taskWords, type LinkHooks } from './task-text.ts';
 import type { VirtualList } from './virtual-list.ts';
@@ -29,8 +29,8 @@ export interface RenderInput {
 	/** Total tasks before task-level filters, for the "N filtered out" count. */
 	total: number;
 	columns: BasesPropertyId[];
-	/** Inline fields to add up in the group headings and above the table. */
-	totals: Array<{ key: string; label: string }>;
+	/** Inline fields and note properties to add up in the group headings and above the table. */
+	totals: Array<TotalSource<ViewRow>>;
 	columnNames: string[];
 	taskColumns: TaskColumn[];
 	context: ColumnContext;
@@ -109,8 +109,8 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 	const shownRows = input.groups.flatMap((g) => g.rows);
 	const distinct = [...new Set(shownRows)]; // a task can appear in several tag groups
 	const hidden = input.total - distinct.length;
-	const totals = fieldTotals(distinct.map((r) => r.task), input.totals);
-	const headingSummary = (rows: ViewRow[]) => [formatSummary(summarize(rows, today)), ...totals.of(rows.map((r) => r.task))].join(' · ');
+	const totals = addTotals(distinct, input.totals);
+	const headingSummary = (rows: ViewRow[]) => [formatSummary(summarize(rows, today)), ...totals.of(rows)].join(' · ');
 	const s = input.stats;
 	statsEl.empty();
 	statsEl.createSpan({ cls: 'tasklines-summary', text: [formatSummary(summarize(distinct, today)), ...totals.overall].join(' · ') });

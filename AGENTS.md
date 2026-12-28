@@ -37,7 +37,7 @@ npm run bench   # index/query timing on a synthetic vault
 | `src/indexer.ts` | Per-file task cache keyed by mtime, invalidation listeners |
 | `src/query.ts` | Task-level filter, sort, group (two levels), summaries |
 | `src/fields.ts` | Dataview inline fields: values, link targets, field filters and the toolbar's choices (pure) |
-| `src/totals.ts` | Field totals in group headings: what adds up with what, and how a total reads (pure) |
+| `src/totals.ts` | Field and property totals in group headings: what adds up with what, and how a total reads (pure) |
 | `src/inline-text.ts` | Links, bold and other inline Markdown in a task's text: the pieces to draw, and the words for search, sort and labels (pure) |
 | `src/task-text.ts` | Drawing a task's text with its links and formatting, and the Open note button, for every view |
 | `src/tint.ts` | The views' Color option: tints and their words for screen readers (pure) |

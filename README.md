@@ -84,6 +84,8 @@ views:
   - A task under several tags counts in each of those headers, but once in the line above the table.
   - Durations are shown in hours and minutes. A day counts as 24 hours, a month as 30 days and a year as 365 days.
   - Values that don't fit together are never mixed. If a field holds both numbers and durations, or more than one currency, the most common kind is added, and the line above the table says how many values weren't. If a field uses one currency, plain numbers count with it.
+- **Property totals:** add up a note property the same way, such as `runtime` in a note per show with a task per episode. Turn properties on under **Property totals** in the list view's config menu, which lists the note properties and formulas that hold numbers or durations.
+  - The note's value counts once for every task shown: five episodes of a show whose `runtime` is 10 come to 50. So it suits a value that applies to each task, not one for the whole note such as a project's budget.
 - **Color** (in the view's config menu, in the list, the board, the calendar and the timeline) tints tasks with a bar on their leading edge and a faint wash, in your theme's colours:
   - **Due date:** overdue tasks red, tasks due today orange.
   - **Priority:** highest red, high orange, medium yellow, low blue, lowest cyan.

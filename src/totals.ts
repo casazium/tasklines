@@ -1,9 +1,7 @@
-// Totals of an inline field for group headings and the line above the table. Pure: no DOM, no Obsidian runtime.
+// Totals of an inline field or a note property for group headings and the line above the table. Pure: no DOM, no Obsidian runtime.
 
-import { fieldDuration, fieldNumber, fieldValues } from './fields.ts';
+import { fieldDuration, fieldNumber } from './fields.ts';
 import { t } from './i18n.ts';
-
-type FieldTask = { fields: Record<string, string>; fieldLists?: Record<string, string[]> };
 
 /** What a value adds up with: plain numbers, one currency (its symbol), or durations. */
 type Kind = 'number' | 'duration' | '$' | '€' | '£' | '¥';
@@ -67,23 +65,30 @@ function formatDuration(seconds: number): string {
 	return parts.join(' ');
 }
 
-export interface FieldTotals {
-	/** "estimate: 14.5" for each field these tasks have an amount for. */
-	of(tasks: Iterable<FieldTask>): string[];
-	/** The same for every task in the view, saying how many values were left out. */
+/** Something to add up: its name in a total, and the values one row has for it. */
+export interface TotalSource<R> {
+	label: string;
+	values: (row: R) => string[];
+}
+
+export interface Totals<R> {
+	/** "estimate: 14.5" for each source these rows have an amount for. */
+	of(rows: Iterable<R>): string[];
+	/** The same for every row in the view, saying how many values were left out. */
 	overall: string[];
 }
 
 /**
- * Totals for `fields` over a view's tasks (each task once). A field's kind is settled once from
- * all of them, so every heading adds up the same thing: the most common kind, and on a tie plain
- * numbers, then money, then durations. Currencies never mix. With only one currency in the field,
+ * Totals for `sources` over a view's rows (each task once, so a note property counts once for
+ * every task shown). A source's kind is settled once from all of them, so every heading adds up the same thing: the most common kind, and on a tie plain
+ * numbers, then money, then durations. Currencies never mix. With only one currency in the source,
  * plain numbers count with it.
  */
-export function fieldTotals(tasks: FieldTask[], fields: Array<{ key: string; label: string }>): FieldTotals {
+export function addTotals<R>(rows: R[], sources: Array<TotalSource<R>>): Totals<R> {
 	const read = new Map<string, Amount | null>();
-	const amounts = (task: FieldTask, key: string) =>
-		fieldValues(task, key)
+	const amounts = (row: R, source: TotalSource<R>) =>
+		source
+			.values(row)
 			.filter((v) => v.trim() !== '')
 			.map((v) => {
 				let a = read.get(v);
@@ -91,9 +96,9 @@ export function fieldTotals(tasks: FieldTask[], fields: Array<{ key: string; lab
 				return a;
 			});
 
-	const rules = fields.flatMap(({ key, label }) => {
+	const rules = sources.flatMap((source) => {
 		const seen = new Map<Kind, number>();
-		for (const task of tasks) for (const a of amounts(task, key)) if (a) seen.set(a.kind, (seen.get(a.kind) ?? 0) + 1);
+		for (const row of rows) for (const a of amounts(row, source)) if (a) seen.set(a.kind, (seen.get(a.kind) ?? 0) + 1);
 		const currencies = [...seen.keys()].filter((k) => k !== 'number' && k !== 'duration');
 		const only = currencies.length === 1 ? currencies[0] : undefined;
 		if (only) {
@@ -102,16 +107,16 @@ export function fieldTotals(tasks: FieldTask[], fields: Array<{ key: string; lab
 		}
 		const place = (k: Kind) => ['number', '$', '€', '£', '¥', 'duration'].indexOf(k);
 		const kind = [...seen].sort((a, b) => b[1] - a[1] || place(a[0]) - place(b[0]))[0]?.[0];
-		return kind ? [{ key, label, kind, adds: (a: Amount) => a.kind === kind || (kind === only && a.kind === 'number') }] : [];
+		return kind ? [{ source, kind, adds: (a: Amount) => a.kind === kind || (kind === only && a.kind === 'number') }] : [];
 	});
 
-	const add = (of: Iterable<FieldTask>, rule: (typeof rules)[number]) => {
+	const add = (of: Iterable<R>, rule: (typeof rules)[number]) => {
 		let sum = 0;
 		let decimals = 0;
 		let added = 0;
 		let leftOut = 0;
-		for (const task of of) {
-			for (const a of amounts(task, rule.key)) {
+		for (const row of of) {
+			for (const a of amounts(row, rule.source)) {
 				if (!a || !rule.adds(a)) {
 					leftOut++;
 					continue;
@@ -121,7 +126,7 @@ export function fieldTotals(tasks: FieldTask[], fields: Array<{ key: string; lab
 				added++;
 			}
 		}
-		return { added, leftOut, words: { field: rule.label, total: formatTotal(rule.kind, sum, decimals) } };
+		return { added, leftOut, words: { field: rule.source.label, total: formatTotal(rule.kind, sum, decimals) } };
 	};
 
 	return {
@@ -130,7 +135,7 @@ export function fieldTotals(tasks: FieldTask[], fields: Array<{ key: string; lab
 			return rules.map((r) => add(list, r)).filter((x) => x.added > 0).map((x) => t('summary.fieldTotal', x.words));
 		},
 		overall: rules.map((r) => {
-			const x = add(tasks, r);
+			const x = add(rows, r);
 			return x.leftOut ? t('summary.fieldTotalPartial', { ...x.words, n: x.leftOut }) : t('summary.fieldTotal', x.words);
 		}),
 	};

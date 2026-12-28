@@ -8,7 +8,9 @@ import {
 	BasesView,
 	BasesViewConfig,
 	debounce,
+	DurationValue,
 	getLinkpath,
+	ListValue,
 	type HoverPopover,
 	Menu,
 	Modal,
@@ -34,8 +36,8 @@ import { TaskTimeline } from './timeline-view.ts';
 import { currentLanguage, t, tn } from './i18n.ts';
 import { confirmVerb, copyText, describePlan, describeSummary, orderForWrite, planBulk, rangeKeys, shiftRecords, summarize as summarizeBatch, type BulkAction, type CopyMode, type StepOutcome, type UndoRecord } from './bulk.ts';
 import { refreshGroupSelects, SelectionBar, type SelectionHooks } from './selection-bar.ts';
-import { fieldChoices, type FieldChoice } from './fields.ts';
-import { columnOptionKey, fieldColumn, fieldKeys, fieldOptionKey, TASK_COLUMNS, totalOptionKey, type ColumnContext } from './columns.ts';
+import { fieldChoices, fieldValues, type FieldChoice } from './fields.ts';
+import { columnOptionKey, fieldColumn, fieldKeys, fieldOptionKey, propertyTotalOptionKey, TASK_COLUMNS, totalOptionKey, type ColumnContext } from './columns.ts';
 import { idIndex, taskDeps, taskId, unresolvedIds, waitingLabel, waitingOn, type DepTask } from './blocked.ts';
 import { keepGlobalFilter, normalizeTag, textEditProblem, textEditWarning, type TaskEdit } from './edit.ts';
 import type { IndexedTask } from './extract.ts';
@@ -86,7 +88,10 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		name: t('viewName.list'),
 		icon: 'lucide-list-checks',
 		factory: (controller, containerEl) => new TasklinesView(controller, containerEl, index, writer),
-		options: (config) => viewOptions(viewFields.get(config)?.fieldChoices ?? []),
+		options: (config) => {
+			const view = viewFields.get(config);
+			return viewOptions(view?.fieldChoices ?? [], view?.summableProperties() ?? []);
+		},
 	});
 	if (!list) return false;
 	// Page preview for links in task text, with Cmd/Ctrl held unless its settings say otherwise.
@@ -178,11 +183,11 @@ const WRAP_ROWS_KEY = 'wrapRows';
 /**
  * Each open view by its config. Bases builds a view's options each time its Configure view menu
  * opens, passing the same config object the view holds, so the menu can list the fields found on
- * that view's tasks.
+ * that view's tasks and the properties of their notes.
  */
-const viewFields = new WeakMap<BasesViewConfig, { readonly fieldChoices: FieldChoice[] }>();
+const viewFields = new WeakMap<BasesViewConfig, { readonly fieldChoices: FieldChoice[]; summableProperties(): PropChoice[] }>();
 
-function viewOptions(fields: FieldChoice[]): BasesAllOptions[] {
+function viewOptions(fields: FieldChoice[], properties: PropChoice[]): BasesAllOptions[] {
 	const summable = fields.filter((f) => canTotal(f.values));
 	return [
 		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
@@ -215,6 +220,15 @@ function viewOptions(fields: FieldChoice[]): BasesAllOptions[] {
 						type: 'group' as const,
 						displayName: t('option.fieldTotals'),
 						items: summable.map((f) => ({ type: 'toggle' as const, key: totalOptionKey(f.key), displayName: f.label, default: false })),
+					},
+				]
+			: []),
+		...(properties.length
+			? [
+					{
+						type: 'group' as const,
+						displayName: t('option.propertyTotals'),
+						items: properties.map((p) => ({ type: 'toggle' as const, key: propertyTotalOptionKey(p.id), displayName: p.label, default: false })),
 					},
 				]
 			: []),
@@ -407,6 +421,7 @@ abstract class TaskViewBase extends BasesView {
 		}
 		const colorProp = this.colorProperty();
 		if (colorProp) props.add(colorProp);
+		for (const p of this.totaledProperties()) props.add(p.id as BasesPropertyId);
 		const notes: NoteSnapshot[] = [];
 		// Every note in the base, including task-free ones, so a note that gains its
 		// first task in a body edit still triggers a refresh.
@@ -758,6 +773,26 @@ abstract class TaskViewBase extends BasesView {
 		return this.allProperties.map((id) => ({ id, label: this.config.getDisplayName(id) }));
 	}
 
+	/** Note properties and formulas. Not file details: a file's size isn't its tasks'. */
+	private ownProperties(): PropChoice[] {
+		return this.propChoices().filter((p) => !p.id.startsWith('file.'));
+	}
+
+	/** The properties turned on under Property totals (only the list has that option). */
+	protected totaledProperties(): PropChoice[] {
+		return this.ownProperties().filter((p) => this.config.get(propertyTotalOptionKey(p.id)) === true);
+	}
+
+	/**
+	 * Properties with something to add up on some note with tasks, for the config menu. Worked out
+	 * only when the menu opens: it can read every property of every note.
+	 */
+	summableProperties(): PropChoice[] {
+		const withTasks = new Set(this.allRows.map((r) => r.task.path));
+		const entries = (this.data?.data ?? []).filter((e) => withTasks.has(e.file.path));
+		return this.ownProperties().filter((p) => entries.some((e) => canTotal(valueTexts(e.getValue(p.id as BasesPropertyId)))));
+	}
+
 	/** Holds F2 while focus is in this view; see watchEditKey. */
 	private editKeyScope: Scope | null = null;
 
@@ -882,7 +917,12 @@ class TasklinesView extends TaskViewBase {
 				}),
 				...this.fieldChoices.filter((f) => this.config.get(fieldOptionKey(f.key)) === true).map((f) => fieldColumn(f.key, f.label)),
 			],
-			totals: this.fieldChoices.filter((f) => this.config.get(totalOptionKey(f.key)) === true),
+			totals: [
+				...this.fieldChoices
+					.filter((f) => this.config.get(totalOptionKey(f.key)) === true)
+					.map((f) => ({ label: f.label, values: (r: ViewRow) => fieldValues(r.task, f.key) })),
+				...this.totaledProperties().map((p) => ({ label: p.label, values: (r: ViewRow) => valueTexts(r.entry.values.get(p.id)) })),
+			],
 			stats: this.index.lastStats,
 			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
@@ -1327,6 +1367,14 @@ function snapshotEntry(entry: BasesEntry, props: Iterable<BasesPropertyId>): Row
 function valueText(v: Value | null | undefined): string {
 	if (!v || v instanceof NullValue) return '';
 	return v.toString();
+}
+
+/** Each value's text, for totals: a list's items count one by one, as a repeated field's do. */
+function valueTexts(v: Value | null | undefined): string[] {
+	if (v instanceof ListValue) return Array.from({ length: v.length() }, (_, i) => valueTexts(v.get(i))).flat();
+	// A duration's own text is rounded for reading: 90 minutes say "2 hours".
+	if (v instanceof DurationValue) return [`${(v.getMilliseconds() / 1000).toFixed(3)}s`];
+	return [valueText(v)];
 }
 
 const taskKey = (t: { path: string; line: number }) => `${t.path}\n${t.line}`;

@@ -2,15 +2,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTaskLine } from '../src/parser.ts';
-import { totalOptionKey } from '../src/columns.ts';
+import { propertyTotalOptionKey, totalOptionKey } from '../src/columns.ts';
 import { setLanguage } from '../src/i18n.ts';
-import { canTotal, fieldTotals } from '../src/totals.ts';
+import { fieldValues } from '../src/fields.ts';
+import { addTotals, canTotal } from '../src/totals.ts';
 
 const task = (fields: string) => {
 	const parsed = parseTaskLine(`- [ ] x ${fields}`);
 	assert.ok(parsed);
 	return parsed;
 };
+type Task = ReturnType<typeof task>;
+/** Totals of inline fields, as the list view asks for them. */
+const fieldTotals = (tasks: Task[], fields: Array<{ key: string; label: string }>) =>
+	addTotals(tasks, fields.map(({ key, label }) => ({ label, values: (t: Task) => fieldValues(t, key) })));
 const F = [{ key: 'f', label: 'F' }];
 /** The view's total for these values of one field, one task each. */
 const total = (...values: string[]) => fieldTotals(values.map((v) => task(`[f:: ${v}]`)), F).overall;
@@ -86,6 +91,23 @@ test('several fields, in the order given; a field a group lacks is skipped', () 
 
 test('a field named like an Object member is only the task\'s own', () => {
 	assert.deepEqual(fieldTotals([task('[f:: 1]')], [{ key: 'constructor', label: 'constructor' }]).overall, []);
+});
+
+test('a note property counts once for every task shown, beside field totals', () => {
+	const show = { runtime: ['10'] };
+	const film = { runtime: ['95'] };
+	const none = { runtime: [''] };
+	const row = (note: { runtime: string[] }, fields = '') => ({ note, task: task(fields) });
+	type Row = ReturnType<typeof row>;
+	const episodes = [row(show), row(show, '[estimate:: 2]'), row(show), row(show), row(show)];
+	const rows = [...episodes, row(film), row(none)];
+	const totals = addTotals<Row>(rows, [
+		{ label: 'estimate', values: (r) => fieldValues(r.task, 'estimate') },
+		{ label: 'runtime', values: (r) => r.note.runtime },
+	]);
+	assert.deepEqual(totals.of(episodes), ['estimate: 2', 'runtime: 50']);
+	assert.deepEqual(totals.overall, ['estimate: 2', 'runtime: 145'], 'a note without the property is not a value left out');
+	assert.equal(propertyTotalOptionKey('note.runtime'), 'taskPropertyTotal_note.runtime');
 });
 
 test('fields worth offering: any number, money or duration among the values', () => {
