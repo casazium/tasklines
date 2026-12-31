@@ -34,6 +34,8 @@ export interface CalendarInput {
 	/** The date that places tasks. Done is view-only: no dragging, no reschedule choices. */
 	field: CalendarDate;
 	layout: CalendarLayout;
+	/** The month's Show all tasks option: a day's cell lists its tasks a page at a time instead of the first three. */
+	showAll?: boolean;
 	/** First day of the week, 0 = Sunday. */
 	weekStart: number;
 	/** Obsidian's language, for month and day names. */
@@ -253,15 +255,19 @@ export class TaskCalendar {
 		head.createSpan({ text: String(Number(day.slice(8))) });
 		head.createSpan({ cls: 'tasklines-sr-only', text: ` ${tn(day === input.today ? 'calendar.daySrToday' : 'calendar.daySr', n, { day: dates.longDay.format(utc(day)) })}` });
 		const list = cell.createDiv({ cls: 'tasklines-cal-list', attr: { role: 'list', 'aria-labelledby': titleId } });
-		const all = this.expanded.has(day);
-		for (const row of all ? rows : rows.slice(0, CELL_TASKS)) this.drawChip(list, row, input, false, day);
-		if (n > CELL_TASKS) {
-			const more = cell.createEl('button', { cls: 'tasklines-cal-more', text: all ? t('calendar.showFewer') : t('calendar.plusMore', { n: n - CELL_TASKS }), attr: { 'data-focus-key': `more:${day}` } });
-			more.addEventListener('click', () => {
-				if (all) this.expanded.delete(day);
-				else this.expanded.add(day);
-				this.redraw();
-			});
+		if (input.showAll) {
+			this.drawPaged(list, cell, rows, input, `day:${day}`, false, day);
+		} else {
+			const all = this.expanded.has(day);
+			for (const row of all ? rows : rows.slice(0, CELL_TASKS)) this.drawChip(list, row, input, false, day);
+			if (n > CELL_TASKS) {
+				const more = cell.createEl('button', { cls: 'tasklines-cal-more', text: all ? t('calendar.showFewer') : t('calendar.plusMore', { n: n - CELL_TASKS }), attr: { 'data-focus-key': `more:${day}` } });
+				more.addEventListener('click', () => {
+					if (all) this.expanded.delete(day);
+					else this.expanded.add(day);
+					this.redraw();
+				});
+			}
 		}
 		this.dropTarget(cell, day, input);
 	}
@@ -321,6 +327,9 @@ export class TaskCalendar {
 			more.addEventListener('click', () => {
 				this.limits.set(limitKey, limit + CARD_PAGE);
 				this.redraw();
+				// The last page takes the button away: go on from the first task it added.
+				const next = rows[limit];
+				if (next && !findFocus(this.el, `more:${listKey}`)) this.focusIn(cardKey(next.task), 'check');
 			});
 		}
 	}

@@ -224,6 +224,7 @@ export const zh: Table = {
 	'option.showToolbar': '显示任务工具栏',
 	'option.wrapRows': '长任务自动换行',
 	'option.hideTags': '在任务文本中隐藏标签',
+	'option.calendarShowAll': '显示每天的所有任务',
 	'option.zoom': '缩放',
 	'option.date': '日期',
 	'option.layout': '布局',
