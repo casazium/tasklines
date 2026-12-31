@@ -227,6 +227,7 @@ export const en = {
 	'option.showToolbar': 'Show task toolbar',
 	'option.wrapRows': 'Wrap long tasks',
 	'option.hideTags': 'Hide tags in task text',
+	'option.calendarShowAll': 'Show all tasks on each day',
 	'option.zoom': 'Zoom',
 	'option.date': 'Date',
 	'option.layout': 'Layout',

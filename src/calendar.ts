@@ -125,6 +125,11 @@ export function shownDay(chosen: string | null, month: string, today: string): s
 	return today.startsWith(ym) ? today : monthOf(month);
 }
 
+/** Whether days can hold more tasks than they show: the month's cells do; the agenda and a phone's month list whole days. */
+export function monthCutsDays(layout: CalendarLayout, phone: boolean): boolean {
+	return layout === 'month' && !phone;
+}
+
 /** Dots a phone's month draws under a day: one per task up to three, whether there are more, and whether any is overdue. */
 export function dayMarks(rows: QueryRow[], field: CalendarDate, today: string): { dots: number; more: boolean; overdue: boolean } {
 	const overdue = rows.some((r) => {

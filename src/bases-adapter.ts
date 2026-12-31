@@ -30,7 +30,7 @@ import {
 import { AddTaskModal } from './add-task-modal.ts';
 import { BOARD_FIELD_LABELS, BOARD_FIELDS, boardColumns, moveFor, normalizeBoardField, type BoardColumn, type BoardMove } from './board.ts';
 import { TaskBoard, type MenuChoice } from './board-view.ts';
-import { CALENDAR_DATE_LABELS, CALENDAR_DATES, CALENDAR_LAYOUT_CHOICES, CALENDAR_LAYOUT_LABELS, isMovable, isRealDate, moveToDate, type CalendarField, normalizeCalendarDate, normalizeCalendarField, normalizeCalendarLayout } from './calendar.ts';
+import { CALENDAR_DATE_LABELS, CALENDAR_DATES, CALENDAR_LAYOUT_CHOICES, CALENDAR_LAYOUT_LABELS, isMovable, isRealDate, monthCutsDays, moveToDate, type CalendarField, type CalendarLayout, normalizeCalendarDate, normalizeCalendarField, normalizeCalendarLayout } from './calendar.ts';
 import { TaskCalendar } from './calendar-view.ts';
 import { normalizeZoom, screenOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type TimelineZoom } from './timeline.ts';
 import { TaskTimeline } from './timeline-view.ts';
@@ -63,6 +63,7 @@ const QUERY_KEY = 'taskQuery';
 const BOARD_FIELD_KEY = 'boardField';
 const CALENDAR_FIELD_KEY = 'calendarField';
 const CALENDAR_LAYOUT_KEY = 'calendarLayout';
+const CALENDAR_SHOW_ALL_KEY = 'calendarShowAll';
 const COLOR_BY_KEY = 'colorBy';
 const COLOR_PROPERTY_KEY = 'colorProperty';
 
@@ -115,7 +116,7 @@ export function registerTasklinesView(plugin: Plugin, index: TaskIndex, writer: 
 		name: t('viewName.calendar'),
 		icon: 'lucide-calendar-days',
 		factory: (controller, containerEl) => new TaskCalendarView(controller, containerEl, index, writer),
-		options: () => calendarOptions(),
+		options: (config) => calendarOptions(config),
 	});
 	return true;
 }
@@ -152,12 +153,18 @@ function timelineOptions(): BasesAllOptions[] {
 	];
 }
 
-function calendarOptions(): BasesAllOptions[] {
+/** The calendar's layout, with Automatic worked out for this device. */
+function calendarLayout(config: BasesViewConfig): CalendarLayout {
+	return normalizeCalendarLayout(config.get(CALENDAR_LAYOUT_KEY), Platform.isPhone ? 'agenda' : 'month');
+}
+
+function calendarOptions(config: BasesViewConfig): BasesAllOptions[] {
 	return [
 		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
 		{ type: 'dropdown', key: CALENDAR_FIELD_KEY, displayName: t('option.date'), default: 'due', options: Object.fromEntries(CALENDAR_DATES.map((f) => [f, CALENDAR_DATE_LABELS[f]])) },
 		// Automatic by default, so one .base file gives phones the agenda and other devices the month.
 		{ type: 'dropdown', key: CALENDAR_LAYOUT_KEY, displayName: t('option.layout'), default: 'auto', options: Object.fromEntries(CALENDAR_LAYOUT_CHOICES.map((l) => [l, CALENDAR_LAYOUT_LABELS[l]])) },
+		{ type: 'toggle', key: CALENDAR_SHOW_ALL_KEY, displayName: t('option.calendarShowAll'), default: false, shouldHide: () => !monthCutsDays(calendarLayout(config), Platform.isPhone) },
 		hideTagsOption(),
 		...colorOptions(),
 	];
@@ -1137,7 +1144,8 @@ class TaskCalendarView extends TaskViewBase {
 			total: rows.length,
 			today,
 			field,
-			layout: normalizeCalendarLayout(this.config.get(CALENDAR_LAYOUT_KEY), Platform.isPhone ? 'agenda' : 'month'),
+			layout: calendarLayout(this.config),
+			showAll: this.config.get(CALENDAR_SHOW_ALL_KEY) === true,
 			weekStart: moment.localeData().firstDayOfWeek(),
 			// Month and day names in the words' language; English keeps the system's date style.
 			locale: currentLanguage() === 'en' ? undefined : moment.locale(),

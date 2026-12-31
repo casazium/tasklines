@@ -137,10 +137,11 @@ Add a view with the **Task calendar** layout to see tasks on the days of their d
 ![The task calendar's month view, with tasks on their due dates, overdue ones outlined, and a No date tray](docs/screenshots/calendar.png) In the view's config menu:
 - **Date** picks which date places a task: **Due**, **Scheduled**, **Start** or **Done**. **Done** shows what you finished on each day, like a log. You can't drag a task to another day there, because ticking the task sets its done date. Its agenda looks back: today, then each of the past two weeks' days, newest first, then **Earlier**.
 - **Layout** picks **Month**, **Agenda** or **Automatic**. Automatic, the default, shows the agenda on phones and the month elsewhere, so one base suits both.
+- **Show all tasks on each day** (month layout, off by default) lists every task in a day's cell instead of the first three, in every month. A day with more than 100 tasks shows 100 at a time, with a **Show more** button.
 
 The task toolbar's filters and sort still apply.
 
-- **Month:** a grid of weeks. It starts on the first day of the week for your Obsidian language. Use **‹**, **Today** and **›** to change month. A day shows three tasks, with **+N more** for the rest. Tasks without the date are in **No date**, beside the grid (below it on phones).
+- **Month:** a grid of weeks. It starts on the first day of the week for your Obsidian language. Use **‹**, **Today** and **›** to change month. A day shows three tasks, with **+N more** for the rest, unless **Show all tasks on each day** is on. Tasks without the date are in **No date**, beside the grid (below it on phones).
   - On phones the month fits the screen: each day shows a dot per task (up to three, red when one is overdue). Tap a day to list its tasks below the month, where you can tick them and use their **⋯** menu.
 - **Agenda:** **Overdue** (open tasks only), then each of the next two weeks' days that has tasks, then **Later** and **No date**. On desktop the next seven days always show, as places to drop tasks.
 - **Reschedule a task** by dragging it to another day, or with its **⋯** menu (on phones, and from the keyboard): Today, Tomorrow, One day later, One week later, **Pick a date…** and Remove date. Each is one ordinary date edit, in the line's own style, with the same checks as everywhere else. The notice offers **Undo**. Dropping a task on **No date** removes that date.

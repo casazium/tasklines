@@ -1463,3 +1463,14 @@ Batch: property totals (#179). Steps run on 2026-12-28 on the code of `main` at 
 - [x] iPhone, through iPhone Mirroring: the section above.
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.14.0.md`, to paste into the GitHub release.
+
+## Show all tasks on each day (calendar)
+
+Checked on 2026-12-31 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in a separate profile on a copy of `test-vault/` with an extra note: 5 tasks on one day, 250 on another and 6 in the next month.
+
+- [x] **Off (the default):** three tasks and **+N more**, as before.
+- [x] **On:** every task in the day's cell, in the next month too. The 250-task day shows 100, then **Show 100 more** and **Show 50 more**; that redraw took 28 ms.
+- [x] **Config menu:** turning it off and on by clicking changed the month at once. It is saved in the base and was still on after reopening. It is hidden for the agenda layout and on phones.
+- [x] **Keyboard focus:** after the last **Show more**, focus goes to the first task it added, in select mode too. It used to be lost, in the agenda and **No date** as well.
+- [x] **Phone layout** (emulated on desktop): the month keeps its dots, with the option on.
+- Not run: a real phone or tablet, and dragging a task with the option on.
