@@ -1464,6 +1464,24 @@ Batch: property totals (#179). Steps run on 2026-12-28 on the code of `main` at 
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.14.0.md`, to paste into the GitHub release.
 
+### 1.15.0 pass
+
+Batch: **Show all tasks on each day** in the calendar (#182) and collapsible groups in the list (#183). Steps run on 2026-12-31 on the code of `main` at feed729:
+
+- [x] Automated: build, lint (no warnings) and 4,792 tests pass. The large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
+- [x] Desktop (macOS, Obsidian 1.16.2, a separate profile on a copy of `test-vault/`): all 22 views of the bases render, with no console errors. Ticking Write announcement wrote `[x]` and `✅ 2026-12-31`.
+  - **Calendar with the option on:** dragging the last of six tasks on a day to another day wrote the new date. **Undo** in the notice and the **Undo last change** command both work after a drag.
+  - **Collapsed groups with property totals:** the totals in the headings and above the table stay the same.
+  - **Base embedded in a note, toolbar hidden:** collapsing a group is saved in the note's `base` block, and is still collapsed after reopening the note.
+  - **Turned off and on:** with Tasklines off, `Project tasks.base` and the base in `Manual tests/Other languages.md` showed "Unknown view type: tasklines". Turning it on redrew both (13 and 7 rows) without reopening, and kept the collapsed group.
+  - Not run: **New task** (run on Android), and a screen reader.
+- [x] Obsidian in Arabic (right-to-left), with the Tasks plugin on: ticking, unticking, a recurring task, a due date edited in its cell, a card dragged on the board and undone, and a calendar drag all wrote dates in Western digits. The arrows of collapsed groups point left. In Chinese, the new option and the arrow's label are translated.
+- [x] Android emulator (Medium Phone, API 37), with real taps: collapsing one group and all groups, still collapsed after reopening; ticking Write announcement; the board (14 cards); a task's text; a due date (its cell opened by tap, the date set by script); **New task**, saved with Enter, added `- [ ] Android check`. Undo, through its command, put the edits back. The notes were pulled back and compared (only the new task), then put back.
+  - **Tablet size** (800 px wide): the calendar shows 7 tasks on a day with the option on, and three and **+4 more** with it off. Collapsing all groups works. The option is hidden at phone size.
+- [x] iPhone, through iPhone Mirroring: collapsing one group and all groups, still collapsed after opening another base and coming back; expanding all. The calendar's agenda draws as before.
+- [x] Windows: not needed (no change to how files are read or written, line endings or paths).
+- [x] Release notes: `docs/release-notes-1.15.0.md`, to paste into the GitHub release.
+
 ## Show all tasks on each day (calendar)
 
 Checked on 2026-12-31 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in a separate profile on a copy of `test-vault/` with an extra note: 5 tasks on one day, 250 on another and 6 in the next month.
@@ -1473,7 +1491,7 @@ Checked on 2026-12-31 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in 
 - [x] **Config menu:** turning it off and on by clicking changed the month at once. It is saved in the base and was still on after reopening. It is hidden for the agenda layout and on phones.
 - [x] **Keyboard focus:** after the last **Show more**, focus goes to the first task it added, in select mode too. It used to be lost, in the agenda and **No date** as well.
 - [x] **Phone layout** (emulated on desktop): the month keeps its dots, with the option on.
-- Not run: a real phone or tablet, and dragging a task with the option on.
+- Not run here: a tablet, and dragging a task with the option on. Both were checked in the 1.15.0 pass (the tablet emulated).
 
 ## Collapsible groups (list)
 
@@ -1488,4 +1506,4 @@ Checked on 2026-12-31 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in 
 - [x] **Wrap long tasks:** no gaps or overlaps after collapsing and expanding.
 - [x] **Right-to-left** (layout switched by script): arrows point left when collapsed.
 - [x] **Phone layout** (emulated on desktop): headings are 40 px tap targets.
-- Not run: a real phone or tablet, a base embedded in a note, and a screen reader.
+- Not run here: a phone and a base embedded in a note, both checked in the 1.15.0 pass. Not run at all: a screen reader.
