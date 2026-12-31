@@ -89,3 +89,22 @@ test('group ids do not change with the language', () => {
 		setLanguage('en');
 	}
 });
+
+test('expanding a group forgets only that group', () => {
+	const c = toggleGroup(toggleGroup(toggleGroup(none, ['Alpha']), ['Beta']), ['Alpha']);
+	assert.deepEqual(c.except, [['Beta']]);
+});
+
+test('awkward group names: empty, numbers and one that looks like a path', () => {
+	const c = toggleGroup(toggleGroup(none, ['']), ['Alpha/todo']);
+	const read = normalizeCollapsed(JSON.parse(JSON.stringify(savedCollapsed(c))), byNote);
+	assert.equal(isCollapsed(read, ['']), true);
+	assert.equal(isCollapsed(read, ['Alpha/todo']), true);
+	assert.equal(isCollapsed(read, ['Alpha', 'todo']), false);
+});
+
+test('a saved list that is too long, or not a list, is cut or ignored', () => {
+	const by = ['note', 'none'];
+	assert.equal(normalizeCollapsed({ by, all: false, except: Array.from({ length: MAX_EXCEPT + 5 }, (_, i) => [`N${i}`]) }, byNote).except.length, MAX_EXCEPT);
+	assert.deepEqual(normalizeCollapsed({ by, all: true, except: 'Alpha' }, byNote), { by, all: true, except: [] });
+});
