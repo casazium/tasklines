@@ -346,6 +346,8 @@ export const zh: Table = {
 	'column.task': '任务',
 	'group.inParent': '{parent}中的{group}',
 	'group.inParentSr': '，位于{parent}',
+	'group.collapseAll': '折叠所有分组',
+	'group.expandAll': '展开所有分组',
 	'cell.edit': '编辑{column}：{value}',
 	'cell.empty': '空',
 	'cell.for': '{task}的{column}',

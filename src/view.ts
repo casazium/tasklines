@@ -2,6 +2,7 @@
 // are made in bases-adapter.ts and passed in as callbacks.
 
 import type { BasesPropertyId, TFile, Value } from 'obsidian';
+import { isCollapsed, type Collapsed, type GroupPath } from './collapse.ts';
 import type { ColumnContext, TaskColumn } from './columns.ts';
 import { tagsEdit, type TaskEdit } from './edit.ts';
 import { fieldValue } from './fields.ts';
@@ -26,6 +27,12 @@ export interface ViewRow extends QueryRow {
 
 export interface RenderInput {
 	groups: RowGroup<ViewRow>[];
+	/** Which groups show only their heading. */
+	collapsed: Collapsed;
+	/** Collapse or expand one group. */
+	toggleGroup: (path: GroupPath) => void;
+	/** Collapse or expand every group. */
+	collapseAll: (collapse: boolean) => void;
 	/** Total tasks before task-level filters, for the "N filtered out" count. */
 	total: number;
 	columns: BasesPropertyId[];
@@ -102,7 +109,7 @@ export function drawWaiting(parent: HTMLElement, label: string | null | undefine
 }
 
 /** A group heading; a subgroup is a second-level heading inside `parent`. */
-type Item = { kind: 'group'; label: string; summary: string; rows: ViewRow[]; parent?: string } | { kind: 'row'; row: ViewRow };
+type Item = { kind: 'group'; path: GroupPath; collapsed: boolean; label: string; summary: string; rows: ViewRow[]; parent?: string } | { kind: 'row'; row: ViewRow };
 
 export function renderRows(statsEl: HTMLElement, list: VirtualList, input: RenderInput): void {
 	const today = input.context.today;
@@ -123,13 +130,22 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 
 	const items: Item[] = [];
 	for (const g of input.groups) {
-		if (g.label !== null) items.push({ kind: 'group', label: g.label, summary: headingSummary(g.rows), rows: g.rows });
+		if (g.label !== null) {
+			const path = [g.id];
+			const collapsed = isCollapsed(input.collapsed, path);
+			// A collapsed group keeps its heading, with the counts and totals of the tasks it hides.
+			items.push({ kind: 'group', path, collapsed, label: g.label, summary: headingSummary(g.rows), rows: g.rows });
+			if (collapsed) continue;
+		}
 		if (!g.subgroups) {
 			for (const row of g.rows) items.push({ kind: 'row', row });
 			continue;
 		}
 		for (const sub of g.subgroups) {
-			items.push({ kind: 'group', label: sub.label ?? '', summary: headingSummary(sub.rows), rows: sub.rows, parent: g.label ?? '' });
+			const path = [g.id, sub.id];
+			const collapsed = isCollapsed(input.collapsed, path);
+			items.push({ kind: 'group', path, collapsed, label: sub.label ?? '', summary: headingSummary(sub.rows), rows: sub.rows, parent: g.label ?? '' });
+			if (collapsed) continue;
 			for (const row of sub.rows) items.push({ kind: 'row', row });
 		}
 	}
@@ -143,6 +159,8 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 		'--tasklines-cols': `minmax(16rem, 3fr) repeat(${colCount - 1}, minmax(7rem, 1fr))`,
 		'--tasklines-grid-min': `${16 + 7 * (colCount - 1)}rem`,
 	});
+	const active = list.header.ownerDocument.activeElement;
+	const onCollapseAll = !!active?.instanceOf(HTMLElement) && list.header.contains(active);
 	list.header.empty();
 	if (items.length === 0) {
 		list.header.createDiv({
@@ -153,7 +171,16 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 		return;
 	}
 	const head = list.header.createDiv({ cls: 'tasklines-grid tasklines-head', attr: { role: 'row', 'aria-rowindex': '1' } });
-	head.createDiv({ text: t('column.task'), attr: { role: 'columnheader' } });
+	const taskHead = head.createDiv({ attr: { role: 'columnheader' } });
+	if (input.groups.some((g) => g.label !== null)) {
+		// One button for every group: collapses them while any is open, then expands them.
+		const anyOpen = input.groups.some((g) => !isCollapsed(input.collapsed, [g.id]));
+		const all = taskHead.createEl('button', { cls: 'tasklines-group-toggle tasklines-collapse-all', attr: { 'aria-label': anyOpen ? t('group.collapseAll') : t('group.expandAll') } });
+		drawChevron(all, !anyOpen);
+		all.addEventListener('click', () => input.collapseAll(anyOpen));
+		if (onCollapseAll) all.focus({ preventScroll: true });
+	}
+	taskHead.createSpan({ text: t('column.task') });
 	for (const c of input.taskColumns) head.createDiv({ text: c.label, attr: { role: 'columnheader' } });
 	for (const name of input.columnNames) head.createDiv({ text: name, attr: { role: 'columnheader' } });
 
@@ -166,7 +193,13 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 			el.toggleClass('tasklines-subgroup', sub);
 			el.setAttr('role', 'row');
 			const label = item.label || t('common.none');
-			const head = el.createSpan({ cls: 'tasklines-group-label', text: label, attr: { role: 'rowheader' } });
+			// Lets the list put keyboard focus back on this heading after a redraw.
+			el.dataset.key = groupKey(item);
+			const heading = el.createSpan({ cls: 'tasklines-group-label', attr: { role: 'rowheader' } });
+			const head = heading.createEl('button', { cls: 'tasklines-group-toggle', attr: { 'aria-expanded': String(!item.collapsed), 'data-focus-key': 'toggle-group' } });
+			drawChevron(head, item.collapsed);
+			head.createSpan({ cls: 'tasklines-group-name', text: label });
+			head.addEventListener('click', () => input.toggleGroup(item.path));
 			// Screen readers hear which group a subgroup belongs to; sighted users see the indent.
 			if (sub) head.createSpan({ cls: 'tasklines-sr-only', text: t('group.inParentSr', { parent: item.parent || t('common.none') }) });
 			el.createSpan({ cls: 'tasklines-group-summary', text: item.summary, attr: { role: 'cell' } });
@@ -181,8 +214,16 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 		const item = items[i];
 		if (!item) return String(i);
 		// Matches the row's data-key; a heading's key can't collide with it (no line number).
-		return item.kind === 'row' ? `${item.row.task.path}\n${item.row.task.line}` : `group\n${item.parent ?? ''}\n${item.label}`;
+		return item.kind === 'row' ? `${item.row.task.path}\n${item.row.task.line}` : groupKey(item);
 	});
+}
+
+const groupKey = (item: { parent?: string; label: string }) => `group\n${item.parent ?? ''}\n${item.label}`;
+
+/** The arrow on a heading; styles turn it sideways when collapsed. */
+function drawChevron(button: HTMLElement, collapsed: boolean): void {
+	button.toggleClass('is-collapsed', collapsed);
+	button.createSpan({ cls: 'tasklines-chevron', text: '▾', attr: { 'aria-hidden': 'true' } });
 }
 
 function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {

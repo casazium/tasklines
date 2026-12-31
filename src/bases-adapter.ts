@@ -32,6 +32,7 @@ import { BOARD_FIELD_LABELS, BOARD_FIELDS, boardColumns, moveFor, normalizeBoard
 import { TaskBoard, type MenuChoice } from './board-view.ts';
 import { CALENDAR_DATE_LABELS, CALENDAR_DATES, CALENDAR_LAYOUT_CHOICES, CALENDAR_LAYOUT_LABELS, isMovable, isRealDate, moveToDate, type CalendarField, type CalendarLayout, normalizeCalendarDate, normalizeCalendarField, normalizeCalendarLayout } from './calendar.ts';
 import { TaskCalendar } from './calendar-view.ts';
+import { collapseAll, normalizeCollapsed, savedCollapsed, toggleGroup, visibleRows, type Collapsed } from './collapse.ts';
 import { normalizeZoom, screenOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type TimelineZoom } from './timeline.ts';
 import { TaskTimeline } from './timeline-view.ts';
 import { currentLanguage, t, tn } from './i18n.ts';
@@ -64,6 +65,8 @@ const BOARD_FIELD_KEY = 'boardField';
 const CALENDAR_FIELD_KEY = 'calendarField';
 const CALENDAR_LAYOUT_KEY = 'calendarLayout';
 const CALENDAR_SHOW_ALL_KEY = 'calendarShowAll';
+/** The list view's collapsed groups (see collapse.ts). */
+const COLLAPSED_KEY = 'collapsedGroups';
 const COLOR_BY_KEY = 'colorBy';
 const COLOR_PROPERTY_KEY = 'colorProperty';
 
@@ -275,6 +278,10 @@ abstract class TaskViewBase extends BasesView {
 	protected shownRows: ViewRow[] = [];
 	/** The shown tasks in the order they appear on screen, for Shift-click ranges and copying. Set by each view's draw. */
 	protected screenRows: ViewRow[] = [];
+	/** The rows a Shift-click range covers: `screenRows` without those in collapsed groups. */
+	protected rangeRows(): ViewRow[] {
+		return this.screenRows;
+	}
 	/** The last task ticked, where a Shift-click range starts. */
 	private anchorKey: string | null = null;
 	private selectionBar: SelectionBar;
@@ -534,7 +541,7 @@ abstract class TaskViewBase extends BasesView {
 			has: (t) => this.selected.get(taskKey(t)) === t.raw,
 			toggle: (t, on, range) => {
 				const key = taskKey(t);
-				const keys = range && this.anchorKey ? rangeKeys(this.screenRows.map((r) => taskKey(r.task)), this.anchorKey, key) : null;
+				const keys = range && this.anchorKey ? rangeKeys(this.rangeRows().map((r) => taskKey(r.task)), this.anchorKey, key) : null;
 				this.anchorKey = key;
 				if (keys) {
 					const raws = new Map(this.screenRows.map((r) => [taskKey(r.task), r.task.raw]));
@@ -889,6 +896,8 @@ abstract class TaskViewBase extends BasesView {
 class TasklinesView extends TaskViewBase {
 	readonly type = VIEW_TYPE;
 	private list: VirtualList;
+	/** The rows under expanded headings, in screen order. */
+	private openRows: ViewRow[] = [];
 
 	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter) {
 		super(controller, parentEl, index, writer, { showGroup: true });
@@ -900,6 +909,10 @@ class TasklinesView extends TaskViewBase {
 		this.list.destroy();
 	}
 
+	protected rangeRows(): ViewRow[] {
+		return this.openRows;
+	}
+
 	protected draw(rows: ViewRow[], tasksByPath: Map<string, IndexedTask[]>, today: string): void {
 		const columns = this.config.getOrder().filter((p) => p !== 'file.name');
 		const groups = applyQuery(rows, this.query, today, this.shownText());
@@ -909,7 +922,17 @@ class TasklinesView extends TaskViewBase {
 		const onScreen = groups.flatMap((g) => (g.subgroups ? g.subgroups.flatMap((s) => s.rows) : g.rows));
 		this.screenRows = [...new Map(onScreen.map((r) => [taskKey(r.task), r])).values()];
 		this.list.setWrap(this.config.get(WRAP_ROWS_KEY) === true);
+		const collapsed = normalizeCollapsed(this.config.get(COLLAPSED_KEY), this.query);
+		this.openRows = [...new Map(visibleRows(groups, collapsed).map((r) => [taskKey(r.task), r])).values()];
+		const collapse = (next: Collapsed) => {
+			// Saved in the .base file, like the toolbar's settings, so each view keeps its own.
+			this.config.set(COLLAPSED_KEY, savedCollapsed(next));
+			this.render();
+		};
 		renderRows(this.statsEl, this.list, {
+			collapsed,
+			toggleGroup: (path) => collapse(toggleGroup(collapsed, path)),
+			collapseAll: (all) => collapse(collapseAll(collapsed, all)),
 			selection: this.selectionHooks(),
 			tint: this.tint(today),
 			hideTags: this.config.get(HIDE_TAGS_KEY) === true,

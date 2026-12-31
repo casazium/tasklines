@@ -93,6 +93,21 @@
 .tasklines-subgroup .tasklines-group-label { padding-inline-start: var(--size-4-4); }
 .tasklines-summary { color: var(--text-normal); }
 
+/* Collapse and expand: a heading's arrow and name are one button, drawn as plain text. */
+.tasklines-view .tasklines-group-toggle { display: inline-flex; align-items: center; justify-content: flex-start; gap: var(--size-4-1); height: auto; min-width: 0; margin: 0; padding: 0; line-height: inherit; background: none; border: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.tasklines-view .tasklines-group-toggle:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; border-radius: var(--radius-s); }
+.tasklines-chevron { display: inline-block; flex: none; width: 0.8em; font-size: 1.5em; line-height: 0.8; text-align: center; color: var(--text-muted); }
+.tasklines-group-label { display: inline-flex; min-width: 0; }
+.tasklines-group-toggle.is-collapsed .tasklines-chevron { transform: rotate(-90deg); }
+.mod-rtl .tasklines-group-toggle.is-collapsed .tasklines-chevron { transform: rotate(90deg); }
+.tasklines-head > :first-child { display: flex; align-items: center; }
+.tasklines-view .tasklines-collapse-all { margin-inline-end: var(--size-4-1); }
+/* On touch screens the whole height of the row is the target. */
+.tasklines-touch .tasklines-group { align-items: center; padding-block: 0; }
+.tasklines-touch .tasklines-group-toggle { min-height: calc(var(--tasklines-row-height, 40px) - 1px); }
+/* Wider than its arrow, reaching over the word beside it, which stays where it was. */
+.tasklines-touch .tasklines-collapse-all { min-height: 28px; min-width: 44px; margin-inline-end: -22px; position: relative; z-index: 1; }
+
 /* Recurring tasks */
 .tasklines-recurs { margin-inline-start: 6px; font-size: var(--font-ui-smaller); flex: none; }
 .tasklines-needs-tasks { opacity: 0.55; cursor: help; }
@@ -387,6 +402,7 @@
 .tasklines-select-text,
 .tasklines-summary,
 .tasklines-group-label,
+.tasklines-group-name,
 .tasklines-group-summary { unicode-bidi: plaintext; }
 
 /* Edit text: a pencil after the task text. Where there is a mouse it shows on hover or keyboard

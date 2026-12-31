@@ -1474,3 +1474,18 @@ Checked on 2026-12-31 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in 
 - [x] **Keyboard focus:** after the last **Show more**, focus goes to the first task it added, in select mode too. It used to be lost, in the agenda and **No date** as well.
 - [x] **Phone layout** (emulated on desktop): the month keeps its dots, with the option on.
 - Not run: a real phone or tablet, and dragging a task with the option on.
+
+## Collapsible groups (list)
+
+Checked on 2026-12-31 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in a separate profile on a copy of `test-vault/` with 261 extra tasks.
+
+- [x] **One group:** clicking a heading hides its tasks; its counts and the line above the table stay the same. Keyboard focus stays on the heading.
+- [x] **All groups:** the arrow beside **Task** collapses all, then expands all, and keeps focus. From far down the list, the table goes back to the top. It isn't there when nothing is grouped.
+- [x] **Saved in the base:** still collapsed after reopening, with the one group opened after collapsing all still open. Obsidian writes the file about 2 seconds after the click. Expanding everything removes the setting.
+- [x] **Two levels:** a subgroup collapses on its own, and a collapsed group hides its subgroup headings.
+- [x] **Select mode:** a Shift-click range skipped a collapsed group; its checkbox and **Select all** included its tasks.
+- [x] **Search:** a match in a collapsed group shows as that heading with its count.
+- [x] **Wrap long tasks:** no gaps or overlaps after collapsing and expanding.
+- [x] **Right-to-left** (layout switched by script): arrows point left when collapsed.
+- [x] **Phone layout** (emulated on desktop): headings are 40 px tap targets.
+- Not run: a real phone or tablet, a base embedded in a note, and a screen reader.

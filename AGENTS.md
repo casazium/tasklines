@@ -36,6 +36,7 @@ npm run bench   # index/query timing on a synthetic vault
 | `src/extract.ts` | Tasks from file text + metadata-cache list items (depth, section, subtasks) |
 | `src/indexer.ts` | Per-file task cache keyed by mtime, invalidation listeners |
 | `src/query.ts` | Task-level filter, sort, group (two levels), summaries |
+| `src/collapse.ts` | Which groups of the list are collapsed, as saved in the base (pure) |
 | `src/fields.ts` | Dataview inline fields: values, link targets, field filters and the toolbar's choices (pure) |
 | `src/totals.ts` | Field and property totals in group headings: what adds up with what, and how a total reads (pure) |
 | `src/inline-text.ts` | Links, bold and other inline Markdown in a task's text: the pieces to draw, and the words for search, sort and labels (pure) |
