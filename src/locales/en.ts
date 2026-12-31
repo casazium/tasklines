@@ -353,6 +353,8 @@ export const en = {
 	'column.task': 'Task',
 	'group.inParent': '{group} in {parent}',
 	'group.inParentSr': ', in {parent}',
+	'group.collapseAll': 'Collapse all groups',
+	'group.expandAll': 'Expand all groups',
 	'cell.edit': 'Edit {column}: {value}',
 	'cell.empty': 'empty',
 	'cell.for': '{column} for {task}',

@@ -86,6 +86,8 @@ export interface QueryRow {
 export interface RowGroup<R extends QueryRow = QueryRow> {
 	/** null: a single ungrouped list with no heading. */
 	label: string | null;
+	/** Names the group in the .base file: the label, or for the built-in groups a word that is the same in every language. */
+	id: string;
 	rows: R[];
 	/** Present when the query has a second level: the group's rows split again (a tag can put a row in several). */
 	subgroups?: RowGroup<R>[];
@@ -380,9 +382,17 @@ export function applyQuery<R extends QueryRow>(rows: R[], q: TaskQuery, today: s
 	});
 }
 
+/** A group's id from its label: the built-in groups' labels are translated, so they go by their key. */
+function groupIds(key: string): (label: string) => string {
+	const names: Record<string, string> | null = key === 'status' ? STATUS_LABELS : key === 'priority' ? PRIORITY_LABELS : key === 'due' ? DUE_BUCKET : null;
+	if (!names) return (label) => label;
+	const ids = new Map(Object.entries(names).map(([id, label]) => [label, id]));
+	return (label) => ids.get(label) ?? label;
+}
+
 /** One level of grouping. A single group with a null label means "not grouped". */
 function groupRows<R extends QueryRow>(sorted: R[], key: string, today: string, sharedNames: ReadonlySet<string>): RowGroup<R>[] {
-	if (key === 'none') return [{ label: null, rows: sorted }];
+	if (key === 'none') return [{ label: null, id: '', rows: sorted }];
 	const groups = new Map<string, { first: R; rows: R[] }>();
 	for (const r of sorted) {
 		for (const label of groupLabels(r, key, today, sharedNames)) {
@@ -393,9 +403,10 @@ function groupRows<R extends QueryRow>(sorted: R[], key: string, today: string, 
 	}
 	// No base grouping configured: one unlabeled list.
 	if (key === 'bases' && groups.size <= 1 && (groups.has('') || groups.size === 0)) {
-		return [{ label: null, rows: sorted }];
+		return [{ label: null, id: '', rows: sorted }];
 	}
-	return groupOrder(key, groups).map((label) => ({ label, rows: groups.get(label)?.rows ?? [] }));
+	const id = groupIds(key);
+	return groupOrder(key, groups).map((label) => ({ label, id: id(label), rows: groups.get(label)?.rows ?? [] }));
 }
 
 export interface Summary {
