@@ -30,7 +30,7 @@ import {
 import { AddTaskModal } from './add-task-modal.ts';
 import { BOARD_FIELD_LABELS, BOARD_FIELDS, boardColumns, moveFor, normalizeBoardField, type BoardColumn, type BoardMove } from './board.ts';
 import { TaskBoard, type MenuChoice } from './board-view.ts';
-import { CALENDAR_DATE_LABELS, CALENDAR_DATES, CALENDAR_LAYOUT_CHOICES, CALENDAR_LAYOUT_LABELS, isMovable, isRealDate, moveToDate, type CalendarField, type CalendarLayout, normalizeCalendarDate, normalizeCalendarField, normalizeCalendarLayout } from './calendar.ts';
+import { CALENDAR_DATE_LABELS, CALENDAR_DATES, CALENDAR_LAYOUT_CHOICES, CALENDAR_LAYOUT_LABELS, isMovable, isRealDate, monthCutsDays, moveToDate, type CalendarField, type CalendarLayout, normalizeCalendarDate, normalizeCalendarField, normalizeCalendarLayout } from './calendar.ts';
 import { TaskCalendar } from './calendar-view.ts';
 import { collapseAll, normalizeCollapsed, savedCollapsed, toggleGroup, visibleRows, type Collapsed } from './collapse.ts';
 import { normalizeZoom, screenOrder, TIMELINE_ZOOM_LABELS, TIMELINE_ZOOMS, type TimelineZoom } from './timeline.ts';
@@ -167,8 +167,7 @@ function calendarOptions(config: BasesViewConfig): BasesAllOptions[] {
 		{ type: 'dropdown', key: CALENDAR_FIELD_KEY, displayName: t('option.date'), default: 'due', options: Object.fromEntries(CALENDAR_DATES.map((f) => [f, CALENDAR_DATE_LABELS[f]])) },
 		// Automatic by default, so one .base file gives phones the agenda and other devices the month.
 		{ type: 'dropdown', key: CALENDAR_LAYOUT_KEY, displayName: t('option.layout'), default: 'auto', options: Object.fromEntries(CALENDAR_LAYOUT_CHOICES.map((l) => [l, CALENDAR_LAYOUT_LABELS[l]])) },
-		// Only the month's cells cut a day short; the agenda and the phone's month list whole days.
-		{ type: 'toggle', key: CALENDAR_SHOW_ALL_KEY, displayName: t('option.calendarShowAll'), default: false, shouldHide: () => Platform.isPhone || calendarLayout(config) !== 'month' },
+		{ type: 'toggle', key: CALENDAR_SHOW_ALL_KEY, displayName: t('option.calendarShowAll'), default: false, shouldHide: () => !monthCutsDays(calendarLayout(config), Platform.isPhone) },
 		hideTagsOption(),
 		...colorOptions(),
 	];
