@@ -81,11 +81,13 @@ test('due date: a date that does not exist is not tinted', () => {
 
 const T = (kind: Tint['kind'], label: string = kind): Tint => ({ kind, tone: 'red', label });
 
-test('list rows: priority is already said only by a shown Priority column; overdue and today never are', () => {
-	assert.equal(tintAlreadySaid(T('priority', 'high priority'), { view: 'list', priorityColumn: true }), true);
-	assert.equal(tintAlreadySaid(T('priority', 'high priority'), { view: 'list', priorityColumn: false }), false);
-	assert.equal(tintAlreadySaid(T('overdue'), { view: 'list', priorityColumn: true }), false);
-	assert.equal(tintAlreadySaid(T('today', 'due today'), { view: 'list', priorityColumn: true }), false);
+test('list rows: a shown Priority column says the priority, a shown Due column says overdue, and nothing says today', () => {
+	const said = (tint: Tint, priorityColumn: boolean, dueColumn: boolean) => tintAlreadySaid(tint, { view: 'list', priorityColumn, dueColumn });
+	assert.equal(said(T('priority', 'high priority'), true, false), true);
+	assert.equal(said(T('priority', 'high priority'), false, true), false);
+	assert.equal(said(T('overdue'), false, true), true);
+	assert.equal(said(T('overdue'), true, false), false);
+	assert.equal(said(T('today', 'due today'), true, true), false);
 });
 
 test('board cards: overdue and priority are always said; today only on the due-date board', () => {
@@ -108,7 +110,7 @@ test('a note property is never taken as already said, whatever its words', () =>
 	const t = tint('- [ ] a', 'property', { 'note.type': 'high priority' }, { id: 'note.type', name: 'type' });
 	assert.ok(t);
 	assert.equal(t.label, 'type: high priority');
-	for (const place of [{ view: 'list', priorityColumn: true }, { view: 'board', field: 'priority' }, { view: 'calendar', field: 'due' }] as const) {
+	for (const place of [{ view: 'list', priorityColumn: true, dueColumn: true }, { view: 'board', field: 'priority' }, { view: 'calendar', field: 'due' }] as const) {
 		assert.equal(tintAlreadySaid(t, place), false, place.view);
 	}
 });

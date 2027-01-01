@@ -34,8 +34,6 @@ function calendar(rows: ViewRow[], over: Partial<CalendarInput> = {}) {
 		layout: 'month',
 		weekStart: 0,
 		locale: 'en',
-		stats: { ms: 0, filesRead: 0, cacheHits: 0 } as CalendarInput['stats'],
-		notes: { total: 1, withTasks: 1 },
 		links: { open: () => {}, hover: () => {}, exists: () => true, openIcon: () => {} },
 		openTask: () => {},
 		toggleTask: () => Promise.resolve(false),

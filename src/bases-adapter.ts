@@ -760,11 +760,6 @@ abstract class TaskViewBase extends BasesView {
 	protected abstract draw(rows: ViewRow[], tasksByPath: Map<string, IndexedTask[]>, today: string): void;
 
 	/** All notes the base selects, and how many have at least one task. */
-	protected noteCounts(tasksByPath: Map<string, IndexedTask[]>): { total: number; withTasks: number } {
-		// Notes known to have no tasks are skipped before indexing, so count from all paths.
-		return { total: this.paths.size, withTasks: [...tasksByPath.values()].filter((t) => t.length > 0).length };
-	}
-
 	private lastAddPath: string | null = null;
 
 	private openAddTask(): void {
@@ -954,8 +949,6 @@ class TasklinesView extends TaskViewBase {
 					.map((f) => ({ label: f.label, values: (r: ViewRow) => fieldValues(r.task, f.key) })),
 				...this.totaledProperties().map((p) => ({ label: p.label, values: (r: ViewRow) => totalValues(r.entry.values.get(p.id)) })),
 			],
-			stats: this.index.lastStats,
-			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
 			links: this.links,
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),
@@ -1016,8 +1009,6 @@ class TaskBoardView extends TaskViewBase {
 			total: rows.length,
 			today,
 			field,
-			stats: this.index.lastStats,
-			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
 			links: this.links,
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),
@@ -1172,8 +1163,6 @@ class TaskCalendarView extends TaskViewBase {
 			weekStart: moment.localeData().firstDayOfWeek(),
 			// Month and day names in the words' language; English keeps the system's date style.
 			locale: currentLanguage() === 'en' ? undefined : moment.locale(),
-			stats: this.index.lastStats,
-			notes: this.noteCounts(tasksByPath),
 			openTask: (path, line, newTab) => this.openTask(path, line, newTab),
 			links: this.links,
 			toggleTask: (task) => this.writer.toggle({ path: task.path, line: task.line, raw: task.raw }),

@@ -3,7 +3,7 @@
 // same facts can be shown as columns, icons or dates.
 
 import { isRealDate } from './calendar.ts';
-import { statusKind, type Priority } from './parser.ts';
+import { statusKind, type ParsedTask, type Priority } from './parser.ts';
 import { PRIORITY_LABELS, type QueryRow } from './query.ts';
 import { labels, t as tr } from './i18n.ts';
 
@@ -31,6 +31,11 @@ export function normalizeColorBy(raw: unknown): ColorBy {
 	return typeof raw === 'string' && (COLOR_BY as readonly string[]).includes(raw) ? (raw as ColorBy) : 'none';
 }
 
+const isOpen = (t: Pick<ParsedTask, 'status'>) => !['done', 'cancelled'].includes(statusKind(t.status));
+
+/** An open task due before today. A date that doesn't exist (2026-02-30) is not overdue; the calendar flags it. */
+export const isOverdue = (t: Pick<ParsedTask, 'status' | 'due'>, today: string): boolean => isOpen(t) && !!t.due && isRealDate(t.due) && t.due < today;
+
 /**
  * The tint for one task, or null for none.
  * Due date and priority colour open tasks only: a finished task is no longer urgent.
@@ -38,14 +43,11 @@ export function normalizeColorBy(raw: unknown): ColorBy {
  */
 export function tintFor(row: Pick<QueryRow, 'task' | 'props'>, by: ColorBy, today: string, property?: { id: string; name: string } | null): Tint | null {
 	const t = row.task;
-	const kind = statusKind(t.status);
-	const open = kind !== 'done' && kind !== 'cancelled';
+	const open = isOpen(t);
 	switch (by) {
 		case 'due':
-			// A date that doesn't exist (2026-02-30) is neither overdue nor today; the calendar flags it.
-			if (!open || !t.due || !isRealDate(t.due)) return null;
-			if (t.due < today) return { kind: 'overdue', tone: 'red', label: tr('tint.overdue') };
-			if (t.due === today) return { kind: 'today', tone: 'orange', label: tr('tint.dueToday') };
+			if (isOverdue(t, today)) return { kind: 'overdue', tone: 'red', label: tr('tint.overdue') };
+			if (open && t.due === today) return { kind: 'today', tone: 'orange', label: tr('tint.dueToday') };
 			return null;
 		case 'priority': {
 			const tone = open ? PRIORITY_TONES[t.priority] : undefined;
@@ -74,13 +76,14 @@ export function toneFor(value: string): Tone {
 
 /** Where a tint is drawn, and what that place already shows. */
 export type TintPlace =
-	| { view: 'list'; priorityColumn: boolean }
+	| { view: 'list'; priorityColumn: boolean; dueColumn: boolean }
 	| { view: 'board'; field: 'status' | 'priority' | 'due' | 'eisenhower' }
 	| { view: 'calendar'; field: 'due' | 'scheduled' | 'start' | 'done' };
 
 /**
  * Whether the place already says what the tint means, so screen readers don't hear it twice.
- * - List: the Priority column, when shown, says the priority. Nothing in a row says "overdue" or "today".
+ * - List: the Priority column, when shown, says the priority, and the Due column says
+ *   "overdue". Nothing in a row says "today".
  * - Board: a card says overdue (its date, or the Overdue column) and its priority (its mark, or its
  *   column); "today" only on the due-date board, as the Today column.
  * - Calendar of due dates: a chip says overdue, and its day says today.
@@ -89,7 +92,7 @@ export function tintAlreadySaid(tint: Tint, place: TintPlace): boolean {
 	if (tint.kind === 'property') return false;
 	switch (place.view) {
 		case 'list':
-			return tint.kind === 'priority' && place.priorityColumn;
+			return (tint.kind === 'priority' && place.priorityColumn) || (tint.kind === 'overdue' && place.dueColumn);
 		case 'board':
 			return tint.kind === 'overdue' || tint.kind === 'priority' || (tint.kind === 'today' && place.field === 'due');
 		case 'calendar':

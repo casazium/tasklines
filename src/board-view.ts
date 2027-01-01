@@ -3,7 +3,6 @@
 
 import { boardLayout, type BoardColumn, type BoardField, type BoardLayout, type BoardMove } from './board.ts';
 import type { IndexedTask } from './extract.ts';
-import type { IndexStats } from './indexer.ts';
 import { statusKind } from './parser.ts';
 import { t, tn } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, summarize } from './query.ts';
@@ -38,8 +37,6 @@ export interface BoardInput {
 	today: string;
 	/** Which task field the columns are; that field is left off the cards. */
 	field: BoardField;
-	stats: IndexStats;
-	notes: { total: number; withTasks: number };
 	openTask: (path: string, line: number, newTab: boolean) => void;
 	toggleTask: (task: IndexedTask) => Promise<boolean>;
 	/** Open the text editor for a task. */
@@ -158,12 +155,9 @@ export class TaskBoard {
 	private draw(input: BoardInput): void {
 		const shown = input.columns.flatMap((c) => c.rows);
 		const hidden = input.total - shown.length;
-		const s = input.stats;
 		this.statsEl.empty();
 		this.statsEl.createSpan({ cls: 'tasklines-summary', text: formatSummary(summarize(shown, input.today)) });
-		this.statsEl.createSpan({
-			text: `${hidden > 0 ? ` · ${t('stats.filteredOut', { n: hidden })}` : ''} · ${t('stats.notes', { notes: input.notes.total, without: input.notes.total - input.notes.withTasks })} · ${s.ms.toFixed(0)}\u00a0ms`,
-		});
+		if (hidden > 0) this.statsEl.createSpan({ text: ` · ${t('stats.filteredOut', { n: hidden })}` });
 
 		// Redrawing replaces every card: keep scroll positions and keyboard focus.
 		const boardEl = this.el;

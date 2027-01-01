@@ -4,7 +4,6 @@
 import { CARD_PAGE, type MenuChoice } from './board-view.ts';
 import { agenda, byDay, canClear, dayMarks, isMovable, isRealDate, monthGrid, monthOf, quickDates, shiftMonth, shownDay, type CalendarDate, type CalendarLayout } from './calendar.ts';
 import type { IndexedTask } from './extract.ts';
-import type { IndexStats } from './indexer.ts';
 import { statusKind } from './parser.ts';
 import { formatSummary, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
@@ -40,8 +39,6 @@ export interface CalendarInput {
 	weekStart: number;
 	/** Obsidian's language, for month and day names. */
 	locale?: string;
-	stats: IndexStats;
-	notes: { total: number; withTasks: number };
 	openTask: (path: string, line: number, newTab: boolean) => void;
 	toggleTask: (task: IndexedTask) => Promise<boolean>;
 	/** Open the text editor for a task. */
@@ -190,13 +187,10 @@ export class TaskCalendar {
 	}
 
 	private drawStats(input: CalendarInput, shown: ViewRow[]): void {
-		const s = input.stats;
 		const hidden = input.total - shown.length;
 		this.statsEl.empty();
 		this.statsEl.createSpan({ cls: 'tasklines-summary', text: formatSummary(summarize(shown, input.today)) });
-		this.statsEl.createSpan({
-			text: `${hidden > 0 ? ` · ${t('stats.filteredOut', { n: hidden })}` : ''} · ${t('stats.notes', { notes: input.notes.total, without: input.notes.total - input.notes.withTasks })} · ${s.ms.toFixed(0)}\u00a0ms`,
-		});
+		if (hidden > 0) this.statsEl.createSpan({ text: ` · ${t('stats.filteredOut', { n: hidden })}` });
 	}
 
 	private drawMonth(input: CalendarInput): void {
