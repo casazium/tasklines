@@ -1511,3 +1511,17 @@ Checked on 2026-12-31 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in 
 - [x] **Right-to-left** (layout switched by script): arrows point left when collapsed.
 - [x] **Phone layout** (emulated on desktop): headings are 40 px tap targets.
 - Not run here: a phone and a base embedded in a note, both checked in the 1.15.0 pass. Not run at all: a screen reader.
+
+## Folding the toolbar on desktop
+
+Checked on 2027-01-01 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in a separate profile on a copy of `test-vault/`, default theme. `tests/toolbar.test.ts` covers the button, its count, focus and what stays in reach.
+
+- [x] **Starts open,** as before, with an arrow at its start. Folding a 633 px wide list took the toolbar from 176 px to one row of 18 px: the button with its count, **New task** and **Select**. Focus stays on the button.
+- [x] **Saved per view** as `toolbarFolded: true`: still folded after reopening, a second pane on the same view follows, and other views keep their own. Unfolding removes the setting.
+- [x] **Board, calendar and timeline** fold too, and so does a base embedded in a note, which saves it in the note's `base` block.
+- [x] **Filter by field** sits beside the search box; filters in use get their own row below.
+- [x] **Contrast** of the button's accent text: 5.01 light (3.94 before), 5.66 dark.
+- [x] **Right-to-left** (layout switched by script): the folded arrow points left.
+- [x] **Phone mode** (emulated on desktop): starts folded, its button and header row as before, and folding saves nothing.
+- In a pane about 300 px wide the open toolbar's arrow takes a line of its own (22 px).
+- Not run: community themes, a real phone or tablet, and a screen reader.

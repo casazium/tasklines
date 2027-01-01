@@ -102,8 +102,8 @@
 .tasklines-view .tasklines-group-toggle:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; border-radius: var(--radius-s); }
 .tasklines-chevron { display: inline-block; flex: none; width: 0.8em; font-size: 1.5em; line-height: 0.8; text-align: center; color: var(--text-muted); }
 .tasklines-group-label { display: inline-flex; min-width: 0; }
-.tasklines-group-toggle.is-collapsed .tasklines-chevron { transform: rotate(-90deg); }
-.mod-rtl .tasklines-group-toggle.is-collapsed .tasklines-chevron { transform: rotate(90deg); }
+.is-collapsed > .tasklines-chevron { transform: rotate(-90deg); }
+.mod-rtl .is-collapsed > .tasklines-chevron { transform: rotate(90deg); }
 .tasklines-head > :first-child { display: flex; align-items: center; }
 .tasklines-view .tasklines-collapse-all { margin-inline-end: var(--size-4-1); }
 /* On touch screens the whole height of the row is the target. */
@@ -152,10 +152,15 @@
 	overflow-x: auto;
 }
 
-/* Collapsible toolbar (phones): one button for every control, plus New task. */
+/* Folding toolbar: one button for every control. On phones and tablets it fills a header row beside New task. */
 .tasklines-toolbar-header { justify-content: space-between; flex-wrap: nowrap; }
-.tasklines-filter-toggle { flex: 1 1 auto; text-align: start; justify-content: flex-start; }
+.tasklines-toolbar-header .tasklines-filter-toggle { flex: 1 1 auto; text-align: start; justify-content: flex-start; }
+.tasklines-filter-toggle { gap: var(--size-4-1); }
 .tasklines-filter-toggle.is-active { color: var(--text-accent); font-weight: var(--font-semibold); }
+/* Accent text alone is under 4.5:1 on a button in the default light theme. */
+@supports (color: color-mix(in srgb, red 50%, black)) {
+	.tasklines-filter-toggle.is-active { color: color-mix(in srgb, var(--text-accent) 70%, var(--text-normal)); }
+}
 .tasklines-toolbar-header .tasklines-add { flex: none; }
 /* A label and its control never wrap apart. */
 .tasklines-control { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }

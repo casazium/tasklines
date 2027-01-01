@@ -67,6 +67,8 @@ function emptyFilter(key: string, op: FieldFilter['op']): FieldFilter {
 
 export class TaskToolbar {
 	private el: HTMLElement;
+	private onChange: (q: TaskQuery) => void;
+	private onAdd: () => void;
 	private query: TaskQuery;
 	private props: PropChoice[] = [];
 	/** Inline fields on the view's tasks and their common values, for sorting, grouping and filtering. */
@@ -75,10 +77,13 @@ export class TaskToolbar {
 	private fieldTextTimer: number | undefined;
 	/** A field filter's "contains" text typed but not saved yet, by the filter's place in the list. */
 	private pendingFieldText: { index: number; save: () => void } | null = null;
-	/** On phones the controls fold behind one button so the tasks keep the screen. */
-	private collapsible: boolean;
+	/** Phones and tablets: a header row with the fold button, Select and New task stays above the controls. */
+	private compact: boolean;
+	/** The controls are shown, not folded behind one button. */
 	private expanded: boolean;
-	/** The folded toolbar's button, which counts the settings in use. */
+	/** Saves a fold or unfold, where the view remembers it. */
+	private onFold: ((folded: boolean) => void) | undefined;
+	/** The button that folds and unfolds the controls. Folded, it counts the settings in use. */
 	private toggle: HTMLElement | null = null;
 	/** The board's columns take the place of grouping, so it has no group control. */
 	private showGroup: boolean;
@@ -90,14 +95,17 @@ export class TaskToolbar {
 	constructor(
 		parent: HTMLElement,
 		query: TaskQuery,
-		private onChange: (q: TaskQuery) => void,
-		private onAdd: () => void,
-		options: { collapsible?: boolean; showGroup?: boolean; onSelect?: () => void } = {},
+		onChange: (q: TaskQuery) => void,
+		onAdd: () => void,
+		options: { compact?: boolean; showGroup?: boolean; onSelect?: () => void; onFold?: (folded: boolean) => void } = {},
 	) {
 		this.el = parent.createDiv({ cls: 'tasklines-toolbar' });
 		this.query = query;
-		this.collapsible = options.collapsible ?? false;
-		this.expanded = !this.collapsible;
+		this.onChange = onChange;
+		this.onAdd = onAdd;
+		this.compact = options.compact ?? false;
+		this.expanded = !this.compact;
+		this.onFold = options.onFold;
 		this.showGroup = options.showGroup ?? true;
 		this.onSelect = options.onSelect;
 		this.build();
@@ -112,11 +120,24 @@ export class TaskToolbar {
 		const queryChanged = JSON.stringify(query) !== JSON.stringify(this.query) || JSON.stringify(fields) !== JSON.stringify(this.fields);
 		if (!propsChanged && !queryChanged) return;
 		// The toolbar's own document: in a separate window, `document` is the main window's.
-		if (this.el.contains(this.el.doc.activeElement) && !propsChanged) return;
+		if (this.inUse() && !propsChanged) return;
 		this.props = props;
 		this.fields = fields;
 		this.query = query;
 		this.build();
+	}
+
+	/** Fold or unfold to match the saved view. Skipped while the user is typing in the toolbar. */
+	setFolded(folded: boolean): void {
+		if (folded !== this.expanded || this.inUse()) return;
+		this.expanded = !folded;
+		this.build();
+	}
+
+	/** Focus is on a control a redraw would disturb. The fold button isn't one: it gets its focus back. */
+	private inUse(): boolean {
+		const active = this.el.doc.activeElement;
+		return active !== this.toggle && this.el.contains(active);
 	}
 
 	/** Save "contains" text still waiting on its timer, before anything else changes the list. */
@@ -144,42 +165,67 @@ export class TaskToolbar {
 		this.textTimer = window.setTimeout(() => this.set(patch, false), 300);
 	}
 
-	/** Label the folded toolbar's button with the settings in use, also while typing, when the toolbar isn't redrawn. */
+	/** Label the fold button with the settings in use, also while typing, when the toolbar isn't redrawn. */
 	private showActiveCount(): void {
 		if (!this.toggle) return;
 		const q = this.query;
 		const active = activeQueryCount(this.showGroup ? q : { ...q, group: DEFAULT_QUERY.group, subgroup: DEFAULT_QUERY.subgroup });
 		this.toggle.toggleClass('is-active', active > 0);
-		this.toggle.setText(`${this.expanded ? '▾' : '▸'} ${this.showGroup ? t('toolbar.filterSortGroup') : t('toolbar.filterSort')}${active ? ` (${active})` : ''}`);
+		const name = `${this.showGroup ? t('toolbar.filterSortGroup') : t('toolbar.filterSort')}${active ? ` (${active})` : ''}`;
+		// Beside the open controls the arrow is enough: they show what it folds, and the row has little room.
+		this.toggle.empty();
+		this.toggle.toggleClass('is-collapsed', !this.expanded);
+		this.toggle.createSpan({ cls: 'tasklines-chevron', text: '▾', attr: { 'aria-hidden': 'true' } });
+		if (this.expanded && !this.compact) this.toggle.setAttr('aria-label', name);
+		else this.toggle.createSpan({ text: name });
 	}
 
 	private build(): void {
+		const refocus = this.toggle !== null && this.el.doc.activeElement === this.toggle;
+		this.draw();
+		if (refocus) this.toggle?.focus();
+	}
+
+	private foldButton(parent: HTMLElement): void {
+		this.toggle = parent.createEl('button', { cls: 'tasklines-btn tasklines-filter-toggle', attr: { 'aria-expanded': String(this.expanded) } });
+		this.showActiveCount();
+		this.toggle.addEventListener('click', () => {
+			this.expanded = !this.expanded;
+			this.build();
+			this.onFold?.(!this.expanded);
+		});
+	}
+
+	private newTaskButton(parent: HTMLElement): void {
+		const add = parent.createEl('button', { cls: 'tasklines-btn mod-cta tasklines-add', text: t('toolbar.newTask'), attr: { 'aria-label': t('toolbar.newTaskLabel') } });
+		add.addEventListener('click', () => this.onAdd());
+	}
+
+	private draw(): void {
 		const q = this.query;
 		this.el.empty();
 		this.toggle = null;
 		this.el.toggleClass('is-collapsed', !this.expanded);
 
-		if (this.collapsible) {
+		if (this.compact) {
 			// Compact header: one button for all controls, plus New task.
 			const header = this.el.createDiv({ cls: 'tasklines-toolbar-row tasklines-toolbar-header' });
-			const toggle = header.createEl('button', {
-				cls: 'tasklines-btn tasklines-filter-toggle',
-				attr: { 'aria-expanded': String(this.expanded) },
-			});
-			this.toggle = toggle;
-			this.showActiveCount();
-			toggle.addEventListener('click', () => {
-				this.expanded = !this.expanded;
-				this.build();
-			});
+			this.foldButton(header);
 			this.selectButton(header);
-			const add = header.createEl('button', { cls: 'tasklines-btn mod-cta tasklines-add', text: t('toolbar.newTask'), attr: { 'aria-label': t('toolbar.newTaskLabel') } });
-			add.addEventListener('click', () => this.onAdd());
+			this.newTaskButton(header);
 			if (!this.expanded) return;
 		}
 
-		// Row 1: status and priority chips.
+		// Row 1: status and priority chips, after the fold button. Folded, the button, New task and Select are all there is.
 		const chips = this.el.createDiv({ cls: 'tasklines-toolbar-row' });
+		if (!this.compact) {
+			this.foldButton(chips);
+			if (!this.expanded) {
+				this.newTaskButton(chips);
+				this.selectButton(chips);
+				return;
+			}
+		}
 		this.chipSet(chips, t('toolbar.status'), STATUS_KINDS, q.statuses, (s) => STATUS_LABELS[s] ?? s, (v) => this.set({ statuses: v }));
 		this.chipSet(chips, t('toolbar.priority'), PRIORITY_ORDER, q.priorities, (p) => PRIORITY_LABELS[p], (v) => this.set({ priorities: v }));
 
@@ -210,8 +256,10 @@ export class TaskToolbar {
 		text.value = q.text;
 		text.addEventListener('input', () => this.setLater({ text: text.value }));
 
-		// Row 2b: inline field filters, when the tasks have fields (or a filter is saved).
-		if (this.fields.length || q.fields.length) this.fieldFilters(q);
+		if (this.fields.length && q.fields.length < 10) this.addFieldFilter(filters);
+
+		// Row 2b: the inline field filters in use.
+		if (q.fields.length) this.fieldFilters(q);
 
 		// Row 3: sort keys and group.
 		const order = this.el.createDiv({ cls: 'tasklines-toolbar-row' });
@@ -257,9 +305,8 @@ export class TaskToolbar {
 			}
 		}
 
-		if (!this.collapsible) {
-			const add = order.createEl('button', { cls: 'tasklines-btn mod-cta tasklines-add', text: t('toolbar.newTask'), attr: { 'aria-label': t('toolbar.newTaskLabel') } });
-			add.addEventListener('click', () => this.onAdd());
+		if (!this.compact) {
+			this.newTaskButton(order);
 			this.selectButton(order);
 		}
 		const reset = order.createEl('button', { cls: 'tasklines-btn tasklines-reset', text: t('toolbar.reset') });
@@ -279,7 +326,7 @@ export class TaskToolbar {
 		return this.fields.find((c) => c.key === key)?.label ?? key;
 	}
 
-	/** One control per field filter, then a menu to add one. */
+	/** One control per field filter. */
 	private fieldFilters(q: TaskQuery): void {
 		const row = this.el.createDiv({ cls: 'tasklines-toolbar-row tasklines-field-filters' });
 		// Text and number boxes save without redrawing, so each change starts from the query as it is now.
@@ -348,16 +395,18 @@ export class TaskToolbar {
 			const rm = box.createEl('button', { cls: 'tasklines-btn', text: '×', attr: { 'aria-label': t('toolbar.removeFieldFilter', { field: name }) } });
 			rm.addEventListener('click', () => replace(i, () => null));
 		});
-		if (this.fields.length && q.fields.length < 10) {
-			const add = row.createEl('select', { cls: 'dropdown tasklines-select tasklines-add-field-filter', attr: { 'aria-label': t('toolbar.fieldFilter') } });
-			add.createEl('option', { value: '', text: t('toolbar.fieldFilter') });
-			for (const f of this.fields) add.createEl('option', { value: f.key, text: f.label });
-			add.addEventListener('change', () => {
-				if (!add.value) return;
-				if (this.pendingFieldText) this.flushFieldText();
-				this.set({ fields: [...this.query.fields, emptyFilter(add.value, 'any')] });
-			});
-		}
+	}
+
+	/** The menu that adds a field filter, beside the other filters. */
+	private addFieldFilter(row: HTMLElement): void {
+		const add = row.createEl('select', { cls: 'dropdown tasklines-select tasklines-add-field-filter', attr: { 'aria-label': t('toolbar.fieldFilter') } });
+		add.createEl('option', { value: '', text: t('toolbar.fieldFilter') });
+		for (const f of this.fields) add.createEl('option', { value: f.key, text: f.label });
+		add.addEventListener('change', () => {
+			if (!add.value) return;
+			if (this.pendingFieldText) this.flushFieldText();
+			this.set({ fields: [...this.query.fields, emptyFilter(add.value, 'any')] });
+		});
 	}
 
 	private selectButton(parent: HTMLElement): void {
@@ -367,7 +416,7 @@ export class TaskToolbar {
 		b.addEventListener('click', () => this.onSelect?.());
 	}
 
-	/** Show whether select mode is on, on every Select button (the header and the folded toolbar both have one). */
+	/** Show whether select mode is on, on the Select button. */
 	setSelecting(on: boolean): void {
 		this.selecting = on;
 		this.el.querySelectorAll<HTMLElement>('.tasklines-select-mode').forEach((b) => this.showSelecting(b));

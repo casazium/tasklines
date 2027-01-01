@@ -6,6 +6,7 @@ interface ElOptions {
 	text?: string;
 	type?: string;
 	href?: string;
+	value?: string;
 	attr?: Record<string, string>;
 }
 export type FakeEvent = { type: string; target: FakeEl; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; button: number; preventDefault: () => void; stopPropagation: () => void };
@@ -27,12 +28,14 @@ export class FakeEl {
 	});
 	private listeners: Record<string, Array<(ev: FakeEvent) => void>> = {};
 	readonly ownerDocument = page;
+	readonly doc = page;
 	readonly clientHeight = 600;
 	readonly clientWidth = 800;
 	readonly offsetHeight = 0;
 	scrollTop = 0;
 	scrollLeft = 0;
 	checked = false;
+	value = '';
 	indeterminate = false;
 	draggable = false;
 
@@ -52,6 +55,7 @@ export class FakeEl {
 		const el = new FakeEl(tag, this);
 		el.addClasses((o.cls ?? '').split(' ').filter(Boolean));
 		Object.assign(el.attrs, o.attr, o.type === undefined ? {} : { type: o.type }, o.href === undefined ? {} : { href: o.href });
+		if (o.value !== undefined) el.value = o.value;
 		if (o.text) el.nodes.push(o.text);
 		this.nodes.push(el);
 		return el;
