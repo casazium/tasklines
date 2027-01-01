@@ -1520,8 +1520,21 @@ Checked on 2027-01-01 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in 
 - [x] **Saved per view** as `toolbarFolded: true`: still folded after reopening, a second pane on the same view follows, and other views keep their own. Unfolding removes the setting.
 - [x] **Board, calendar and timeline** fold too, and so does a base embedded in a note, which saves it in the note's `base` block.
 - [x] **Filter by field** sits beside the search box; filters in use get their own row below.
-- [x] **Contrast** of the button's accent text: 5.01 light (3.94 before), 5.66 dark.
+- [x] **Contrast** of the button's accent text: 6.66 light (3.94 before), 6.49 dark.
 - [x] **Right-to-left** (layout switched by script): the folded arrow points left.
 - [x] **Phone mode** (emulated on desktop): starts folded, its button and header row as before, and folding saves nothing.
 - In a pane about 300 px wide the open toolbar's arrow takes a line of its own (22 px).
-- Not run: community themes, a real phone or tablet, and a screen reader.
+- Not run: a real phone or tablet, and a screen reader.
+
+## Themes for the style changes and the folding toolbar
+
+Checked on 2027-01-01 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in a separate profile on a copy of `test-vault/`: the default theme, Minimal 9.1.4, AnuPpuccin 1.7.0, Things 2.2.6 and Blue Topaz 2026120101.0.2, each light and dark. Measured, and the four community themes also looked at.
+
+- [x] **Toolbar:** open and folded, nothing overflows or is cut off, and the arrow stays inside its button, on desktop and in a tablet-sized window with mobile emulation.
+- [x] **Calendar:** the weekday names stay pinned, on a solid background.
+- [x] **Wrapped rows** (390 px wide, phone emulation): a long task shows all its text, with no gaps or overlaps.
+- [x] **Found and fixed:**
+  - AnuPpuccin dark puts dark text on a pale accent, so darkening the accent left **New task**, active chips, the today badge and the timeline's zoom button at 2.3:1. The accent is now mixed with the opposite of the text's colour: 5.4. Themes with white text are unchanged. The lowest of all ten is 4.8.
+  - Overdue dates in Minimal dark were 3.75:1 on tinted rows. With more of the text colour in the mix, the lowest of all ten is 4.65.
+  - The fold button's text and arrow: 5.3 or more, from 3.4 and 2.6 at worst, except in AnuPpuccin light.
+- **Left as it is:** the fold button in AnuPpuccin light is 3.8:1. The theme's own text colour reaches only 5.2 on its buttons, so passing would mean dropping the accent colour.
