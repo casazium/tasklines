@@ -33,6 +33,15 @@
 	.tasklines-btn.mod-cta { background: color-mix(in srgb, var(--interactive-accent) 72%, black); }
 	.tasklines-btn.mod-cta:hover { background: color-mix(in srgb, var(--interactive-accent-hover) 72%, black); }
 }
+/* Some themes (AnuPpuccin dark) put dark text on a pale accent, which needs lightening instead: mix with the opposite of the text's colour. For white text that is black, as above. */
+@supports (background: color-mix(in srgb, red 50%, rgb(from white calc(255 - r) calc(255 - g) calc(255 - b)))) {
+	.tasklines-view { --tasklines-off-accent-text: rgb(from var(--text-on-accent) calc(255 - r) calc(255 - g) calc(255 - b)); }
+	.tasklines-chip.is-active,
+	.tasklines-tl-zooms .tasklines-btn[aria-pressed="true"],
+	.tasklines-cal-day.is-today .tasklines-cal-daynum > span:first-child,
+	.tasklines-btn.mod-cta { background: color-mix(in srgb, var(--interactive-accent) 72%, var(--tasklines-off-accent-text, black)); }
+	.tasklines-btn.mod-cta:hover { background: color-mix(in srgb, var(--interactive-accent-hover) 72%, var(--tasklines-off-accent-text, black)); }
+}
 .tasklines-select { font-size: var(--font-ui-smaller); max-width: 14em; }
 .tasklines-input { font-size: var(--font-ui-smaller); width: 12em; }
 .tasklines-date { font-size: var(--font-ui-smaller); }
@@ -102,8 +111,8 @@
 .tasklines-view .tasklines-group-toggle:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; border-radius: var(--radius-s); }
 .tasklines-chevron { display: inline-block; flex: none; width: 0.8em; font-size: 1.5em; line-height: 0.8; text-align: center; color: var(--text-muted); }
 .tasklines-group-label { display: inline-flex; min-width: 0; }
-.tasklines-group-toggle.is-collapsed .tasklines-chevron { transform: rotate(-90deg); }
-.mod-rtl .tasklines-group-toggle.is-collapsed .tasklines-chevron { transform: rotate(90deg); }
+.is-collapsed > .tasklines-chevron { transform: rotate(-90deg); }
+.mod-rtl .is-collapsed > .tasklines-chevron { transform: rotate(90deg); }
 .tasklines-head > :first-child { display: flex; align-items: center; }
 .tasklines-view .tasklines-collapse-all { margin-inline-end: var(--size-4-1); }
 /* On touch screens the whole height of the row is the target. */
@@ -152,10 +161,16 @@
 	overflow-x: auto;
 }
 
-/* Collapsible toolbar (phones): one button for every control, plus New task. */
+/* Folding toolbar: one button for every control. On phones and tablets it fills a header row beside New task. */
 .tasklines-toolbar-header { justify-content: space-between; flex-wrap: nowrap; }
-.tasklines-filter-toggle { flex: 1 1 auto; text-align: start; justify-content: flex-start; }
+.tasklines-toolbar-header .tasklines-filter-toggle { flex: 1 1 auto; text-align: start; justify-content: flex-start; }
+.tasklines-filter-toggle { gap: var(--size-4-1); }
 .tasklines-filter-toggle.is-active { color: var(--text-accent); font-weight: var(--font-semibold); }
+.tasklines-filter-toggle .tasklines-chevron { color: inherit; }
+/* Accent text alone is under 4.5:1 on a button in the default light theme and others. */
+@supports (color: color-mix(in srgb, red 50%, black)) {
+	.tasklines-filter-toggle.is-active { color: color-mix(in srgb, var(--text-accent) 50%, var(--text-normal)); }
+}
 .tasklines-toolbar-header .tasklines-add { flex: none; }
 /* A label and its control never wrap apart. */
 .tasklines-control { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
@@ -219,7 +234,7 @@
 /* Overdue dates on cards and in the list. Small red text misses 4.5:1 contrast on some backgrounds, so it is mixed with the text colour; plain red where color-mix is unsupported. */
 .tasklines-card-due.is-overdue, .tasklines-col-due.is-overdue { color: var(--text-error); }
 @supports (color: color-mix(in srgb, red 50%, black)) {
-	.tasklines-card-due.is-overdue, .tasklines-col-due.is-overdue { color: color-mix(in srgb, var(--text-error) 80%, var(--text-normal)); }
+	.tasklines-card-due.is-overdue, .tasklines-col-due.is-overdue { color: color-mix(in srgb, var(--text-error) 60%, var(--text-normal)); }
 }
 .tasklines-touch .tasklines-column { flex-basis: min(85vw, 20rem); scroll-snap-align: start; }
 /* Phones: a sideways swipe settles on a whole column. */

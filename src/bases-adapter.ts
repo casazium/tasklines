@@ -66,6 +66,8 @@ const BOARD_FIELD_KEY = 'boardField';
 const CALENDAR_FIELD_KEY = 'calendarField';
 const CALENDAR_LAYOUT_KEY = 'calendarLayout';
 const CALENDAR_SHOW_ALL_KEY = 'calendarShowAll';
+/** The toolbar is folded behind its button (desktop; phones and tablets start folded and don't save it). */
+const TOOLBAR_FOLDED_KEY = 'toolbarFolded';
 /** The list view's collapsed groups (see collapse.ts). */
 const COLLAPSED_KEY = 'collapsedGroups';
 const COLOR_BY_KEY = 'colorBy';
@@ -311,9 +313,11 @@ abstract class TaskViewBase extends BasesView {
 		this.rootEl = parentEl.createDiv({ cls: 'tasklines-view' });
 		this.watchEditKey();
 		this.toolbar = new TaskToolbar(this.rootEl, this.query, (q) => this.onQueryChange(q), () => this.openAddTask(), {
-			collapsible: Platform.isMobile,
+			compact: Platform.isMobile,
 			showGroup: toolbar.showGroup,
 			onSelect: () => this.setSelecting(!this.selecting),
+			// Saved in the .base file, so each view keeps its own. Unfolded is the default and leaves no setting.
+			onFold: Platform.isMobile ? undefined : (folded) => this.config.set(TOOLBAR_FOLDED_KEY, folded ? true : null),
 		});
 		this.statsEl = this.rootEl.createDiv({ cls: 'tasklines-stats' });
 		this.selectionBar = new SelectionBar(this.rootEl, this.statsEl, {
@@ -387,6 +391,7 @@ abstract class TaskViewBase extends BasesView {
 		viewFields.set(this.config, this);
 		this.query = normalizeQuery(this.config.get(QUERY_KEY));
 		this.rootEl.toggleClass('tasklines-no-toolbar', this.config.get('showToolbar') === false);
+		if (!Platform.isMobile) this.toolbar.setFolded(this.config.get(TOOLBAR_FOLDED_KEY) === true);
 		this.toolbar.update(this.query, this.propChoices(), this.fieldChoices);
 		this.snapshot();
 		this.render();
