@@ -1492,7 +1492,7 @@ Batch: **Show all tasks on each day** in the calendar (#182) and collapsible gro
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.15.0.md`, to paste into the GitHub release.
 
-### Pass for the release after 1.15.0
+### 1.16.0 pass
 
 Batch: red overdue dates, the shorter stats line, contrast and pinned weekday names (#185), wrapping by default on phones (#186), the folding toolbar (#187) and the iOS scrolling fix (#188). Steps run on 2027-01-01 on the code of `main` at bb3eb03:
 
@@ -1514,7 +1514,7 @@ Batch: red overdue dates, the shorter stats line, contrast and pinned weekday na
   - Android emulator: the box is empty in all three, and ticking and undo work by tap.
   - iPhone: the box is empty in the list and on the board. Not looked at in the calendar, which uses the same code, and not ticked there.
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
-- [ ] Release notes.
+- [x] Release notes: `docs/release-notes-1.16.0.md`.
 - Not run: a real tablet, and listening with a screen reader.
 
 ## Show all tasks on each day (calendar)
