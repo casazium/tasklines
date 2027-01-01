@@ -343,8 +343,6 @@ export const en = {
 	'task.editTextMenu': 'Edit text…',
 	'task.actions': 'Actions: {task}',
 	'stats.filteredOut': '{n} filtered out',
-	'stats.notes': '{notes} notes ({without} without tasks)',
-	'stats.notesIndexed': '{notes} notes ({without} without tasks; {read} read, {cached} cached)',
 	'empty.noTasks': 'No checkbox tasks in the notes this base selects.',
 	'empty.noMatch': 'No tasks match the current filters.',
 

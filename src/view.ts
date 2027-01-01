@@ -6,12 +6,11 @@ import { isCollapsed, type Collapsed, type GroupPath } from './collapse.ts';
 import type { ColumnContext, TaskColumn } from './columns.ts';
 import { tagsEdit, type TaskEdit } from './edit.ts';
 import { fieldValue } from './fields.ts';
-import type { IndexStats } from './indexer.ts';
 import { shownStatusName, statusDefs, statusKind, statusName } from './parser.ts';
 import { t } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, PRIORITY_ORDER, summarize, type QueryRow, type RowGroup } from './query.ts';
 import { addTotals, type TotalSource } from './totals.ts';
-import { tintAlreadySaid, type Tint } from './tint.ts';
+import { isOverdue, tintAlreadySaid, type Tint } from './tint.ts';
 import { drawOpenButton, drawTaskText, taskWords, type LinkHooks } from './task-text.ts';
 import type { VirtualList } from './virtual-list.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
@@ -41,9 +40,6 @@ export interface RenderInput {
 	columnNames: string[];
 	taskColumns: TaskColumn[];
 	context: ColumnContext;
-	stats: IndexStats;
-	/** All notes the base selects, and how many of them have at least one task. */
-	notes: { total: number; withTasks: number };
 	openTask: (path: string, line: number, newTab: boolean) => void;
 	/** Toggle a task in its note; resolves true if the note changed. */
 	toggleTask: (task: QueryRow['task']) => Promise<boolean>;
@@ -118,15 +114,9 @@ export function renderRows(statsEl: HTMLElement, list: VirtualList, input: Rende
 	const hidden = input.total - distinct.length;
 	const totals = addTotals(distinct, input.totals);
 	const headingSummary = (rows: ViewRow[]) => [formatSummary(summarize(rows, today)), ...totals.of(rows)].join(' · ');
-	const s = input.stats;
 	statsEl.empty();
 	statsEl.createSpan({ cls: 'tasklines-summary', text: [formatSummary(summarize(distinct, today)), ...totals.overall].join(' · ') });
-	statsEl.createSpan({
-		text:
-			`${hidden > 0 ? ` · ${t('stats.filteredOut', { n: hidden })}` : ''} · ` +
-			t('stats.notesIndexed', { notes: input.notes.total, without: input.notes.total - input.notes.withTasks, read: s.filesRead, cached: s.cacheHits }) +
-			` · ${s.ms.toFixed(0)}\u00a0ms`,
-	});
+	if (hidden > 0) statsEl.createSpan({ text: ` · ${t('stats.filteredOut', { n: hidden })}` });
 
 	const items: Item[] = [];
 	for (const g of input.groups) {
@@ -280,19 +270,24 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 	for (const c of input.taskColumns) {
 		// A field key may hold spaces, so field columns share one class.
 		const cell = el.createDiv({ cls: c.key.startsWith('field:') ? 'tasklines-col-field' : `tasklines-col-${c.key}`, text: c.value(task, input.context), attr: { role: 'cell' } });
-		if (c.editor && !selecting) makeEditable(cell, c, task, input);
+		const overdue = c.key === 'due' && isOverdue(task, input.context.today);
+		cell.toggleClass('is-overdue', overdue);
+		// An editable cell is read by its label, which says it; in select mode the cell's own text is read.
+		if (c.editor && !selecting) makeEditable(cell, c, task, input, overdue);
+		else if (overdue) cell.createSpan({ cls: 'tasklines-sr-only', text: ` (${t('tint.overdue')})` });
 	}
 	for (const prop of input.columns) input.renderValue(el.createDiv({ cls: 'tasklines-prop', attr: { role: 'cell' } }), row.entry, prop);
 	const tint = input.tint?.(row);
-	drawTint(el, textCell, tint, !!tint && tintAlreadySaid(tint, { view: 'list', priorityColumn: input.taskColumns.some((c) => c.key === 'priority') }));
+	drawTint(el, textCell, tint, !!tint && tintAlreadySaid(tint, { view: 'list', priorityColumn: input.taskColumns.some((c) => c.key === 'priority'), dueColumn: input.taskColumns.some((c) => c.key === 'due') }));
 }
 
 /** Click (or Enter) on the cell swaps in an input. Dropdowns save on change; dates save on Enter or blur. Escape cancels. */
-function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['task'], input: RenderInput): void {
+function makeEditable(cell: HTMLElement, column: TaskColumn, task: QueryRow['task'], input: RenderInput, overdue = false): void {
 	cell.addClass('tasklines-editable');
 	cell.setAttr('tabindex', '0');
 	cell.dataset.focusKey = `col-${column.key}`;
-	cell.setAttr('aria-label', t('cell.edit', { column: column.label, value: column.value(task, input.context) || t('cell.empty') }));
+	const value = column.value(task, input.context) || t('cell.empty');
+	cell.setAttr('aria-label', t('cell.edit', { column: column.label, value: overdue ? `${value} (${t('tint.overdue')})` : value }));
 	const open = () => {
 		if (cell.querySelector('input, select')) return;
 		const shown = cell.getText();

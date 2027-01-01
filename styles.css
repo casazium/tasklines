@@ -22,10 +22,14 @@
 }
 /* Darkened so small white text on the accent meets 4.5:1 contrast; plain accent where color-mix is unsupported. */
 .tasklines-chip.is-active,
+.tasklines-tl-zooms .tasklines-btn[aria-pressed="true"],
+.tasklines-cal-day.is-today .tasklines-cal-daynum > span:first-child,
 .tasklines-btn.mod-cta { background: var(--interactive-accent); color: var(--text-on-accent); }
 .tasklines-btn.mod-cta:hover { background: var(--interactive-accent-hover); }
 @supports (background: color-mix(in srgb, red 50%, black)) {
 	.tasklines-chip.is-active,
+	.tasklines-tl-zooms .tasklines-btn[aria-pressed="true"],
+	.tasklines-cal-day.is-today .tasklines-cal-daynum > span:first-child,
 	.tasklines-btn.mod-cta { background: color-mix(in srgb, var(--interactive-accent) 72%, black); }
 	.tasklines-btn.mod-cta:hover { background: color-mix(in srgb, var(--interactive-accent-hover) 72%, black); }
 }
@@ -212,7 +216,11 @@
 .tasklines-card-menu { flex: none; padding: 0 4px; height: auto; line-height: 1.2; }
 .tasklines-card-meta { display: flex; flex-wrap: wrap; gap: 2px var(--size-4-2); margin-top: 4px; color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .tasklines-card-due { font-variant-numeric: tabular-nums; }
-.tasklines-card-due.is-overdue { color: var(--text-error); }
+/* Overdue dates on cards and in the list. Small red text misses 4.5:1 contrast on some backgrounds, so it is mixed with the text colour; plain red where color-mix is unsupported. */
+.tasklines-card-due.is-overdue, .tasklines-col-due.is-overdue { color: var(--text-error); }
+@supports (color: color-mix(in srgb, red 50%, black)) {
+	.tasklines-card-due.is-overdue, .tasklines-col-due.is-overdue { color: color-mix(in srgb, var(--text-error) 80%, var(--text-normal)); }
+}
 .tasklines-touch .tasklines-column { flex-basis: min(85vw, 20rem); scroll-snap-align: start; }
 /* Phones: a sideways swipe settles on a whole column. */
 .tasklines-touch .tasklines-board { scroll-snap-type: x mandatory; scroll-padding-inline: var(--size-4-4); }
@@ -266,13 +274,22 @@
 .tasklines-cal-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .tasklines-cal-grid { display: flex; flex-direction: column; min-width: 42rem; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); overflow: hidden; }
 .tasklines-cal-weekdays, .tasklines-cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+/* The weekday names stay in view as the month scrolls. The grid's hidden overflow (for its round
+   corners) would hold them in place, so it is clipped instead; older engines keep the names at the top
+   of the month. Touch screens scroll the whole page around the grid, where this has no effect. */
+@supports (overflow: clip) {
+	.tasklines-view:not(.tasklines-touch) .tasklines-cal-grid { overflow: clip; }
+	.tasklines-view:not(.tasklines-touch) .tasklines-cal-weekdays { position: sticky; top: 0; z-index: 1; }
+	/* Keeps a day scrolled into view clear of the names. */
+	.tasklines-view:not(.tasklines-touch) .tasklines-cal-body > .tasklines-cal-scroll { scroll-padding-top: 2rem; }
+}
 .tasklines-cal-weekdays > div { padding: 4px 6px; font-size: var(--font-ui-smaller); color: var(--text-muted); background: var(--background-secondary); border-bottom: 1px solid var(--background-modifier-border); }
 .tasklines-cal-day { min-height: 7rem; padding: 4px; border-inline-end: 1px solid var(--background-modifier-border); border-bottom: 1px solid var(--background-modifier-border); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .tasklines-cal-day:nth-child(7n) { border-inline-end: none; }
 .tasklines-cal-week:last-child .tasklines-cal-day { border-bottom: none; }
 .tasklines-cal-day.is-other-month { background: var(--background-secondary); }
 .tasklines-cal-day.is-other-month .tasklines-cal-daynum { color: var(--text-faint); }
-.tasklines-cal-day.is-today .tasklines-cal-daynum > span:first-child { background: var(--interactive-accent); color: var(--text-on-accent); border-radius: var(--radius-s); padding: 0 5px; }
+.tasklines-cal-day.is-today .tasklines-cal-daynum > span:first-child { border-radius: var(--radius-s); padding: 0 5px; }
 .tasklines-cal-day.is-drop-target, .tasklines-cal-tray.is-drop-target, .tasklines-agenda-section.is-drop-target { box-shadow: 0 0 0 2px var(--interactive-accent) inset; }
 .tasklines-cal-daynum { font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); font-variant-numeric: tabular-nums; }
 .tasklines-cal-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -446,7 +463,6 @@
 /* Task timeline (spike): a sticky name column, a sticky axis, and bars positioned in days. */
 .tasklines-tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); margin-bottom: var(--size-4-2); }
 .tasklines-tl-zooms { display: flex; gap: 2px; }
-.tasklines-tl-zooms .tasklines-btn[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
 .tasklines-tl-note { color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .tasklines-tl-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
 .tasklines-tl-grid { position: relative; width: calc(var(--tl-name-width) + var(--tl-width)); }

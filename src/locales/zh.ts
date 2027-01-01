@@ -336,8 +336,6 @@ export const zh: Table = {
 	'task.editTextMenu': '编辑文本…',
 	'task.actions': '操作：{task}',
 	'stats.filteredOut': '{n} 个已被筛除',
-	'stats.notes': '{notes} 篇笔记（{without} 篇无任务）',
-	'stats.notesIndexed': '{notes} 篇笔记（{without} 篇无任务；读取 {read} 篇，缓存 {cached} 篇）',
 	'empty.noTasks': '这个 Base 选取的笔记中没有复选框任务。',
 	'empty.noMatch': '没有符合当前筛选条件的任务。',
 

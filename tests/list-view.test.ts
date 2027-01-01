@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { collapseAll, normalizeCollapsed, savedCollapsed, toggleGroup, type Collapsed } from '../src/collapse.ts';
 import { parseTaskLine } from '../src/parser.ts';
+import { TASK_COLUMNS } from '../src/columns.ts';
 import { applyQuery, DEFAULT_QUERY, type TaskQuery } from '../src/query.ts';
 import type { SelectionHooks } from '../src/selection-bar.ts';
 import { renderRows, type RenderInput, type ViewRow } from '../src/view.ts';
@@ -48,8 +49,6 @@ function list(query: Partial<TaskQuery>, over: Partial<RenderInput> = {}, rows =
 			taskColumns: [],
 			totals: [{ label: 'cost', values: (r) => [...r.task.raw.matchAll(/cost:: (\d+)/g)].map((m) => m[1] ?? '') }],
 			context: { today: TODAY, taskAt: () => undefined, noteProgress: () => ({ done: 0, total: 0 }) },
-			stats: { ms: 0, filesRead: 0, cacheHits: 0 } as RenderInput['stats'],
-			notes: { total: 2, withTasks: 2 },
 			openTask: () => {},
 			toggleTask: () => Promise.resolve(false),
 			editTask: () => Promise.resolve(false),
@@ -84,6 +83,7 @@ function list(query: Partial<TaskQuery>, over: Partial<RenderInput> = {}, rows =
 		},
 		toggleAll: () => (all() ?? assert.fail('no arrow')).click(),
 		summary: () => stats.querySelector('.tasklines-summary')?.text,
+		statsLine: () => stats.text,
 	};
 }
 
@@ -212,4 +212,39 @@ test('screen readers: the row count follows what is shown, and a subgroup says w
 	assert.equal(count(), '3');
 	l.toggleAll();
 	assert.match(l.heading('To do').querySelector('.tasklines-group-toggle')?.text ?? '', /To do, in Alpha$/);
+});
+
+const DUE = TASK_COLUMNS.filter((c) => c.key === 'due');
+const DUE_ROWS = [
+	row('- [ ] late 📅 2026-11-01', 'Alpha', 0),
+	row('- [ ] today 📅 2026-11-20', 'Alpha', 1),
+	row('- [x] finished 📅 2026-11-01', 'Alpha', 2),
+	row('- [ ] impossible 📅 2026-02-30', 'Alpha', 3),
+];
+const red: NonNullable<RenderInput['tint']> = (r) => (r.task.line === 0 ? { kind: 'overdue', tone: 'red', label: 'overdue' } : null);
+
+test("only an open task's past due date is marked overdue, and its cell says so once", () => {
+	const l = list({}, { taskColumns: DUE, tint: red }, DUE_ROWS);
+	const cells = l.root.querySelectorAll('.tasklines-col-due');
+	assert.deepEqual(cells.map((c) => c.hasClass('is-overdue')), [true, false, false, false]);
+	assert.equal(cells[0]?.getAttr('aria-label'), 'Edit Due: 2026-11-01 (overdue)');
+	assert.equal(cells[2]?.getAttr('aria-label'), 'Edit Due: 2026-11-01');
+	assert.equal(cells[0]?.text, '2026-11-01', 'no hidden words that cancelling an edit would turn into visible text');
+	assert.equal(l.root.querySelectorAll('.tasklines-row')[0]?.querySelector('.tasklines-sr-only'), null, 'the tint does not say it again');
+});
+
+test('without the Due column the tint says overdue', () => {
+	const l = list({}, { tint: red }, DUE_ROWS);
+	assert.equal(l.root.querySelectorAll('.tasklines-row')[0]?.querySelector('.tasklines-sr-only')?.text, ' (overdue)');
+});
+
+test('in select mode, where cells are not edited, the date says overdue in hidden words', () => {
+	const selection: SelectionHooks = { active: true, has: () => false, set: () => {}, setMany: () => {} } as never;
+	const l = list({}, { taskColumns: DUE, tint: red, selection }, DUE_ROWS);
+	assert.deepEqual(l.root.querySelectorAll('.tasklines-row')[0]?.querySelectorAll('.tasklines-sr-only').map((e) => e.text), [' (overdue)']);
+});
+
+test('the line above the table shows counts, totals and how many tasks the filters hide', () => {
+	assert.equal(list({}).statsLine(), list({}).summary());
+	assert.match(list({ text: 'late' }).statsLine(), / · 2 filtered out$/);
 });
