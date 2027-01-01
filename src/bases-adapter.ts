@@ -897,7 +897,7 @@ class TasklinesView extends TaskViewBase {
 
 	constructor(controller: QueryController, parentEl: HTMLElement, index: TaskIndex, writer: TaskWriter) {
 		super(controller, parentEl, index, writer, { showGroup: true });
-		this.list = new VirtualList(this.rootEl, Platform.isMobile ? TOUCH_ROW_HEIGHT : ROW_HEIGHT);
+		this.list = new VirtualList(this.rootEl, Platform.isMobile ? TOUCH_ROW_HEIGHT : ROW_HEIGHT, Platform.isIosApp);
 	}
 
 	onunload(): void {

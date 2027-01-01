@@ -30,6 +30,10 @@ export class FakeEl {
 	readonly clientHeight = 600;
 	readonly clientWidth = 800;
 	readonly offsetHeight = 0;
+	/** What getBoundingClientRect reports; a test sets it where a height matters. */
+	height = 0;
+	/** Custom properties, as set by setCssProps. */
+	css: Record<string, string> = {};
 	scrollTop = 0;
 	scrollLeft = 0;
 	checked = false;
@@ -100,7 +104,12 @@ export class FakeEl {
 	getAttr(k: string): string | null {
 		return this.attrs[k] ?? null;
 	}
-	setCssProps(): void {}
+	setCssProps(props: Record<string, string>): void {
+		Object.assign(this.css, props);
+	}
+	getBoundingClientRect(): { height: number } {
+		return { height: this.height };
+	}
 	scrollIntoView(): void {}
 
 	instanceOf(): boolean {
@@ -118,12 +127,16 @@ export class FakeEl {
 	/** Focus the element and click it, as a person would. */
 	click(o: Partial<FakeEvent> = {}): void {
 		this.focus();
+		this.emit('click', o);
+	}
+	/** Send an event to the element and up through its parents. */
+	emit(type: string, o: Partial<FakeEvent> = {}): void {
 		let stopped = false;
-		const ev: FakeEvent = { type: 'click', target: this, shiftKey: false, metaKey: false, ctrlKey: false, button: 0, preventDefault: () => {}, stopPropagation: () => (stopped = true), ...o };
+		const ev: FakeEvent = { type, target: this, shiftKey: false, metaKey: false, ctrlKey: false, button: 0, preventDefault: () => {}, stopPropagation: () => (stopped = true), ...o };
 		this.bubble(ev, () => stopped);
 	}
 	private bubble(ev: FakeEvent, stopped: () => boolean): void {
-		for (const fn of [...(this.listeners.click ?? [])]) fn(ev);
+		for (const fn of [...(this.listeners[ev.type] ?? [])]) fn(ev);
 		if (!stopped()) this.parent?.bubble(ev, stopped);
 	}
 
