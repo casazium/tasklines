@@ -1073,12 +1073,16 @@ Still to check by hand in the release pass:
 
 ## Wrap long tasks
 
-A view option, **Wrap long tasks** (off by default), lets a row grow to show a long task's whole text. Only the task text wraps; other cells stay on one line, and every cell lines up at the top.
+A view option, **Wrap long tasks** (off by default, except on phones since 2027-01-01), lets a row grow to show a long task's whole text. Only the task text wraps; other cells stay on one line, and every cell lines up at the top.
 
 - `src/row-layout.ts` (pure) keeps each row's position: rows not yet drawn count as one row tall, drawn rows give their real height, kept by key (note path and line) so a refresh that moves a row keeps its height. `tests/row-layout.test.ts` checks that unmeasured rows give exactly the old fixed-height positions and range, and that on random heights the range holds exactly the rows in view.
 - `src/virtual-list.ts` measures drawn rows only when wrapping is on. When rows above the first one in view change height, it scrolls by the same amount so the view doesn't jump. A width change forgets the measured heights so rows rewrap.
 - [x] **Desktop** (2026-12-05, a 300-task scratch note, one in three tasks long, driven over the DevTools protocol): long rows 129px and one-line rows 30px, the same as unwrapped; the checkbox is centred on the first line. Scrolled to a quarter, half and three quarters: no gaps between rows and the viewport covered. The last task is reachable. Adding a line to the note kept the same first visible row at the same place. A wider pane rewrapped the long rows to 69px, and back to 129px. Turning the option off went back to fixed 30px rows.
 - [x] **Phone** (2026-12-08, Android emulator, 411 px): one-line rows are 40px and a long task's row 139px; the checkbox's middle (19px) is level with the middle of the first line (19px).
+- [x] **On by default on phones** (2027-01-01, Android emulator, 411 px, a 5,000-task scratch note, one in three tasks long):
+  - A view with nothing saved wraps, and its switch in Configure view shows on. Tapping it off saved `wrapRows: false` and stopped the wrapping; tapping it on again saved `wrapRows: true`. A view saved as off stays off.
+  - Four fast flings from the middle of the list, each way, recorded frame by frame against fixed rows: the same frame times (median 33 ms, 95th percentile 50 ms), no extra jumps and fewer blank frames (19 and 14, against 51 and 41). Four slow drags up into rows not yet measured: no backward jumps.
+- [ ] **iPhone:** flinging up through a long wrapped list doesn't stop or jump. Wrapped rows adjust the scroll position as they are measured, which iOS may treat differently from Android.
 - [ ] **Chinese:** the option's name, 长任务自动换行, reads naturally (jeanys, discussion #61).
 
 ## Release 1.8.0

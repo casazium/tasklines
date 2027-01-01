@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RowLayout } from '../src/row-layout.ts';
+import { RowLayout, wrapsRows } from '../src/row-layout.ts';
 
 const keys = (n: number) => Array.from({ length: n }, (_, i) => `k${i}`);
 
@@ -85,5 +85,15 @@ test('random heights: every row in view is in the range, and offsets add up', ()
 			const visible = l.offsetOf(i) < top + vp && l.offsetOf(i + 1) > top;
 			assert.equal(visible, i >= s && i < e, `row ${i}, top ${top}, viewport ${vp}`);
 		}
+	}
+});
+
+test('long tasks wrap on phones unless the view says otherwise', () => {
+	for (const phone of [true, false]) {
+		assert.equal(wrapsRows(undefined, phone), phone, 'nobody has chosen');
+		assert.equal(wrapsRows(null, phone), phone);
+		assert.equal(wrapsRows('false', phone), phone, 'not a setting this option saves');
+		assert.equal(wrapsRows(true, phone), true);
+		assert.equal(wrapsRows(false, phone), false);
 	}
 });
