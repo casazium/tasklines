@@ -8,7 +8,7 @@ import { t, tn } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import { drawTint, drawWaiting, type ViewRow } from './view.ts';
-import { drawOpenButton, drawTaskText, findFocus, openNoteChoice, taskWords, type LinkHooks } from './task-text.ts';
+import { drawOpenButton, drawTaskText, findFocus, markBox, openNoteChoice, taskWords, type LinkHooks } from './task-text.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 
 /** Cards drawn per column before a "Show more" button; keeps huge columns cheap to draw. */
@@ -284,8 +284,7 @@ export class TaskBoard {
 				box.addClass('tasklines-needs-tasks');
 				box.setAttr('title', t('task.needsTasksPlugin'));
 			}
-			box.checked = kind !== 'todo';
-			box.indeterminate = kind === 'in-progress';
+			markBox(box, kind);
 			box.addEventListener('click', (ev) => {
 				ev.preventDefault(); // shows the note's state, which changes only after the write
 				// Marked busy rather than disabled: disabling the focused checkbox drops keyboard focus.

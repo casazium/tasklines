@@ -1492,6 +1492,31 @@ Batch: **Show all tasks on each day** in the calendar (#182) and collapsible gro
 - [x] Windows: not needed (no change to how files are read or written, line endings or paths).
 - [x] Release notes: `docs/release-notes-1.15.0.md`, to paste into the GitHub release.
 
+### Pass for the release after 1.15.0
+
+Batch: red overdue dates, the shorter stats line, contrast and pinned weekday names (#185), wrapping by default on phones (#186), the folding toolbar (#187) and the iOS scrolling fix (#188). Steps run on 2027-01-01 on the code of `main` at bb3eb03:
+
+- [x] Automated: build, lint (no warnings) and 4,809 tests pass. The large fuzz run (`FUZZ_CASES=200000 FUZZ_SEED=7`) passes.
+- [x] Desktop (macOS, Obsidian 1.16.2, a separate profile on a copy of `test-vault/`), with real clicks and keys: all 22 views of the bases render, with no errors in the console.
+  - **Editing:** ticking, a due date, a priority and a bulk **Complete** each changed one line, and **Undo last change** put back the ones it was tried on (not the priority). **New task** added one line.
+  - **Drags** on the board and the calendar wrote one line each, and were undone.
+  - **Folding:** works in the list, board, agenda and timeline, is saved and survives reopening. A search stays on while folded and is counted on the button. Enter works it from the keyboard, and Tab goes on into the toolbar.
+  - **Wrapping:** 600 tasks, one in three long: no gaps or overlaps, the last task is reachable, and 60 steps up into rows not drawn yet didn't jump.
+  - **Turned off and on:** `Project tasks.base` and the base in `Manual tests/Other languages.md` redrew (14 and 7 rows) without reopening.
+  - **Accessibility tree:** the fold button reads "Filter, sort, group (2)", expanded or collapsed; an overdue cell reads "Edit Due: 2026-11-18 (overdue)".
+- [x] Obsidian in Arabic (right-to-left), with the Tasks plugin on: ticking, a recurring task, a due date, a board drag and a calendar drag all wrote dates in Western digits. The folded arrow points left.
+- [x] Android emulator (Medium Phone, API 37), with real taps: the toolbar starts folded and opens and folds without saving anything; long tasks wrap; ticking and a due date from Android's picker, both undone; the board (14 cards), calendar and timeline draw; **New task** added `- [ ] Android check`. The notes were pulled back and compared (only the new task), then put back.
+  - **Tablet size** (800 px wide): the toolbar starts folded, opens and folds, and nothing overflows. Its buttons are 23 px tall.
+- [x] iPhone, through iPhone Mirroring: the toolbar opens and folds, long tasks wrap, ticking wrote one line, and the board and calendar draw. Finger flings: see "Wrap long tasks".
+- [x] **Found and fixed: in-progress tasks looked done on iPhone.** Their checkbox showed a full tick in the list and on the board, since the first version. Tasklines set the box both `checked` and `indeterminate`; Safari's `:checked` matches that, Chromium's doesn't (checked in the iOS 27.2 simulator and a desktop browser). Now it is only `indeterminate`. Rerun with the fix:
+  - Build, lint and 4,811 tests pass (two new, for the list and the calendar).
+  - Desktop: the box is the same, pixel for pixel, in the list, board and agenda. Ticking it wrote `[x]` and the completion date in each, and undo put `[/]` back.
+  - Android emulator: the box is empty in all three, and ticking and undo work by tap.
+  - iPhone: the box is empty in the list and on the board. Not looked at in the calendar, which uses the same code, and not ticked there.
+- [x] Windows: not needed (no change to how files are read or written, line endings or paths).
+- [ ] Release notes.
+- Not run: a real tablet, and listening with a screen reader.
+
 ## Show all tasks on each day (calendar)
 
 Checked on 2026-12-31 in Obsidian 1.16.2 (macOS) over the DevTools protocol, in a separate profile on a copy of `test-vault/` with an extra note: 5 tasks on one day, 250 on another and 6 in the next month.

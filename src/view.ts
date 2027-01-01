@@ -11,7 +11,7 @@ import { t } from './i18n.ts';
 import { formatSummary, PRIORITY_LABELS, PRIORITY_ORDER, summarize, type QueryRow, type RowGroup } from './query.ts';
 import { addTotals, type TotalSource } from './totals.ts';
 import { isOverdue, tintAlreadySaid, type Tint } from './tint.ts';
-import { drawOpenButton, drawTaskText, taskWords, type LinkHooks } from './task-text.ts';
+import { drawOpenButton, drawTaskText, markBox, taskWords, type LinkHooks } from './task-text.ts';
 import type { VirtualList } from './virtual-list.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 
@@ -241,8 +241,7 @@ function renderRow(el: HTMLElement, row: ViewRow, input: RenderInput): void {
 			box.addClass('tasklines-needs-tasks');
 			box.setAttr('title', t('task.needsTasksPlugin'));
 		}
-		box.checked = kind !== 'todo';
-		box.indeterminate = kind === 'in-progress';
+		markBox(box, kind);
 		box.addEventListener('click', (ev) => {
 			ev.preventDefault(); // the checkbox shows the note's state, which changes only after the write
 			// Marked busy rather than disabled: disabling the focused checkbox drops keyboard focus.
