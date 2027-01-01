@@ -53,6 +53,7 @@ import { addDays, applyQuery, normalizeQuery, summarize, type ShownText, type Ta
 import { refreshLinks, type LinkHooks } from './task-text.ts';
 import { TaskToolbar, type PropChoice } from './toolbar.ts';
 import { isEditTextKey, localDate, renderRows, type RowSource, type ViewRow } from './view.ts';
+import { wrapsRows } from './row-layout.ts';
 import { ROW_HEIGHT, TOUCH_ROW_HEIGHT, VirtualList } from './virtual-list.ts';
 
 export const VIEW_TYPE = 'tasklines';
@@ -202,7 +203,8 @@ function viewOptions(fields: FieldChoice[], properties: PropChoice[]): BasesAllO
 	const summable = fields.filter((f) => canTotal(f.values));
 	return [
 		{ type: 'toggle', key: 'showToolbar', displayName: t('option.showToolbar'), default: true },
-		{ type: 'toggle', key: WRAP_ROWS_KEY, displayName: t('option.wrapRows'), default: false },
+		// The default depends on the device, so the switch shows what the list does when nothing is saved.
+		{ type: 'toggle', key: WRAP_ROWS_KEY, displayName: t('option.wrapRows'), default: wrapsRows(undefined, Platform.isPhone) },
 		hideTagsOption(),
 		{
 			type: 'group',
@@ -915,7 +917,7 @@ class TasklinesView extends TaskViewBase {
 		// Subgroups reorder rows inside their group; ranges follow what is on screen.
 		const onScreen = groups.flatMap((g) => (g.subgroups ? g.subgroups.flatMap((s) => s.rows) : g.rows));
 		this.screenRows = [...new Map(onScreen.map((r) => [taskKey(r.task), r])).values()];
-		this.list.setWrap(this.config.get(WRAP_ROWS_KEY) === true);
+		this.list.setWrap(wrapsRows(this.config.get(WRAP_ROWS_KEY), Platform.isPhone));
 		const collapsed = normalizeCollapsed(this.config.get(COLLAPSED_KEY), this.query);
 		this.openRows = [...new Map(visibleRows(groups, collapsed).map((r) => [taskKey(r.task), r])).values()];
 		const collapse = (next: Collapsed) => {

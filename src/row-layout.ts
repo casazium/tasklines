@@ -2,6 +2,12 @@
 // Rows not yet drawn are assumed to be one row tall; drawn rows report their real height,
 // kept by key so a refresh that reorders or filters the list keeps what was measured.
 
+/**
+ * Whether long tasks wrap: as the view's option says, or, when nobody has chosen, on phones only.
+ * Their task column is narrow, and with no mouse there is no tooltip to show the rest of a cut-off task.
+ */
+export const wrapsRows = (saved: unknown, phone: boolean): boolean => (typeof saved === 'boolean' ? saved : phone);
+
 export class RowLayout {
 	private estimate: number;
 	private measured = new Map<string, number>();
