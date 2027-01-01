@@ -248,3 +248,18 @@ test('the line above the table shows counts, totals and how many tasks the filte
 	assert.equal(list({}).statsLine(), list({}).summary());
 	assert.match(list({ text: 'late' }).statsLine(), / · 2 filtered out$/);
 });
+
+test('checkboxes: in progress is only indeterminate, as Safari draws a box that is also checked as done', () => {
+	const rows = [' ', '/', 'x', '-', '>'].map((mark, i) => row(`- [${mark}] task ${i}`, 'Alpha', i));
+	const boxes = list({ statuses: [] }, {}, rows).root.querySelectorAll('.tasklines-checkbox');
+	assert.deepEqual(
+		boxes.map((b) => [b.attrs['data-task'], b.checked, b.indeterminate]),
+		[
+			[' ', false, false],
+			['/', false, true],
+			['x', true, false],
+			['-', true, false],
+			['>', true, false],
+		],
+	);
+});

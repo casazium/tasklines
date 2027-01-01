@@ -169,3 +169,9 @@ test('the option is offered only where a day can be cut short', () => {
 	assert.equal(monthCutsDays('month', true), false);
 	assert.equal(monthCutsDays('agenda', true), false);
 });
+
+test('an in-progress task is indeterminate and not checked, so iPhones do not draw it as done', () => {
+	const c = calendar(tasks(1, DAY, '/'));
+	const box = c.root.querySelector('.tasklines-checkbox');
+	assert.deepEqual([box?.checked, box?.indeterminate], [false, true]);
+});

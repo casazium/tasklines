@@ -8,7 +8,7 @@ import { statusKind } from './parser.ts';
 import { formatSummary, summarize } from './query.ts';
 import { tintAlreadySaid, type Tint } from './tint.ts';
 import { drawTint, drawWaiting, type ViewRow } from './view.ts';
-import { drawTaskText, findFocus, openNoteChoice, taskWords, type LinkHooks } from './task-text.ts';
+import { drawTaskText, findFocus, markBox, openNoteChoice, taskWords, type LinkHooks } from './task-text.ts';
 import { drawGroupSelect, drawSelectBox, type SelectionHooks } from './selection-bar.ts';
 import { t, tn } from './i18n.ts';
 
@@ -431,8 +431,7 @@ export class TaskCalendar {
 				box.addClass('tasklines-needs-tasks');
 				box.setAttr('title', t('task.needsTasksPlugin'));
 			}
-			box.checked = kind !== 'todo';
-			box.indeterminate = kind === 'in-progress';
+			markBox(box, kind);
 			box.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				if (box.getAttr('aria-disabled') === 'true') return;

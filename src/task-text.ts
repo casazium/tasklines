@@ -3,6 +3,7 @@
 
 import { t } from './i18n.ts';
 import { shownPieces, shownWords, type Inline } from './inline-text.ts';
+import type { StatusKind } from './parser.ts';
 
 /** What links in task text need from Obsidian. `source` is the path of the task's note. */
 export interface LinkHooks {
@@ -33,6 +34,15 @@ const wantsNewTab = (ev: MouseEvent) => ev.metaKey || ev.ctrlKey || ev.button ==
 /** A task's words for a label or tooltip, tags included, or "(empty)". */
 export function taskWords(task: { text: string }): string {
 	return shownWords(task.text).trim() || t('common.empty');
+}
+
+/**
+ * Show a task's status on its checkbox. In progress is indeterminate and not checked as well:
+ * Safari, so also Obsidian on iPhone and iPad, would draw a box that is both as done.
+ */
+export function markBox(box: HTMLInputElement, kind: StatusKind): void {
+	box.checked = kind !== 'todo' && kind !== 'in-progress';
+	box.indeterminate = kind === 'in-progress';
 }
 
 /** Draw pieces of text. Without `link`, links are only their words. */
