@@ -1088,7 +1088,7 @@ A view option, **Wrap long tasks** (off by default, except on phones since 2027-
   - **Near the top:** a fling into tasks not drawn yet can stop a few tasks short (Task 6 from 2,900 px down); the next one reaches the top.
   - **Down from the top and back up** (before the fix): no corrections were needed, because those rows are already measured.
   - **Android and desktop** keep correcting at once. The same page in Chrome on the Android emulator: three flings and two slow drags went as far as with fixed rows, with no hops. In a desktop browser, 120 steps of 40 px up moved the rows by 40 px each.
-- [ ] **Real iPhone:** fling up from the middle of a long wrapped list. Through Mirroring, an unset view wraps and slow scrolling up looks right (before the fix), but Mirroring can't fling.
+- [x] **Real iPhone** (2027-01-01, in Obsidian, the 5,000-task scratch note, a build with the fix and the folding toolbar): finger flings up through the wrapped list are smooth, judged by eye. Before the fix, through Mirroring, an unset view wrapped and slow scrolling up looked right.
 - [ ] **Chinese:** the option's name, 长任务自动换行, reads naturally (jeanys, discussion #61).
 
 ## Release 1.8.0
