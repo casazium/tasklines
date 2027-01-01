@@ -10,6 +10,8 @@ export const ROW_HEIGHT = 30;
 /** Taller rows on phones and tablets so checkboxes and cells are easy to tap. */
 export const TOUCH_ROW_HEIGHT = 40;
 const OVERSCAN = 10;
+/** No scrolling for this long means the list has stopped; the last pixels of a fling come slowly. */
+const STILL_MS = 200;
 let tableCount = 0;
 
 export class VirtualList {
@@ -24,8 +26,17 @@ export class VirtualList {
 	private frame = 0;
 	private drawn: [number, number] = [-1, -1];
 	private resize: ResizeObserver;
+	/**
+	 * iOS overwrites a scroll position set while a finger or a fling is moving the list. There, a
+	 * correction for rows that turned out taller above the view waits here until the list is still:
+	 * meanwhile everything is drawn this much higher than its place, which looks the same.
+	 */
+	private held = 0;
+	private moving = false;
+	private touching = false;
+	private stillTimer: number | undefined;
 
-	constructor(parent: HTMLElement, rowHeight = ROW_HEIGHT) {
+	constructor(parent: HTMLElement, rowHeight = ROW_HEIGHT, holdWhileMoving = false) {
 		this.layout = new RowLayout(rowHeight);
 		// A table to assistive tech. Only the rows near the viewport exist, so the full row count
 		// and each row's position are given explicitly (header is row 1).
@@ -39,13 +50,13 @@ export class VirtualList {
 		this.windowEl = this.spacer.createDiv({ cls: 'tasklines-window' });
 		this.scroller.setCssProps({ '--tasklines-row-height': `${rowHeight}px` });
 		this.scroller.addEventListener('scroll', () => this.schedule(), { passive: true });
+		if (holdWhileMoving) this.watchMoving();
 		// Redraw when the pane is resized (more rows may fit); wrapped rows rewrap at a new width.
 		this.resize = new ResizeObserver(() => {
 			const width = this.scroller.clientWidth;
 			if (this.wrap && width !== this.width) {
 				this.width = width;
-				this.layout.clear();
-				this.drawn = [-1, -1];
+				this.forget();
 			}
 			this.schedule();
 		});
@@ -58,8 +69,53 @@ export class VirtualList {
 		this.wrap = on;
 		this.scroller.toggleClass('is-wrapping', on);
 		this.width = this.scroller.clientWidth;
+		this.forget();
+	}
+
+	/** Drop every measured height, and the correction held for them. */
+	private forget(): void {
 		this.layout.clear();
+		this.held = 0;
 		this.drawn = [-1, -1];
+	}
+
+	private watchMoving(): void {
+		const moved = () => {
+			this.moving = true;
+			window.clearTimeout(this.stillTimer);
+			if (!this.touching) this.stillTimer = window.setTimeout(() => this.settle(), STILL_MS);
+		};
+		this.scroller.addEventListener('scroll', moved, { passive: true });
+		this.scroller.addEventListener(
+			'touchstart',
+			(ev) => {
+				this.touching = true;
+				moved();
+				const lifted = () => {
+					this.touching = false;
+					moved();
+				};
+				// On the touched element itself: a redraw can remove it, and then its events no longer reach the list.
+				for (const end of ['touchend', 'touchcancel']) ev.target?.addEventListener(end, lifted, { once: true });
+			},
+			{ passive: true },
+		);
+	}
+
+	/** The list is still: put rows in their own places and scroll by the held correction, so nothing moves on screen. */
+	private settle(): void {
+		this.moving = false;
+		const by = this.held;
+		if (!by) return;
+		this.held = 0;
+		this.place(Math.max(0, this.drawn[0]));
+		this.scroller.scrollTop += by;
+	}
+
+	/** Set the list's height, and where the drawn rows start. */
+	private place(start: number): void {
+		this.spacer.setCssProps({ '--tasklines-total-height': `${this.layout.total - this.held}px` });
+		this.windowEl.setCssProps({ '--tasklines-offset': `${this.layout.offsetOf(start) - this.held}px` });
 	}
 
 	/**
@@ -70,7 +126,7 @@ export class VirtualList {
 		this.renderItem = renderItem;
 		this.scroller.setAttr('aria-rowcount', String(count + 1));
 		this.layout.setKeys(Array.from({ length: count }, (_, i) => keyOf(i)));
-		this.spacer.setCssProps({ '--tasklines-total-height': `${this.layout.total}px` });
+		this.spacer.setCssProps({ '--tasklines-total-height': `${this.layout.total - this.held}px` });
 		this.drawn = [-1, -1];
 		this.draw();
 	}
@@ -85,11 +141,11 @@ export class VirtualList {
 
 	private draw(): void {
 		const viewport = this.scroller.clientHeight || 600;
-		const top = Math.max(0, this.scroller.scrollTop - this.header.offsetHeight);
+		const top = Math.max(0, this.scroller.scrollTop - this.header.offsetHeight + this.held);
 		const [start, end] = this.layout.range(top, viewport, OVERSCAN);
 		if (start === this.drawn[0] && end === this.drawn[1]) return;
 		this.drawn = [start, end];
-		this.windowEl.setCssProps({ '--tasklines-offset': `${this.layout.offsetOf(start)}px` });
+		this.place(start);
 		// Redrawing replaces the rows; keep keyboard focus on the same control of the same item.
 		const focused = this.windowEl.ownerDocument.activeElement;
 		const inList = focused?.instanceOf(HTMLElement) && this.windowEl.contains(focused);
@@ -118,10 +174,10 @@ export class VirtualList {
 			anchor,
 		);
 		if (!changed) return;
-		this.spacer.setCssProps({ '--tasklines-total-height': `${this.layout.total}px` });
-		this.windowEl.setCssProps({ '--tasklines-offset': `${this.layout.offsetOf(start)}px` });
 		// Rows above the first one in view grew or shrank: scroll by as much, so it stays put.
-		if (shiftAbove) this.scroller.scrollTop += shiftAbove;
+		if (this.moving) this.held += shiftAbove;
+		this.place(start);
+		if (shiftAbove && !this.moving) this.scroller.scrollTop += shiftAbove;
 		// More or fewer rows may now fit in the viewport.
 		this.drawn = [-1, -1];
 		this.schedule();
@@ -129,6 +185,7 @@ export class VirtualList {
 
 	destroy(): void {
 		if (this.frame) window.cancelAnimationFrame(this.frame);
+		window.clearTimeout(this.stillTimer);
 		this.resize.disconnect();
 		this.scroller.remove();
 	}
