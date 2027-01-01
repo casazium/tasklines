@@ -119,7 +119,7 @@ Status as of 0.9.9 (checked against the docs on 2026-11-20): ✅ done · ⬜ nee
 | `new-task.png` | The **New task** window over **Open tasks** |
 | `mobile.png` | The listing's `mobile-1-list.png`, scaled to 540×960 |
 | `board.png` | **Board**, **Color** Due date: the four status columns, overdue cards red and today's orange |
-| `calendar.png` | **Calendar**, **Color** Priority, scrolled to the end of the month, with the No date tray |
+| `calendar.png` | **Calendar**, **Color** Priority, scrolled to the weeks with the tasks, with the No date tray |
 | `urgent.png` | **Urgent and important**, **Color** Due date: the 2×2 grid with its axes |
 | `bulk.png` | **Open tasks** in select mode: priority High set on Order cabinet handles and Clear out the pantry (the notice with Undo shows), then Renew the passports, Book the airport shuttle and the "Work" group selected. Undo the change afterwards |
 
@@ -127,15 +127,15 @@ Scenes that name no base are views of `test-vault/Showcase/Tasks.base`, all with
 
 `docs/listing/` holds the community directory's listing images. **The plugin's page takes at most 5 desktop and 5 phone images**, so the folder holds exactly those ten, numbered in upload order; when a release needs a new one, choose which to drop rather than adding a sixth.
 
-Except for the timeline, every image uses `test-vault/Showcase/Tasks.base`: four notes of realistic tasks, so the listing never shows test data. Three of its tasks have a link in their text (cabinet handles, countertop quotes, story ideas), so the images show links; keep task texts short, as a long one in the No date tray narrows the calendar's days. Its dates, and those of `Listing samples/Website relaunch`, are set around 2026-12-24; move them all by the same number of days before a retake, so a few tasks are overdue and a few due today.
+Except for the timeline, every image uses `test-vault/Showcase/Tasks.base`: four notes of realistic tasks, so the listing never shows test data. Three of its tasks have a link in their text (cabinet handles, countertop quotes, story ideas), so the images show links; keep task texts short, as a long one in the No date tray narrows the calendar's days. Its dates, and those of `Listing samples/Website relaunch`, are set around 2027-01-01; move them all by the same number of days before a retake, so a few tasks are overdue and a few due today.
 
 - **Desktop**, 1200×800: dark theme, sidebar collapsed, status bar hidden, captured at 2× and scaled down.
   - `desktop-1-overview`: **Open tasks**, grouped by `area`, **Color** Due date, with the cost and estimate field columns and the owner property.
   - `desktop-2-timeline`: `Listing samples/Website relaunch.base` → **Timeline**.
   - `desktop-3-board`: **Board**, captured in a 1310 px wide window so its four columns fit.
   - `desktop-4-urgent`: **Urgent and important**.
-  - `desktop-5-calendar`: **Calendar**, scrolled to the end of the month.
-- **Phone**, 900×1600: the top 1080×1920 of an Android emulator screenshot (light theme), scaled. Start the emulator with `-gpu host`: its software renderer draws slivers of other cards between the board's cards.
+  - `desktop-5-calendar`: **Calendar**, scrolled to the weeks with the tasks.
+- **Phone**, 900×1600: the top 1080×1920 of an Android emulator screenshot (light theme), scaled. Crop with `ffmpeg` (`crop=1080:1920:0:0`): `sips` crops the middle. Start the emulator with `-gpu host`: its software renderer draws slivers of other cards between the board's cards.
   - `mobile-1-list`: **Open tasks**.
   - `mobile-2-board`: **Board**.
   - `mobile-3-timeline`: `Listing samples/Website relaunch.base` → **Timeline** at **Weeks** zoom. The sample's task names are short so they fit the phone's name column.
